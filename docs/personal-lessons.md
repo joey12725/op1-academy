@@ -88,6 +88,16 @@ One run uses a single tempo, keyboard position and meter, with up to three other
 7. If the playing is hard to pick out of a mix, choose **Keep excerpt & use MIDI for notes**. Choose the matching bars in a score. Academy uses the score for the keys and timing. Astra can listen to the excerpt to suggest a sound and study visible gestures. Only the part you chose and the reviewed excerpt go into the lesson request. A local lesson keeps the excerpt for comparison without sending it.
 8. Choose **Hear both in order** or play the selected source and the study separately, all the way through. Is the highest note in the same place? Did the silence survive? Use **One note is off** to repair a note or change its timing. Choose **Sounds close** when you recognize the part. Score feedback stays off for an unchecked estimate. This is your listening judgment, with no claim of exact transcription.
 
+### Check a single note
+
+After listening to both versions, choose **One note is off**. For a clear solo line, Academy can look for one different, missing or extra note on your device. It checks whether the surrounding notes agree in rhythm and relative pitch, even if you are learning in a new key or at a slower tempo. A chord or an uncertain match leaves the editor in your hands.
+
+- **Clip → current** plays the short passage and the version you have now.
+- **Clip → suggestion** puts the possible edit in the same musical context. Listen for what happens just before and after it.
+- **Try this edit** changes the draft. Save the revision and listen to the whole phrase again before choosing **Sounds close**. You can restore the earlier version.
+
+These comparisons stay on your device. No second request to Astra is needed.
+
 ### Turn the moment into an instrument
 
 Working with your own recording or a sound you have permission to sample? Choose **Use excerpt in Sampler** when reviewing a lesson. For a sampling lesson, you can do this in **Try it** too.

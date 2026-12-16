@@ -25,6 +25,7 @@ import { sectionNames } from './connect'
 import { VideoMoment } from './VideoMoment'
 import { HearBand } from './SongParts'
 import { useListen } from './listen'
+import { useSpot, SpotCheck } from './SpotCheck'
 import { author } from './author'
 import {
   evidence,
@@ -220,6 +221,8 @@ export function Review({
     [pending, busy] = useState('')
   const [title, rename] = useState(s.outline.title)
   const [clip, load] = useState(temporary)
+  const suggested = useSpot(s, clip)
+  const [checking, showCheck] = useState(false)
   const hadReference = useRef(s.audioRef)
   const [stills, showStills] = useState<import('../audio/signal').CameraFrame[]>([])
   useEffect(() => {
@@ -258,6 +261,7 @@ export function Review({
   }
   const tap = (bpm: number) => update({ ...working, bpm })
   const select = (n: number) => {
+    showCheck(false)
     point(n)
     fail('')
   }
@@ -424,6 +428,18 @@ export function Review({
         index={index}
         fraction={player.playing ? player.fraction : undefined}
       />
+      {checking && suggested && clip && !changes && !s.matchedAt && (
+        <SpotCheck
+          spot={suggested}
+          study={s}
+          clip={clip}
+          accept={() => {
+            update(suggested.proposed)
+            select(suggested.index)
+          }}
+          close={() => showCheck(false)}
+        />
+      )}
       {index >= 0 && (
         <EventEditor target={working} at={index} select={select} update={update} fail={fail} />
       )}
@@ -528,7 +544,9 @@ export function Review({
               type="button"
               className="mini-link"
               onClick={() => {
-                select(0)
+                const spot = compared && suggested
+                select(spot ? spot.index : 0)
+                showCheck(!!spot)
                 requestAnimationFrame(() =>
                   document.querySelector('.lesson-sheet .my-line')?.scrollIntoView({ block: 'center' }),
                 )

@@ -239,7 +239,9 @@ export function Comparison({
             type="button"
             className="chip"
             aria-pressed={player.pair}
-            onClick={() => player.compare(clip, playable(value), source.region)}
+            onClick={() =>
+              player.pair ? player.stop() : player.compare(clip, playable(value), source.region)
+            }
           >
             {player.pair ? (
               <>

@@ -233,7 +233,6 @@ export function useListen() {
   }
   const compare = (clip: Blob, target: Preview, region?: LessonSource['region']) => {
     window.dispatchEvent(new Event('stop-players'))
-    if (pair) return
     paired(true)
     start('clip', clip, region, 1, target)
   }

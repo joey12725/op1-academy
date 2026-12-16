@@ -115,7 +115,7 @@ export function FindPassage({
             className="chip"
             type="button"
             aria-pressed={player.pair}
-            onClick={() => player.compare(clip, audio)}
+            onClick={() => (player.pair ? player.stop() : player.compare(clip, audio))}
           >
             {player.pair ? (
               <>
