@@ -73,6 +73,7 @@ export type Reel = { state: TapeState; rate: number; data: Track[] }
 export type Edit =
   'lift' | 'liftAll' | 'drop' | 'split' | 'join' | 'clear' | 'slide' | 'undo' | 'copy' | 'copyAll'
 export type TapeMessage = {
+  order?: number
   sound?: SoundMemory
   readMemory?: 6 | 12
   crank?: number
@@ -88,6 +89,40 @@ export type TapeMessage = {
   sampleRate?: number
   bounce?: boolean
   append?: { track: number; rate: number; mono: Float32Array }[]
+}
+
+export function recordStart(t: TapeState, singlePass: boolean): Partial<TapeState> {
+  const outside = t.loop && (t.position < t.inPoint || t.position >= t.outPoint)
+  return {
+    playing: true,
+    recording: true,
+    manual: false,
+    reverse: false,
+    singlePass,
+    position: singlePass || outside ? t.inPoint : t.position,
+  }
+}
+
+// A key can reach the audio graph several buffers ahead of a port message.
+// Let that graph start the exact same command at the head of the audio block.
+// A negative token requests a single loop. All other controls stay in port
+// order so a pending track change or seek cannot redirect an overdub.
+export class TapeCommands {
+  private last = 0
+  constructor(readonly tape: Tape) {}
+  receive(message: TapeMessage) {
+    if (message.order !== undefined) {
+      if (message.order <= this.last) return false
+      this.last = message.order
+    }
+    this.tape.control(message)
+    return true
+  }
+  trigger(token: number) {
+    const order = Math.abs(token)
+    if (order !== this.last + 1 || this.tape.state.playing) return false
+    return this.receive({ order, set: recordStart(this.tape.state, token < 0) })
+  }
 }
 type Clip = { sound?: SoundMemory; track: number; all: boolean; data: Float32Array; offset: number }
 export function bounceProblem(s: TapeState) {

@@ -8,8 +8,10 @@ declare function registerProcessor(
 ): void
 const sample = (v: number) => Math.round(Math.min(1, Math.max(-1, v)) * 32767)
 class PcmTap extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [{ name: 'capture', defaultValue: 0, automationRate: 'k-rate' }]
+  }
   channels: number
-  active = false
   closed = false
   block = new DataView(new ArrayBuffer(16384))
   bytes = 0
@@ -17,9 +19,7 @@ class PcmTap extends AudioWorkletProcessor {
     super()
     this.channels = options.processorOptions.channels
     this.port.onmessage = ({ data }) => {
-      if (data === 'record') this.active = true
       if (data === 'stop') {
-        this.active = false
         if (this.bytes) this.flush()
         this.closed = true
         this.port.postMessage(null)
@@ -33,9 +33,9 @@ class PcmTap extends AudioWorkletProcessor {
     this.block = new DataView(new ArrayBuffer(16384))
     this.bytes = 0
   }
-  process(input: Float32Array[][], _out: Float32Array[][]) {
+  process(input: Float32Array[][], _out: Float32Array[][], parameters: { capture: Float32Array }) {
     if (this.closed) return false
-    if (!this.active) return true
+    if (!parameters.capture[0]) return true
     const [left, right = left] = input[0]
     const n = left?.length ?? _out[0][0].length
     for (let i = 0; i < n; i++) {

@@ -9,7 +9,14 @@ import { patchFor, type Patch, type Quad, type Fx } from '../instrument/patches'
 import { gain, sound, type Sound, filter } from './sound'
 import { effect } from './effects'
 import { modulationState, needsControlClock, soundingPatch } from './targets'
-import { tapeState, type TapeState, type TapeMessage, type TapeMemory, type Reel } from './tape'
+import {
+  recordStart,
+  tapeState,
+  type TapeState,
+  type TapeMessage,
+  type TapeMemory,
+  type Reel,
+} from './tape'
 import worklet from './tape.worklet.ts?worker&url'
 import { decode } from './files'
 
@@ -103,6 +110,7 @@ export class Engine {
   private lastNote?: number
   private line = new HeldLine((id, n, velocity) => this.play(id, n, velocity))
   private tapeNode?: AudioWorkletNode
+  private tapeOrder = 0
   private queue: TapeMessage[] = []
   private pendingMemory: ((clip: TapeMemory | null) => void)[] = []
   private pendingLayout: ((layout: TapeLayout) => void)[] = []
@@ -237,8 +245,8 @@ export class Engine {
     }
     const reel = await mediaStore<Reel>('tape').catch(() => undefined)
     this.tapeNode = tapeNode
-    if (reel) tapeNode.port.postMessage({ load: reel })
-    for (const message of this.queue) tapeNode.port.postMessage(message)
+    if (reel) this.postTape({ load: reel })
+    for (const message of this.queue) this.postTape(message)
     this.queue = []
   }
   async saveTape() {
@@ -261,7 +269,7 @@ export class Engine {
   async printTape(print: PrintedTape) {
     if (!this.tapeNode) throw new Error('Virtual Tape is unavailable.')
     const status = await new Promise<string>((resolve) => {
-      this.tapeNode!.port.postMessage({ print }, printBuffers(print))
+      this.postTape({ print }, printBuffers(print))
       this.pendingAppend.push(resolve)
     })
     if (status) throw new Error(status)
@@ -271,7 +279,7 @@ export class Engine {
     await this.ready
     if (!this.tapeNode) throw new Error('Virtual Tape needs AudioWorklet in this browser.')
     const message = await new Promise<string>((resolve) => {
-      this.tapeNode!.port.postMessage({ append: parts })
+      this.postTape({ append: parts })
       this.pendingAppend.push(resolve)
     })
     if (message) throw new Error(message)
@@ -294,7 +302,21 @@ export class Engine {
       this.tapeNode!.port.postMessage({ readMemory: seconds })
     })
   }
-  send(message: TapeMessage) {
+  private postTape(message: TapeMessage, transfer: Transferable[] = [], trigger = false) {
+    const node = this.tapeNode!
+    const order = ++this.tapeOrder
+    // AudioParams use float32. Beyond the exact integer range keep using
+    // just the ordered port, as we do when first attaching the worklet.
+    if (trigger && order <= 0xffffff)
+      node.parameters
+        .get('record')
+        ?.setValueAtTime(message.set?.singlePass ? -order : order, node.context.currentTime)
+    node.port.postMessage({ ...message, order }, transfer)
+  }
+  recordTape(singlePass: boolean) {
+    this.send({ set: recordStart(this.tape, singlePass) }, !this.tape.playing)
+  }
+  send(message: TapeMessage, trigger = false) {
     this.start()
     if (message.set)
       this.tape = {
@@ -304,7 +326,7 @@ export class Engine {
       }
     if (message.loopMove) this.tape = { ...this.tape, ...queueLoop(this.tape, message.loopMove) }
     if (!this.tapeNode) this.queue.push(message)
-    else this.tapeNode.port.postMessage(message)
+    else this.postTape(message, [], trigger)
   }
   setTape(set: Partial<TapeState>) {
     this.send({ set })

@@ -1021,22 +1021,23 @@ class Machine {
     const t = this.tape,
       singlePass = this.oneLoopArmed && t.loop && record,
       rev = this.shift && !record
-    engine.setTape({
-      playing: true,
-      manual: false,
-      recording: record,
-      singlePass,
-      reverse: rev,
-      position: singlePass
-        ? t.inPoint
-        : rev && t.position <= 0
-          ? t.loop
-            ? t.outPoint
-            : Math.max(0, ...t.regions.flat().map((v) => v.end))
-          : t.loop && (t.position < t.inPoint || t.position >= t.outPoint)
-            ? t.inPoint
-            : t.position,
-    })
+    if (record) engine.recordTape(singlePass)
+    else
+      engine.setTape({
+        playing: true,
+        manual: false,
+        recording: false,
+        singlePass: false,
+        reverse: rev,
+        position:
+          rev && t.position <= 0
+            ? t.loop
+              ? t.outPoint
+              : Math.max(0, ...t.regions.flat().map((v) => v.end))
+            : t.loop && (t.position < t.inPoint || t.position >= t.outPoint)
+              ? t.inPoint
+              : t.position,
+      })
     this.oneLoopArmed = this.tapeArmed = false
     this.nextPulse = this.nextClick = this.nextClock = engine.time
     this.clicks = 0

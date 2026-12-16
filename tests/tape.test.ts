@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { Tape, tapeRange, extractTrack, cutRegion, insertRegion, segmentAt } from '../src/audio/tape'
+import {
+  Tape,
+  TapeCommands,
+  recordStart,
+  tapeRange,
+  extractTrack,
+  cutRegion,
+  insertRegion,
+  segmentAt,
+} from '../src/audio/tape'
 import { pcmHeader, playbackBuffer, decodeAIFF, decodePcmWave, saveMidi, wave } from '../src/audio/files'
 
 const input = (n: number) => Float32Array.from({ length: n }, (_, i) => Math.sin(i * 0.43) * 0.44)
@@ -460,6 +469,56 @@ it('keeps the wave channels separate for listening and never sends local PCM thr
     const b = await playbackBuffer(c, file.buffer)
     expect(Array.from(b.getChannelData(0))).toEqual([-0.5, 0.5])
   }
+})
+describe('Tape recording at the audio clock', () => {
+  it('keeps the opening attack when audio arrives before the recording message', () => {
+    const t = new Tape(48000)
+    const queue = new TapeCommands(t)
+    queue.receive({ order: 1, set: { track: 2, loop: true, inPoint: 1, outPoint: 2, position: 1.5 } })
+    const start = { order: 2, set: recordStart(t.state, true) }
+    expect(queue.trigger(-2)).toBe(true)
+    const pulse = new Float32Array(4800)
+    pulse[0] = 0.5
+    render(t, pulse.length, pulse)
+    // A 100 ms delay on the port must not rewind or open a second undo entry.
+    expect(queue.receive(start)).toBe(false)
+    expect(queue.trigger(-2)).toBe(false)
+    expect(t.state.position).toBeCloseTo(1.1)
+    expect(t.read(2, 48000)).toBe(0.5)
+    render(t, 43200)
+    expect(t.state.playing).toBe(false)
+    expect(queue.trigger(-2)).toBe(false)
+    expect(t.state.regions[2]).toEqual([{ start: 1, end: 2 }])
+    queue.receive({ order: 3, edit: 'undo' })
+    expect(t.read(2, 48000)).toBe(0)
+  })
+  it('never jumps past a pending track change and ignores a late trigger after Stop', () => {
+    const t = new Tape(1000)
+    const queue = new TapeCommands(t)
+    expect(queue.trigger(2)).toBe(false)
+    expect(t.state.recording).toBe(false)
+    queue.receive({ order: 1, set: { track: 3, position: 0.25 } })
+    expect(queue.receive({ order: 2, set: recordStart(t.state, false) })).toBe(true)
+    render(t, 10, new Float32Array(10).fill(0.25))
+    queue.receive({ order: 3, set: { playing: false } })
+    expect(queue.trigger(2)).toBe(false)
+    expect(t.state.playing).toBe(false)
+    expect(t.read(0, 0)).toBe(0)
+    expect(t.read(3, 250)).toBe(0.25)
+  })
+  it('starts ordinary recording from the head, even when a late port message follows a short note', () => {
+    const t = new Tape(1000)
+    const queue = new TapeCommands(t)
+    queue.receive({ order: 1, set: { loop: true, inPoint: 1, outPoint: 2, position: 1.25 } })
+    const set = recordStart(t.state, false)
+    expect(queue.trigger(2)).toBe(true)
+    render(t, 32, new Float32Array(32).fill(0.5))
+    expect(queue.receive({ order: 2, set })).toBe(false)
+    render(t, 800)
+    expect(t.state.recording).toBe(true)
+    expect(t.read(0, 1250)).toBe(0.5)
+    expect(t.state.position).toBeCloseTo(1.082)
+  })
 })
 describe('arm one loop', () => {
   const pass = { playing: true, recording: true, singlePass: true }

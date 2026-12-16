@@ -1,5 +1,5 @@
 import { remainingTape } from './tapeLayout'
-import { Tape, type TapeMessage } from './tape'
+import { Tape, TapeCommands, type TapeMessage } from './tape'
 
 declare const sampleRate: number
 declare class AudioWorkletProcessor {
@@ -7,7 +7,11 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, ctor: typeof AudioWorkletProcessor): void
 class TapeProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [{ name: 'record', defaultValue: 0, automationRate: 'k-rate' }]
+  }
   recorder = new Tape(sampleRate)
+  commands = new TapeCommands(this.recorder)
   count = 0
   constructor() {
     super()
@@ -17,7 +21,7 @@ class TapeProcessor extends AudioWorkletProcessor {
         this.port.postMessage({ layout: remainingTape(tape.state, tape.rate) })
         return
       }
-      tape.control(data)
+      if (!this.commands.receive(data)) return
       const state = tape.report()
       this.port.postMessage({
         state,
@@ -34,8 +38,10 @@ class TapeProcessor extends AudioWorkletProcessor {
       }
     }
   }
-  process(inputs: Float32Array[][], outputs: Float32Array[][]) {
+  process(inputs: Float32Array[][], outputs: Float32Array[][], parameters: { record: Float32Array }) {
     const [l, r] = outputs[0]
+    if (this.commands.trigger(parameters.record[0]))
+      this.port.postMessage({ state: this.recorder.report() })
     if (!this.recorder.state.playing) return true
     this.recorder.render(inputs[0]?.[0], l, r, sampleRate)
     this.count += l.length

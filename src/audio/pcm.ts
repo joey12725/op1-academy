@@ -86,7 +86,7 @@ export async function pcmRecorder(
     start() {
       if (closed) throw new Error('This recorder has closed. Open the audio input again.')
       active = true
-      tap.port.postMessage('record')
+      tap.parameters.get('capture')!.value = 1
     },
     stop() {
       if (!active && !closed) {
@@ -95,6 +95,7 @@ export async function pcmRecorder(
       }
       if (!closed && !stopping) {
         stopping = true
+        tap.parameters.get('capture')!.value = 0
         tap.port.postMessage('stop')
         timer = setTimeout(fail, 3000)
       }

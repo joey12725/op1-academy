@@ -28,6 +28,7 @@ export async function sampleInput(
     channelCount: 1,
     channelCountMode: 'explicit',
     outputChannelCount: [1],
+    processorOptions: { limit },
   })
   // Silent output keeps the processor running without echoing a microphone.
   input.connect(node)
@@ -64,13 +65,24 @@ export async function sampleInput(
       )
     else meter(data)
   }
+  // Start and release on the audio clock. Under load a port message can
+  // arrive after the sound that the key press was supposed to capture.
+  const gate = node.parameters.get('capture')!
+  const set = (gain: number, threshold: number) => {
+    node.parameters.get('gain')!.value = gain
+    node.parameters.get('threshold')!.value = threshold
+  }
   return {
     start: (gain: number, threshold: number) => {
       timeout()
-      node.port.postMessage({ start: limit, controls: [gain, threshold] })
+      set(gain, threshold)
+      gate.value = 1
     },
-    set: (gain: number, threshold: number) => node.port.postMessage({ controls: [gain, threshold] }),
-    stop: () => node.port.postMessage({ end: true }),
+    set,
+    stop: () => {
+      gate.value = 0
+      node.port.postMessage({ end: true })
+    },
     cancel,
   }
 }
