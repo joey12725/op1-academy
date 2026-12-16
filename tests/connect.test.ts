@@ -197,3 +197,39 @@ test('a compact drum roll uses the same simultaneous-voice limit when two sectio
   const joined = connectPassages({ ...prepare(), ...prepared, role: 'Drums' }, song, 3, 2)
   expect(joined.target.hits.filter((h) => h.beat < 1)).toHaveLength(7)
 })
+import { songRun } from '../src/lessons/songRun'
+
+test.each([3, 5])(
+  'switching from connected melody bars to drums starts a fresh history at bar %i',
+  (bar) => {
+    const lesson = prepare()
+    const make = (value: unknown) => {
+      const key = 'my-' + crypto.randomUUID()
+      return personalSchema.parse({
+        ...(value as PersonalStudy),
+        id: key,
+        family: key,
+        schema: 1,
+        version: 1,
+        savedAt: 2,
+      })
+    }
+    const connected = make(connectPassages(lesson, raw, bar, 2))
+    const derived = savedSong(connected, 0)!
+    const part = { ...pick, bars: 4, role: 'Drums' as const, reduction: 'full' as const }
+    const prepared = arrangePart(derived.song, part, derived.source)
+    prepared.source.companions = bandOptions(derived.song, part).available
+    recoverAddress(prepared, derived.saved.original!, part)
+    const drums = make(makeLocal({ role: 'Drums', question: '', prepared }))
+    if (bar === 3) expect(drums.source.join).toBeUndefined()
+    else {
+      expect(drums.source.join).toMatchObject({ barsA: 2, barB: 5 })
+      expect(drums.source.join?.previous).toBeUndefined()
+    }
+    const more = make(connectPassages(drums, raw, bar + 2, 2))
+    const run = songRun(more, [lesson, connected, drums, more])!
+    expect(run.earlierChange).toBeUndefined()
+    expect(run.sections.map((x) => x.source)).toEqual(bar === 3 ? [1, 5] : [1, 5, 7])
+    expect(run.target.beats).toBe(24)
+  },
+)

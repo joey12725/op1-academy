@@ -1211,6 +1211,25 @@ test('perform twelve different bars from memory, drop out, keep a dry take and r
   await expect(btn(p, 'Arrange')).toHaveCount(0)
   await stage(p, 2)
   await expect(run.getByLabel('Start at section')).toHaveValue('4')
+  // A new visit can begin with the old rehearsal still open in the browser.
+  await run.getByLabel('Performance click').click()
+  await expect(run.getByLabel('Performance click')).toHaveAttribute('aria-pressed', 'false')
+  await p.evaluate(() => {
+    const real = Date.now
+    Date.now = () => real() + 4 * 86400000
+    try {
+      window.dispatchEvent(new Event('focus'))
+    } finally {
+      Date.now = real
+    }
+  })
+  await p
+    .getByLabel('Pick up where you left off')
+    .getByRole('button', { name: 'Play this version again' })
+    .click()
+  await expect(run.getByLabel('Start at section')).toHaveValue('0')
+  await expect(run.getByLabel('Leave my part out')).toHaveValue('2')
+  await expect(run.getByLabel('Performance click')).toHaveAttribute('aria-pressed', 'true')
   await stage(p, 3)
   await p.evaluate(() => {
     const key = 'op1.academy.notebook.2'
@@ -1338,22 +1357,18 @@ test('@portable find a played phrase inside a score by ear without changing the 
   const d = sheet(p)
   await ask(p, 'Teach me a melody lesson from this jam https://youtu.be/abc12345678?t=36')
   const line = soloLine([67, 63, 60, 60, 65, 67, 70, 65])
-  await d
-    .getByLabel('Video or audio file')
-    .setInputFiles({
-      name: 'lead.wav',
-      mimeType: 'audio/wav',
-      buffer: Buffer.from(await wave([line], 24000).arrayBuffer()),
-    })
+  await d.getByLabel('Video or audio file').setInputFiles({
+    name: 'lead.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from(await wave([line], 24000).arrayBuffer()),
+  })
   await expect(d).toContainText('Possible solo line')
   await click(p, 'Keep excerpt & use MIDI for notes')
-  await d
-    .getByLabel('MIDI or score file')
-    .setInputFiles({
-      name: 'Sidewalk.mid',
-      mimeType: 'audio/midi',
-      buffer: Buffer.from(ensembleFile(true, true)),
-    })
+  await d.getByLabel('MIDI or score file').setInputFiles({
+    name: 'Sidewalk.mid',
+    mimeType: 'audio/midi',
+    buffer: Buffer.from(ensembleFile(true, true)),
+  })
   const finder = d.getByLabel('Find the excerpt in this score')
   await expect(finder).toContainText('Similar melody')
   await expect(finder).toContainText('bars 3–4')

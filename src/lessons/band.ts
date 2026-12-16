@@ -266,7 +266,11 @@ export function recoverAddress(
   const join = from.join
   if (join) {
     if (pick.first >= join.barsA) source.bar = join.barB + pick.first - join.barsA
-    else if (pick.first + pick.bars > join.barsA) source.join = { ...join, barsA: join.barsA - pick.first }
+    else if (pick.first + pick.bars > join.barsA) {
+      // This is a new part. Keep a jump in the score, never the first part's history.
+      const barsA = join.barsA - pick.first
+      if (join.barB !== (source.bar ?? 1) + barsA) source.join = { barsA, barB: join.barB, repeated: false }
+    }
   }
 }
 export const bandNames = (parts: Companion[]) =>

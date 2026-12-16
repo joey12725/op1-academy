@@ -789,7 +789,13 @@ function Study({
               onHands={setHands}
               onHelp={() => panel('controls')}
             />
-            <Performance record={personal} run={performance} initial={songMix} project={l.project} />
+            <Performance
+              key={performing?.restore ?? 0}
+              record={personal}
+              run={performance}
+              initial={songMix}
+              project={l.project}
+            />
           </div>
         ) : !isKeep ? (
           <div className="practice-board">

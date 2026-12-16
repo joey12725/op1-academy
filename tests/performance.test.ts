@@ -238,3 +238,21 @@ test('resume a performance from the take and preserve the mix, start, click and 
   stored.sections[0].source++
   expect(recoverControls(run, stored)).toBeUndefined()
 })
+import { playableEdition } from '../src/lessons/songRun'
+test('replay uses a compatible correction of the last lesson, never another key or track', () => {
+  const rows = visits()
+  const last = rows.at(-1)!
+  const take = versionFrom(songRun(last, rows)!, 0, [1, 2, 3], 0.58, 2)
+  const edit = structuredClone(last)
+  edit.id = 'my-' + crypto.randomUUID()
+  edit.target.hits[0].note++
+  last.archived = true
+  rows.unshift(edit)
+  expect(playableEdition(last.id, rows)).toBe(edit)
+  expect(recoverControls(songRun(edit, rows)!, take)).toMatchObject({ from: 0, leave: 2 })
+  edit.target.octave++
+  expect(playableEdition(last.id, rows)).toBeUndefined()
+  edit.target.octave--
+  edit.source.scorePlan!.track = 2
+  expect(playableEdition(last.id, rows)).toBeUndefined()
+})

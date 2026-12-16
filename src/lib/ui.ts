@@ -64,6 +64,7 @@ type UI = {
   performance?: {
     lesson: string
     drill?: string
+    restore?: number
     controls?: {
       mix: import('../lessons/SongParts').PracticeMix
       from: number

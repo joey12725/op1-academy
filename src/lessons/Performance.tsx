@@ -72,7 +72,7 @@ export function Performance({
   useEffect(() => {
     const state = useUI.getState().performance
     if (state?.lesson === s.id && !state.drill)
-      ui({ performance: { lesson: s.id, controls: { from, leave, mix, click } } })
+      ui({ performance: { ...state, controls: { from, leave, mix, click } } })
   }, [s.id, from, leave, mix, click])
   const [busy, setBusy] = useState(false)
   const [tried, mark] = useState(false)

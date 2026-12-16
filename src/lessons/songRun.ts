@@ -52,6 +52,14 @@ export function samePart(earlier: PersonalStudy, later: PersonalStudy) {
   )
 }
 
+// A re-recording can use an edited lesson with the same part and register.
+// recoverControls also verifies the exact sections and band against the take.
+export function playableEdition(lesson: string, library: PersonalStudy[]) {
+  const exact = library.find((s) => s.id === lesson)
+  if (!exact?.archived) return exact
+  return library.find((s) => !s.archived && s.family === exact.family && samePart(exact, s))
+}
+
 function follows(parent: PersonalStudy, child: PersonalStudy) {
   if (!samePart(parent, child) || !child.source.join) return false
   const n = child.source.join.barsA
@@ -106,7 +114,7 @@ export function songRun(last: PersonalStudy, library: PersonalStudy[]): SongRun 
   const seen = new Set([last.id])
   let earlierChange: string | undefined
   let here = last
-  while (here.source.join) {
+  while (here.source.join?.previous) {
     const parent = previousLesson(here, byId, active)
     if (!parent) {
       earlierChange = 'An earlier lesson is missing or uses a different part, key or meter. Start here.'

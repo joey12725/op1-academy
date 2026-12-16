@@ -6,7 +6,7 @@ import { type PersonalStudy } from './types'
 import { getBook, type TakeMeta } from '../lib/progress'
 import { stopEverything, study, ui, useUI } from '../lib/ui'
 import { machine } from '../instrument/machine'
-import { songRun } from './songRun'
+import { songRun, playableEdition } from './songRun'
 import { recoverControls } from './runBand'
 
 export function useSongRun(s?: PersonalStudy) {
@@ -28,7 +28,12 @@ export function openPerformance(s: PersonalStudy, saved?: ReturnType<typeof reco
   if (!sameVisit || getBook().lessonId !== s.id || getBook().stage !== 2 || view.recall)
     study(practiceLesson(s), 2, sameVisit)
   ui({
-    performance: { lesson: s.id, controls: saved ?? previous?.controls },
+    performance: {
+      lesson: s.id,
+      controls: saved ?? previous?.controls,
+      // A return card can reopen a take over a still-mounted rehearsal.
+      restore: (previous?.restore ?? 0) + (saved ? 1 : 0),
+    },
     custom: undefined,
     recipe: undefined,
     trade: undefined,
@@ -66,7 +71,7 @@ export function ReplayVersion({
   primary?: boolean
 }) {
   const record = useShelf((state) =>
-    take.performance ? state.studies.find((l) => l.id === take.lesson) : undefined,
+    take.performance ? playableEdition(take.lesson, state.studies) : undefined,
   )
   const run = useSongRun(record)
   const controls = useMemo(

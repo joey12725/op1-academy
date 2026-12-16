@@ -87,7 +87,7 @@ const scorePlan = z.object({
 })
 export type ScorePlan = z.infer<typeof scorePlan>
 const join = z.object({
-  previous: personalId,
+  previous: personalId.optional(),
   barsA: z.int().min(1).max(31),
   barB: z.int().min(1).max(10000),
   repeated: z.boolean(),
