@@ -109,19 +109,48 @@ export function recordStart(t: TapeState, singlePass: boolean): Partial<TapeStat
 // order so a pending track change or seek cannot redirect an overdub.
 export class TapeCommands {
   private last = 0
-  constructor(readonly tape: Tape) {}
+  private waiting = 0
+  private frames = 0
+  private readonly attack: Float32Array
+  constructor(
+    readonly tape: Tape,
+    private readonly outputRate = tape.rate,
+  ) {
+    // Allocate once, outside process(). Only a record trigger that overtakes
+    // another command can write here. Never listen ahead of the trigger.
+    this.attack = new Float32Array(Math.ceil(outputRate / 4))
+  }
   receive(message: TapeMessage) {
     if (message.order !== undefined) {
       if (message.order <= this.last) return false
       this.last = message.order
     }
     this.tape.control(message)
+    if (this.waiting && this.last >= this.waiting) {
+      if (this.last === this.waiting && message.set?.playing && message.set.recording)
+        this.tape.catchUp(this.attack, this.frames, this.outputRate)
+      this.waiting = this.frames = 0
+    }
     return true
   }
-  trigger(token: number) {
+  trigger(token: number, input?: Float32Array, frames = input?.length ?? 0) {
     const order = Math.abs(token)
-    if (order !== this.last + 1 || this.tape.state.playing) return false
-    return this.receive({ order, set: recordStart(this.tape.state, token < 0) })
+    if (order <= this.last) return false
+    if (order === this.last + 1 && !this.tape.state.playing)
+      return this.receive({ order, set: recordStart(this.tape.state, token < 0) })
+    // A track switch, loop edit or seek is still in flight. Keep the attack
+    // (and any silence) until the port identifies the right destination.
+    if (this.waiting !== order) {
+      this.waiting = order
+      this.frames = 0
+    }
+    const n = Math.min(frames, this.attack.length - this.frames)
+    if (n > 0) {
+      if (input) this.attack.set(n === input.length ? input : input.subarray(0, n), this.frames)
+      else this.attack.fill(0, this.frames, this.frames + n)
+      this.frames += n
+    }
+    return false
   }
 }
 type Clip = { sound?: SoundMemory; track: number; all: boolean; data: Float32Array; offset: number }
@@ -624,6 +653,21 @@ export class Tape {
     this.dirty = true
   }
   render(input: Float32Array | undefined, left: Float32Array, right: Float32Array, outputRate = this.rate) {
+    this.advance(input, left.length, outputRate, left, right)
+  }
+  // These frames have already sounded live. Write them once at the original
+  // graph rate, even if an imported reel uses a different sample rate.
+  catchUp(input: Float32Array, frames: number, outputRate: number) {
+    if (frames && this.state.recording && !this.state.bouncing && !this.state.manual)
+      this.advance(input, frames, outputRate)
+  }
+  private advance(
+    input: Float32Array | undefined,
+    frames: number,
+    outputRate: number,
+    left?: Float32Array,
+    right?: Float32Array,
+  ) {
     const s = this.state
     if (!s.playing || (s.break && !s.loop) || (s.manual && !this.travel)) return
     // Advance in tape frames. Repeatedly adding seconds and flooring the
@@ -637,7 +681,7 @@ export class Tape {
     const levels = s.volumes.map((v, t) => (s.mute[t] ? 0 : v / 80))
     const l = levels.map((v, t) => v * Math.cos(((s.pans[t] + 1) * Math.PI) / 4))
     const r = levels.map((v, t) => v * Math.sin(((s.pans[t] + 1) * Math.PI) / 4))
-    for (let i = 0; i < left.length; i++) {
+    for (let i = 0; i < frames; i++) {
       if (s.manual && !this.travel) break
       if (s.loop && (delta > 0 ? frame >= end : frame < start)) {
         if (s.bouncing || s.singlePass) {
@@ -672,7 +716,7 @@ export class Tape {
         : frame
       const k = Math.floor(index),
         f = index - k
-      if (!s.break)
+      if (left && right && !s.break)
         for (let t = 0; t < 4; t++) {
           if (s.bouncing && t === s.track) continue
           const v = this.read(t, k) * (1 - f) + this.read(t, k + 1) * f
@@ -683,7 +727,7 @@ export class Tape {
       if (s.recording) {
         // A single pass of the audible track sum before the master insert.
         // The destination never feeds its own output back into the recording.
-        const signal = s.bouncing ? (left[i] + right[i]) * 0.5 : (input?.[i] ?? 0)
+        const signal = s.bouncing && left && right ? (left[i] + right[i]) * 0.5 : (input?.[i] ?? 0)
         const x = (signal * s.level) / 80,
           idx = Math.floor(frame)
         const n = this.writeCursor === null ? 1 : Math.abs(idx - this.writeCursor)

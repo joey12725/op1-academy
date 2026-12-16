@@ -1007,7 +1007,7 @@ class Machine {
     if (t.playing || !t.loop) return
     this.oneLoopArmed = this.tapeArmed = !this.oneLoopArmed
     if (this.oneLoopArmed) {
-      engine.setTape({ position: t.inPoint })
+      if (t.position !== t.inPoint) engine.setTape({ position: t.inPoint })
       this.flash('Play a key or press Play')
     }
     this.emit()

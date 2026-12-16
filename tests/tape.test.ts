@@ -471,6 +471,60 @@ it('keeps the wave channels separate for listening and never sends local PCM thr
   }
 })
 describe('Tape recording at the audio clock', () => {
+  it('keeps the first drum transient when the record trigger overtakes a seek and a track change', () => {
+    const t = new Tape(44100)
+    const queue = new TapeCommands(t)
+    queue.receive({ order: 1, set: { loop: true, inPoint: 1, outPoint: 2 } })
+    // The graph is already running. The control port is four blocks late.
+    const hit = new Float32Array(128)
+    hit[0] = 0.75
+    expect(queue.trigger(-4, undefined, 128)).toBe(false)
+    expect(queue.trigger(-4, hit)).toBe(false)
+    hit.fill(0) // The browser can reuse the input array between quanta.
+    expect(queue.trigger(-4, hit)).toBe(false)
+    queue.receive({ order: 2, set: { position: 1 } })
+    expect(queue.trigger(-4, undefined, 128)).toBe(false)
+    expect(t.state.recording).toBe(false)
+    expect(t.data.every((track) => track.size === 0)).toBe(true)
+    queue.receive({ order: 3, set: { track: 2 } })
+    const start = { order: 4, set: recordStart(t.state, true) }
+    expect(queue.receive(start)).toBe(true)
+    expect(t.state.position).toBeCloseTo(1 + 512 / t.rate, 9)
+    expect(t.read(0, 44100 + 128)).toBe(0)
+    expect(t.read(2, 44100 + 128)).toBe(0.75)
+    expect(queue.trigger(-4, hit)).toBe(false)
+    expect(queue.receive(start)).toBe(false)
+    render(t, 44100 - 512)
+    expect(t.state.playing).toBe(false)
+    expect(t.state.regions[2]).toEqual([{ start: 1, end: 2 }])
+    t.control({ edit: 'undo' })
+    expect(t.read(2, 44100 + 128)).toBe(0)
+  })
+  it('catches up on the graph between port messages and continues at the imported reel rate', () => {
+    const t = new Tape(24000)
+    const queue = new TapeCommands(t, 48000)
+    const pulse = new Float32Array(128)
+    pulse[8] = 0.5
+    queue.trigger(2, pulse)
+    queue.receive({ order: 1, set: { position: 1, track: 3 } })
+    expect(queue.trigger(2, pulse)).toBe(true)
+    render(t, 128, pulse, 48000)
+    expect(queue.receive({ order: 2, set: recordStart(t.state, false) })).toBe(false)
+    expect(t.read(3, 24004)).toBe(0.5)
+    expect(t.read(3, 24068)).toBe(0.5)
+    expect(t.state.position).toBeCloseTo(1 + 256 / 48000, 9)
+  })
+  it('discards an obsolete trigger and never copies older input into a new recording', () => {
+    const t = new Tape(1000)
+    const queue = new TapeCommands(t)
+    queue.trigger(-2, new Float32Array(64).fill(0.5))
+    queue.receive({ order: 3, set: { playing: false } })
+    expect(queue.trigger(-2)).toBe(false)
+    expect(queue.trigger(4)).toBe(true)
+    render(t, 64)
+    expect(t.state.position).toBeCloseTo(0.064, 9)
+    expect(t.read(0, 0)).toBe(0)
+  })
   it('keeps the opening attack when audio arrives before the recording message', () => {
     const t = new Tape(48000)
     const queue = new TapeCommands(t)
