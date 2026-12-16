@@ -282,7 +282,9 @@ export function Instrument({
   const [top, setTop] = useState(false),
     [full, setFull] = useState(false),
     [shortcuts, setShortcuts] = useState(false)
-  const pointers = useRef(new Map<number, { id: string; x: number; y: number; moving: boolean }>())
+  const pointers = useRef(
+    new Map<number, { id: string; x: number; y: number; moving: boolean; shift: boolean }>(),
+  )
   const [localHands, setLocalHands] = useState(false)
   const [focusKey, setFocusKey] = useState(0)
   const enabled = onHands ? hands : localHands
@@ -471,13 +473,22 @@ export function Instrument({
     else m.release(id, latch)
     refresh()
   }
+  // The Shift keydown can belong to a text field or a different window.
+  // Borrow the pointer's modifier for this gesture only. A real held or
+  // latched Shift on the OP-1 keeps its own release behaviour.
+  function pointerShift(shiftKey: boolean) {
+    if (!shiftKey || m.shift || m.ctrl) return false
+    m.press('shift')
+    return true
+  }
   function start(e: PointerEvent<HTMLCanvasElement>) {
     if (e.button !== 0) return
     const id = pick(e.clientX, e.clientY)
     e.preventDefault()
     e.currentTarget.focus({ preventScroll: true })
     e.currentTarget.setPointerCapture(e.pointerId)
-    pointers.current.set(e.pointerId, { id, x: e.clientX, y: e.clientY, moving: false })
+    const shift = !!id && id !== 'shift' && !rehearsal && !example && pointerShift(e.shiftKey)
+    pointers.current.set(e.pointerId, { id, x: e.clientX, y: e.clientY, moving: false, shift })
     press(id, e.pointerId, true)
   }
   const knob = (id: string) => id === 'volume' || /^k[0-3]$/.test(id)
@@ -556,6 +567,7 @@ export function Instrument({
       else if (!rehearsal && knob(p.id) && !p.moving && e.type === 'pointerup')
         m.clickKnob(p.id === 'volume' ? 4 : +p.id[1])
       press(p.id, e.pointerId, false, e.type === 'pointerup')
+      if (p.shift) m.release('shift')
       pointers.current.delete(e.pointerId)
       setTip('')
     }
@@ -575,7 +587,9 @@ export function Instrument({
       const id = pick(e.clientX, e.clientY)
       if (knob(id) && !latest.current.guide.rehearsal) {
         e.preventDefault()
+        const shift = !example && pointerShift(e.shiftKey)
         m.turn(id === 'volume' ? 4 : +id[1], -Math.sign(e.deltaY))
+        if (shift) m.release('shift')
         refresh()
       } else if (e.ctrlKey) {
         e.preventDefault()

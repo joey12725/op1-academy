@@ -268,9 +268,18 @@ export function setupGlobalKeys() {
       return
     }
     const target = e.target as HTMLElement | null
+    // Numbers 2–4 are also musical keys. Preserve shifted note entry on
+    // the sequencer and never turn these shortcuts into Tape commands.
+    const slot = /^Digit[1-8]$/.test(e.code) && machine.page === machine.kind ? 's' + e.code.slice(5) : ''
+    const selectSound = slot && (machine.shift || machine.browser?.button === slot)
+    // A mixer slider keeps focus after a drag. Continue to accept Shift
+    // and the sound shortcuts there, but leave arrows to the slider.
+    const sliderShortcut =
+      target?.matches('input[type=range]') &&
+      (e.key === 'Shift' || selectSound || (e.code === 'Enter' && machine.browser))
     if (
       e.defaultPrevented ||
-      target?.closest('input,textarea,select,[contenteditable=true]') ||
+      (!sliderShortcut && target?.closest('input,textarea,select,[contenteditable=true]')) ||
       e.repeat ||
       e.metaKey ||
       e.altKey ||
@@ -307,16 +316,10 @@ export function setupGlobalKeys() {
       machine.confirmMenu()
       return
     }
-    // Numbers 2–4 are also musical keys. Preserve shifted note entry on
-    // the sequencer and never turn these shortcuts into Tape commands.
-    if (
-      /^Digit[1-8]$/.test(e.code) &&
-      machine.page === machine.kind &&
-      (machine.shift || machine.browser?.button === 's' + name)
-    ) {
+    if (selectSound) {
       e.preventDefault()
-      machine.press('s' + name)
-      down.set(e.code, 's' + name)
+      machine.press(slot)
+      down.set(e.code, slot)
       return
     }
     const i = shortcutKeys.indexOf(name)
@@ -357,10 +360,14 @@ export function setupGlobalKeys() {
     if (transport.options?.midiPass) transport.stop()
     midi.panic()
   }
-  const unload = () => {
+  const unload = (event: PageTransitionEvent) => {
     machine.save()
     midi.panic()
     if (machine.inputEnabled) engine.connectInput()
+    // End the audio render thread before the worklet realm is torn down
+    // on reload. A page in the back/forward cache can still be resumed.
+    const context = engine.context
+    if (!event.persisted && context && context.state !== 'closed') void context.close().catch(() => {})
   }
   const pop = () => navigate(pageFromHash())
   window.addEventListener('keydown', keyDown)

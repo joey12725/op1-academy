@@ -76,6 +76,46 @@ describe('browsing on the instrument', () => {
     expect(m.held.size).toBe(0)
   })
 
+  it('accepts Shift and confirms a preset after a slider drag without taking over text entry or arrows', async () => {
+    const field = Object.assign(new EventTarget(), {
+      slider: true,
+      matches: (s: string) => field.slider && s === 'input[type=range]',
+      closest: (s: string) => (s.includes('input') ? field : null),
+    })
+    vi.stubGlobal('location', { hash: '#jam' })
+    vi.stubGlobal('window', field)
+    let remove: (() => void) | undefined
+    const key = (code: string, value: string, up = false) => {
+      const event = new Event(up ? 'keyup' : 'keydown', { cancelable: true })
+      field.dispatchEvent(Object.assign(event, { code, key: value }))
+      return event.defaultPrevented
+    }
+    try {
+      const { setupGlobalKeys } = await import('../src/lib/ui')
+      remove = setupGlobalKeys()
+      expect(key('ArrowRight', 'ArrowRight')).toBe(false)
+      expect(key('ShiftLeft', 'Shift')).toBe(true)
+      expect(key('Digit1', '!')).toBe(true)
+      key('Digit1', '!', true)
+      key('ShiftLeft', 'Shift', true)
+      expect(m.browser?.type).toBe('preset')
+      expect(m.shift).toBe(false)
+      drag(1, 1)
+      const next = engine.playingPatch.name
+      expect(key('Digit1', '1')).toBe(true)
+      key('Digit1', '1', true)
+      expect(m.browser).toBeUndefined()
+      expect(m.patch.name).toBe(next)
+      field.slider = false
+      expect(key('ShiftLeft', 'Shift')).toBe(false)
+      expect(key('Digit1', '!')).toBe(false)
+      expect(m.held.size).toBe(0)
+    } finally {
+      remove?.()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('keeps the sound selected at the edge of the engine list', () => {
     const index = patches.synth.findIndex((p) => p.name === 'Mallet')
     expect(movePreset('synth', index, 0, -3)).toBe(index)

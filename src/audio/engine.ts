@@ -479,9 +479,15 @@ export class Engine {
     const { mono, rate } = await decode(this.start(), blob)
     const data = { mono: mono.slice(0, rate * (kind === 'drum' ? 12 : 6)), rate }
     this.createSample(id, data)
-    await mediaStore(id, data).catch(() =>
-      this.onError?.('Sample loaded for this session. Local saving failed.'),
-    )
+    // On a cold import, don't offer the first audition while the master
+    // is switching from its fallback graph to the worklet. Both the level
+    // and the latency can change in the middle of that note.
+    await Promise.all([
+      this.masterBus.ready,
+      mediaStore(id, data).catch(() =>
+        this.onError?.('Sample loaded for this session. Local saving failed.'),
+      ),
+    ])
     return data.mono.length / rate
   }
   removeFactorySamples() {
