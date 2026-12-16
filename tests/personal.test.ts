@@ -310,3 +310,48 @@ test('zooming into a one-second gesture uses more distinct local views without l
     close.every((f, i) => f.seconds >= 0 && f.seconds < 1 && (!i || f.seconds > close[i - 1].seconds)),
   ).toBe(true)
 })
+test.each([
+  [
+    'Can you find the MIDI for Blue Monday by New Order and make me a lesson on the drums?',
+    'Blue Monday',
+    'New Order',
+    'Drums',
+  ],
+  [
+    'I want to learn the bass in Unchained Melody by The Righteous Brothers',
+    'Unchained Melody',
+    'The Righteous Brothers',
+    'Bass',
+  ],
+  [
+    'I want to learn how to play Everything In Its Right Place by Radiohead. Can we start with the chords?',
+    'Everything In Its Right Place',
+    'Radiohead',
+    'Chords',
+  ],
+  ['Can you teach me Radiohead’s Creep, especially the bass?', 'Creep', 'Radiohead', 'Bass'],
+  ['Teach me the intro to The Final Countdown on my OP‑1', 'The Final Countdown', '', 'Melody'],
+  ['Make a lesson on Daft Punk - Around the World (drums)', 'Around the World', 'Daft Punk', 'Drums'],
+  ['I want a lesson on "One" by Metallica for the original OP1', 'One', 'Metallica', 'Melody'],
+  ['Could you teach me the drum beat from Billie Jean?', 'Billie Jean', '', 'Drums'],
+])('fills in an editable catalog search and keeps the request — %s', (question, title, artist, role) => {
+  expect(lessonRequest(question)).toEqual({ tab: 'song', question, title, artist, role })
+})
+
+test('technique questions stay in chat and a quoted sample belongs to a creative lesson', () => {
+  for (const question of [
+    'How do I play triplets?',
+    'Teach me a song with three notes',
+    'Teach me the piano',
+    'How can I play it faster?',
+    'How do I play in 7/8?',
+  ])
+    expect(lessonRequest(question), question).toBeUndefined()
+  for (const question of [
+    'Can I have a lesson where I sample the "psssh" in a can opening?',
+    'Make a lesson on “the money beat”',
+    'Make that into a lesson',
+    'Give me a lesson on arpeggios',
+  ])
+    expect(lessonRequest(question), question).toMatchObject({ tab: 'describe', question })
+})

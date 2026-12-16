@@ -97,14 +97,13 @@ export function lessonRequest(text: string, explicit = false): RequestSeed | und
   const role = roleFrom(q)
   const seed = { role, question: q }
   const lesson =
-    /\b(?:(?:make|create|plan|build|write|design|give|generate|save|craft|prepare)\b.{0,60}\blesson\b|(?:can i (?:have|get)|i(?:'d|’d)? (?:like|want|need))\b.{0,12}\blesson\b|lesson (?:on|for|about|from|based on))|^lesson\b/i.test(
+    /\b(?:(?:turn|make|create|plan|build|write|design|give|generate|save|craft|prepare)\b.{0,60}\blesson\b|(?:can i (?:have|get)|i(?:'d|’d)? (?:like|love|want|need))\b.{0,12}\blesson\b|lesson (?:on|for|about|from|based on))|^lesson\b/i.test(
       q,
     )
   const play =
     /\b(?:(?:teach|show) me(?: how to)?|(?:want to |let me |help me )?learn(?: how to)?|help me|I (?:want|would like) to|how (?:do|can) I)\s+(?:to\s+)?play(?:ing)?\s+(.+)/i.exec(
       q,
     )
-  const music = /\b(?:midi (?:of|to|for)|track by|tune by|a cover of|the song|song called)\b/i.test(q)
   if (
     score &&
     (explicit || !q || lesson || play || /\b(teach|learn|play|study|use|break down|practice)\b/i.test(q))
@@ -120,52 +119,117 @@ export function lessonRequest(text: string, explicit = false): RequestSeed | und
     (explicit || !q || lesson || play || /\b(teach|learn|play|recreate|break down|practice)\b/i.test(q))
   )
     return { ...seed, tab: 'video', link: link.address }
-  let what = cleanTitle(
-    play?.[1] ??
-      q.replace(
-        /^.*?\b(?:lesson(?:\s+based)?\s+(?:on|for|in|from|about)(?:\s+(?:how to )?(?:playing|play))?|teach me|show me|learn to play|learn|play)\s+/i,
-        '',
-      ),
-  )
-  what = what
-    .replace(
-      /^(?:(?:the|a) )?(?:(?:melody|hook|riff|chords?|drums?|drum part|bass ?line|bass|beat|intro) (?:from|for|to|in|of|on) )?(?:(?:the |a )?(?:song|track|tune) )?/i,
-      '',
-    )
-    .replace(/\s+(?:on (?:my |the |an )?op[ -]?1|please)(?:[.?!]|$)/i, '')
-    .trim()
-  what = what
-    .replace(
-      /^(?:find|get|look up|search for)?\s*(?:the |a )?(?:midi|music|a lesson) (?:to|of|for|about)\s+/i,
-      '',
-    )
-    .replace(/^(?:song )?called\s+/i, '')
-  const split = what.match(/^(.+?)\s+by\s+(?!ear\b|hand\b|myself\b|changing\b|playing\b|adding\b)(.+)$/i)
-  const dash = what.match(/^(.+?)\s+[-—–]\s+(.+)$/)
-  const quote = q.match(/[“"]([^”"]{2,100})[”"]/)
+  const subject = songSubject(q, play?.[1])
   const asked =
     lesson ||
     play ||
-    /\b(?:learn|teach me|practice|find (?:the |a )?midi|show me (?:the )?(?:melody|riff|drums?|chords?|bass ?line) (?:from|in|of|for))\b/i.test(
+    /\b(?:learn|teach me|practi[cs]e|find (?:the |a )?midi|(?:show me|work on) (?:the )?(?:melody|riff|lead|hook|intro|drums?|chords?|bass(?: ?line)?) (?:from|in|of|for|to))\b/i.test(
       q,
     )
-  const likely = askSong(what, !!play || /^[\p{Lu}\d]/u.test(what))
-  if ((asked || explicit) && (music || quote || split || dash || likely) && what) {
-    const title = cleanTitle(quote?.[1] ?? split?.[1] ?? dash?.[2] ?? what).slice(0, 140)
-    const artist = cleanTitle(split?.[2] ?? dash?.[1] ?? '').slice(0, 100)
-    return { ...seed, tab: 'song', title, artist }
-  }
+  if ((asked || explicit) && subject) return { ...seed, tab: 'song', ...subject }
   if (explicit || lesson) return { ...seed, tab: 'describe' }
 }
-function askSong(name: string, play: boolean) {
-  return (
-    play &&
-    name.split(/\s+/).length <= 8 &&
-    !/^(?:a|an|my|the|this|that|these|some|it|more)\b/i.test(name) &&
-    !/\b(?:major|minor|scales?|staccato|legato|octaves?|again|this|that|slower|swing|steps?|accents?|song|chops?|grooves?|sound|hands?|build|create|make|drops?|arrange|riffs?|pentatonic|melody|phrases?|chords?|beats?|jam|drums?|bass|arpeggios?|notes?|rhythm|faster|slower|time|music|keys?|hands?|synth|samples?|tape|op.?1|sequencer|pattern)\b/i.test(
-      name,
-    )
+
+// Keep the student's whole question in the lesson. Only the editable search
+// fields are shortened here, before any catalog request has been made.
+const partPrefix =
+  /^(?:(?:the|a|an|main|opening|first|second|iconic|original|synth|keyboard|piano|guitar) )*(?:(?:synth|drums?|drum machine|bass|percussion|lead|melody|vocal|rhythm|chord|hi-hat|snare|kick) )?(?:melody|lead|hook|riff|line|chords?|drums?|part|parts|pattern|groove|bass ?line|bass|beat|intro|break|solo|bridge|chorus|verse|drop|ending|progression|synth|arp(?:eggio)?|instrumental) (?:from|for|to|in|of|on) /i
+const requestPrefix =
+  /^.*?\b(?:lesson(?: based)? (?:on|for|in|from|about|around)|teach me|show me|work on|learn(?: to play)?|practi[cs]e|play)\s+/i
+const songIntro =
+  /^(?:(?:the |a )?(?:song|track|tune|cover|piece) (?:called|named|of)|(?:the|a) (?:song|track|tune|cover|piece))\s+/i
+const followup =
+  /(?:[.!?]\s+(?=(?:can|i|we|let|could|focus|start|please|show|use|try|then|and|teach)\b)|\s+(?=and (?:make|create|give|build|teach|show|find|learn|then|start|help)\b|(?:starting|start|begin|beginning) with\b|with (?:just|only|a beginner|a simple|no |an easier)\b|(?:with (?:an? )?)?focus(?:ed|ing)? on\b)|[,:]\s*(?=especially\b|(?:the )?(?:bass|drums?|melody|chords?|intro|chorus)\b|please\b|(?:i |can |could |show |teach |make |focusing |for |starting )))/i
+const gear =
+  /\s+(?:(?:on|for|using|with) (?:my |the |an )?(?:original )?(?:teenage engineering )?op[ ‑–-]?1|(?:on|using|with) (?:the |an? )?(?:endless|finger|pattern|sketch|tombola|arpeggio)(?: sequencer)?|please|for (?:an? )?(?:complete |total )?beginners?|at \d{2,3}\s*bpm)(?:[.?!]|$|,|\s+(?:and |please))/i
+const technique =
+  /\b(?:major|minor|scales?|staccato|legato|octaves?|again|this|that|slower|swing|steps?|accents?|song|chops?|grooves?|sound|hands?|build|create|make|drops?|arrange(?:ment)?|riffs?|pentatonic|melody|phrases?|chords?|beats?|jam|drums?|bass|arpeggios?|notes?|rhythms?|faster|time|music|keys?|synth|sampl(?:es?|ing|er)|tape|op.?1|sequencers?|pattern|triplets?|eighths?|sixteenths?|syncopation|polyrhythms?|piano|keyboards?|guitar|ear training|dynamics|meter|velocity|finger(?:s|ing)?|properly|better|smoothly|evenly|quietly|loudly|together|alone|left|right|backbeats?|timing|tempo|bpm|tutorial|program|soundtrack|exercise|help|writing|intervals?|inversions?|modes?|harmony|transitions?|synthesis|improvis(?:e|ation)|technique|fills?|loops?|exercises?|house|techno|trance|jazz|blues|disco|rock music|dubstep|trap|shuffle|fast|slow|buzz|funk|hip[- ]?hop|lessons?|warm[- ]?ups?)\b/i
+function songSubject(question: string, playing?: string) {
+  const q = question.replace(/\s+/g, ' ').trim()
+  const midi = /\b(?:midi(?: file)?|sheet music|score) (?:of|to|for)\s+(.+)/i.exec(q)
+  const body = (midi?.[1] ?? playing ?? q.replace(requestPrefix, '')).replace(/\s+/g, ' ').trim()
+  let value = body.replace(/^(?:how to |to )?play(?:ing)?\s+/i, '')
+  const part = value.match(partPrefix)?.[0]
+  if (part) value = value.slice(part.length)
+  else if (
+    /\b(?:song|tune|track|bass(?: ?line)?|hook|melody|beat|riff|drums?) (?:just )?like /i.test(value)
   )
+    value = value.replace(/^.*?\blike /i, '')
+  const named = songIntro.test(value)
+  value = value.replace(songIntro, '').replace(/^(?:called|named)\s+/i, '')
+  // A quoted sound inside a creative brief ("chop the 'shh'...") is
+  // not a song credit. Only accept quotes at the start of the subject.
+  const quoted = /^(?:[“"]([^”"]{1,140})[”"]|['‘](.{1,140}?)['’](?=\s|[.?!,]|$))/.exec(value)
+  const quote = quoted?.[1] ?? quoted?.[2]
+  const rest = quoted ? value.slice(quoted[0].length) : value
+  const short = rest
+    .split(followup, 1)[0]
+    .split(gear, 1)[0]
+    .replace(/\s*\((?:drums?|bass(?:line)?|melody|lead|chords?|piano|intro|chorus|hook)\)\s*[?!.]?$/i, '')
+    .trim()
+  // Quoted titles can themselves contain "by" or an artist-like dash.
+  const words = cleanTitle(quote ? 'Title ' + short : short)
+  const by = words.match(
+    /^(.+)\s+by\s+(?!me$|ear\b|hand\b|myself\b|feel\b|changing\b|playing\b|adding\b|listening\b)(.+)$/i,
+  )
+  const dash = words.match(/^(.+?)\s+[-—–]\s+(.+)$/)
+  const possessive =
+    by || dash || quote ? undefined : words.match(/^(.{2,70}?)['’]s\s+([“"]?[\p{Lu}\d].*)$/u)
+  const title = cleanTitle(quote ?? by?.[1] ?? dash?.[2] ?? possessive?.[2] ?? words)
+  const artist = cleanTitle(by?.[2] ?? dash?.[1] ?? possessive?.[1] ?? '')
+  if (
+    !title ||
+    /^(?:a song|my song|this song|my own song|something|anything|one of those|a piece)$/i.test(title)
+  )
+    return
+  if (
+    !quote &&
+    !artist &&
+    /^(?:it|that|this|one|me|you|my|that part|your last (?:reply|example|answer))$/i.test(title)
+  )
+    return
+  if (named && !quote && !artist && /^(?:with|that|about|in|for|using|where|on|from)\b/i.test(title)) return
+  if (
+    !by &&
+    !dash &&
+    !possessive &&
+    !midi &&
+    /^(?:this|that|my|the last|a previous|an earlier|our)\b/i.test(title) &&
+    /\b(?:we|just|played|sent|made|shared|earlier|above|before|you|discussed)\b/i.test(title)
+  )
+    return
+  if (quote && /^\s*(?:from|in|using|with)\s+(?:a |the |an |my )/i.test(rest)) return
+  const explicit = !!(by || dash || possessive || midi || named)
+  const quotedSong =
+    !!quote && !/^(?:the )?(?:money beat|kick|snare|triplets?|[a-g]#? (?:major|minor))$/i.test(quote)
+  const capital = /^[\p{Lu}\d]/u.test(title)
+  const direct = !!playing || part || /\bteach me\s+/i.test(q)
+  const likely =
+    (direct || capital) &&
+    title.split(/\s+/).length <= 9 &&
+    !/^(?:my|this|that|these|some|it|more|what|where|which|how|your|in|with|over|by|using|on|from|why|to|through|something|anything|about|everything about|and|just|for|without|into|another|our|playing|writing|making|designing|faster|back)\b/i.test(
+      title,
+    ) &&
+    (!/^(?:a|an|the)\b/i.test(title) || /^(?:A|An|The)\s+[\p{Lu}\d]/u.test(title) || part) &&
+    (!technique.test(title) ||
+      title === 'Time' ||
+      (part &&
+        capital &&
+        title.split(' ').length === 1 &&
+        !/^(?:chords?|piano|guitar|drums?|scales?)$/i.test(title)))
+  if (!explicit && !quotedSong && !likely) return
+  const focus =
+    part &&
+    /\b(?:lead|riff|melody|vocals?|hook|bass(?:line)?|drums?|beat|rhythm|chords?|percussion|snare|kick|hi-hat|drop)\b/i.test(
+      part,
+    )
+      ? part
+      : undefined
+  return {
+    title: title.slice(0, 140),
+    artist: artist.slice(0, 100),
+    ...(focus ? { role: roleFrom(focus) } : {}),
+  }
 }
 // A search suggestion, never music evidence. Strip only common video
 // descriptors. Keep e.g. artist credits and parenthesized song subtitles.
