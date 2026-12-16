@@ -20,7 +20,15 @@ import {
 import { pocketRoute } from '../audio/sync'
 import { useSyncExternalStore } from 'react'
 import { radioFrequency, seekStation } from '../audio/radio'
-import { destinations, elementSources, shapeNames } from '../audio/modulation'
+import {
+  destinations,
+  elementSources,
+  shapeNames,
+  routeGroup,
+  parameter,
+  midiRows,
+  turnTarget,
+} from '../audio/targets'
 import { engine, defaultMix } from '../audio/engine'
 import { segmentAt } from '../audio/tape'
 import { wave } from '../audio/files'
@@ -37,6 +45,7 @@ import {
   fxDefaults,
   lfos,
   lfoDefaults,
+  defaultMidiRoutes,
   knobNames,
   patches,
   patchFor,
@@ -648,6 +657,7 @@ class Machine {
   setLfo(type: Lfo) {
     this.patch.lfo = type
     this.patch.mod = [...lfoDefaults[type]]
+    if (type === 'MIDI') this.patch.extraCC = defaultMidiRoutes().slice(1)
     this.patch.modOn = true
     this.syncSound()
   }
@@ -1312,15 +1322,8 @@ class Machine {
       } else if (this.tab === 3 && shift && i === 3 && p.lfo === 'Bender') p.flipBend = d > 0
       else if (this.tab === 3 && shift && i === 3 && (p.lfo === 'Tremolo' || p.lfo === 'Value'))
         p.shape = clamp(p.shape + d, 0, 4)
-      else if (this.tab === 3 && i === 0 && p.lfo === 'MIDI')
-        p.mod[0] = clamp(Math.round(p.mod[0]) + d, 0, 127)
-      else if (
-        this.tab === 3 &&
-        ((p.lfo === 'Element' && i === 0) ||
-          (p.lfo === 'Bender' ? i === 0 : i === 2 && p.lfo !== 'Tremolo'))
-      )
-        p.mod[i] = clamp(Math.round(p.mod[i] / 33) + d, 0, 3) * 33
-      else increase(this.tab === 1 ? p.adsr : this.tab === 2 ? p.fx : p.mod)
+      else if (this.tab === 3) turnTarget(p, i, d)
+      else increase(this.tab === 1 ? p.adsr : p.fx)
     }
     this.syncSound()
   }
@@ -1643,10 +1646,26 @@ export function screenDials(view: DisplayState): { labels: string[]; values: (st
   if (view.tab === 3) {
     const labels = [...knobNames[p.lfo]]
     const values: (string | number)[] = [...p.mod]
+    if (p.lfo === 'MIDI') {
+      const rows = midiRows(p)
+      return out(
+        [0, 1, 2, 3].map((i) => (rows[i] ? 'CC ' + rows[i][0] : '')),
+        [0, 1, 2, 3].map((i) => {
+          const row = rows[i]
+          if (!row) return '—'
+          return parameter(p, row).name
+        }),
+      )
+    }
     if (p.lfo === 'Element') values[0] = elementSources[Math.round(p.mod[0] / 33)]
     if (p.lfo !== 'Tremolo') {
       const i = p.lfo === 'Bender' ? 0 : 2
-      values[i] = destinations[Math.round(p.mod[i] / 33)]
+      values[i] = destinations[routeGroup(p)]
+      if (p.lfo === 'Value' || p.lfo === 'Element' || p.lfo === 'Bender') values[i + 1] = parameter(p).name
+      if (p.lfo === 'Crank') values[3] = ''
+    } else {
+      values[1] = p.mod[1] - 50
+      values[2] = p.mod[2] - 50
     }
     if (view.shift && ['Tremolo', 'Value'].includes(p.lfo)) {
       labels[3] = 'Shape'

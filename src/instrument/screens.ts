@@ -1,3 +1,4 @@
+import { lfoHz, parameter, routeGroup } from '../audio/targets'
 import type { DisplayState } from './machine'
 import { clamp, mod } from '../lib/music'
 import {
@@ -495,17 +496,29 @@ function target(c: Pen, x: number, y: number, k: number, color = blue) {
     c.restore()
   }
   if (k === 2) text(c, 'FX', x, y, 15, color, 'center')
-  if (k === 3) draw(c, 'M' + (x - 12) + ' ' + (y + 6) + 'q1-18 7-14t7 7t8 0t7 6', color, 1.6)
+  if (k === 3) {
+    dot(c, x, y - 1, 8, black, color, 1.55)
+    dot(c, x, y, 2, color)
+    plot(
+      c,
+      [
+        [x, y],
+        [x, y + 11],
+      ],
+      color,
+      1.55,
+    )
+  }
 }
-function wheel(c: Pen, x: number, y: number, amount: number, mid = false) {
+function wheel(c: Pen, x: number, y: number, slot: number, mid = false) {
   if (!mid) dot(c, x, y, 29, black, dim)
   for (let j = 0; j < 8; j++) {
-    const angle = (j * tau) / 8 - Math.PI / 2,
-      r = mid ? 39 : 20
+    const angle = (mid ? -Math.PI / 2 : Math.PI) - (j * tau) / 8,
+      r = mid ? 40 : 20
     const px = x + r * Math.cos(angle),
       py = y + r * Math.sin(angle)
     dot(c, px, py, 3, led[Math.floor(j / 2)] + (j % 2 ? '77' : 'ff'))
-    if (j === Math.round(amount * 7)) dot(c, px, py, 6.5, 'transparent', white)
+    if (j === slot) dot(c, px, py, 6.5, 'transparent', white)
   }
   if (!mid) dot(c, x, y, 3, red)
 }
@@ -513,7 +526,7 @@ function lfo(c: Pen, m: DisplayState, time: number) {
   const p = m.patch,
     values = p.mod
   const [a, b, d, e] = values.map((v) => v / 99)
-  const ph = time * (0.7 + a * 4)
+  const ph = time * lfoHz(p, m.tempo) * tau
   const clock = (x: number, y: number) => {
     box(c, x - 26, y - 26, 52, 52, dim, 1.2, black)
     if (p.cycle) text(c, p.cycle, x, y, 19, blue, 'center')
@@ -676,7 +689,7 @@ function lfo(c: Pen, m: DisplayState, time: number) {
       break
     }
     case 'Bender': {
-      wheel(c, 71, 83, b, true)
+      wheel(c, 71, 83, parameter(p).slot, true)
       target(c, 71, 83, Math.round(a * 3), white)
       dot(c, 193, 84, 21, black, grey)
       c.save()
@@ -703,22 +716,28 @@ function lfo(c: Pen, m: DisplayState, time: number) {
         c.strokeStyle = dim
         c.lineWidth = 1.5
         c.stroke()
-        for (let j = 0; j <= 8; j++) {
-          const rad = (j * Math.PI) / 8 + Math.PI
-          dot(c, x + Math.cos(rad) * 25, 46 + Math.sin(rad) * 25, 2.35, led[Math.floor(j / 2) % 4])
+        for (let j = 0; j < 8; j++) {
+          const rad = (j * Math.PI) / 7 + Math.PI
+          dot(
+            c,
+            x + Math.cos(rad) * 24,
+            46 + Math.sin(rad) * 24,
+            2.35,
+            led[Math.floor(j / 2)] + (j % 2 ? '66' : 'ff'),
+          )
         }
-        const angle = Math.PI * (1 + (route?.[1] ?? 0) / 99)
+        const angle = Math.PI * (1 + (route ? parameter(p, route).slot : 0) / 7)
         plot(
           c,
           [
             [x, 46],
-            [x + Math.cos(angle) * 24, 46 + Math.sin(angle) * 24],
+            [x + Math.cos(angle) * 17, 46 + Math.sin(angle) * 17],
           ],
           led[k],
           1.7,
         )
         dot(c, x, 46, 3.2, led[k])
-        target(c, x, 74, route ? Math.round(route[2] / 33) : k, led[k])
+        target(c, x, 74, route ? routeGroup(p, route) : k, led[k])
         badge(c, 'CC' + cc, x, 106, 59, 26, led[k])
         plot(
           c,
@@ -769,7 +788,7 @@ function lfo(c: Pen, m: DisplayState, time: number) {
       for (let j = 2; j >= 0; j--) box(c, 166 + j * 4, 54 + j * 4, 53, 52, dim, 1.4, black)
       target(c, 192, 80, Math.round(d * 3))
       if (p.freeLfo) text(c, 'F', 209, 80, 12, white, 'center')
-      wheel(c, 281, 80, e)
+      wheel(c, 281, 80, parameter(p).slot)
       for (const x of [62, 91, 145, 166, 219]) dot(c, x, 80, 2.6, grey)
       if (!element)
         for (const [i, tag] of ['SPEED', 'AMOUNT', 'DEST', 'P.DEST'].entries())

@@ -1,3 +1,4 @@
+import { midiPositions, setMidiPosition } from '../audio/targets'
 import { newController } from '../lib/controller'
 import { entryMovie, type EntryAction } from './entryMovie'
 import { setSketch, type InkPoint } from './sketch'
@@ -14,6 +15,7 @@ import {
   playModes,
   fxDefaults,
   lfoDefaults,
+  defaultMidiRoutes,
   patches,
   patchFor,
   type Quad,
@@ -618,10 +620,38 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     p.lfo = lfo ?? 'Tremolo'
     p.modOn = !!lfo
     p.mod = [...lfoDefaults[p.lfo]]
-    target = p.mod
+    if (v.effect && effects.some((x) => x === v.effect)) {
+      p.effect = effects.find((x) => x === v.effect)!
+      p.fxOn = true
+      p.fx = [...fxDefaults[p.effect]]
+    }
+    if (
+      lfo &&
+      v.values &&
+      ['Value', 'Element', 'Crank', 'Random', 'Bender'].includes(lfo) &&
+      Math.round(v.values[lfo === 'Bender' ? 0 : 2] / 33) === 2
+    )
+      p.fxOn = true
+    p.cycle = v.cycle
+    p.freeLfo = v.free
+    p.shape = v.shape ?? 0
+    if (p.lfo === 'MIDI') {
+      const rows = defaultMidiRoutes().slice(0, v.cc?.length ?? 4)
+      v.cc?.forEach(([cc, amount], i) => {
+        rows[i][0] = cc
+        rows[i][1] = amount
+      })
+      p.mod = rows[0]
+      p.extraCC = rows.slice(1)
+      target = midiPositions(p)
+    } else {
+      target = [...p.mod]
+      if (m.shift && p.lfo === 'Bender') target[3] = 0
+      if (m.shift && ['Tremolo', 'Value'].includes(p.lfo)) target[3] = p.shape
+    }
     guide = 'lfo'
     setup = lfo ? 'Shift + T4 · ' + lfo + ' · T4' : 'T4 again · bypass'
-    if (index < 0) dial = 1
+    if (index < 0) dial = m.shift || p.lfo === 'Bender' ? 3 : ['Crank', 'MIDI'].includes(p.lfo) ? 0 : 1
   } else if (name === 'Envelope' || name === 'Play mode') {
     guide = 'envelope'
     m.tab = 1
@@ -715,6 +745,13 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
         a[1] = clamp(a[1], a[0], a[3])
         a[2] = clamp(a[2], a[1], a[3])
       }
+      if (m.tab === 3 && m.page === m.kind) {
+        if (p.lfo === 'MIDI') target.forEach((v, i) => setMidiPosition(p, i, v))
+        else {
+          const n = m.shift && ['Bender', 'Tremolo', 'Value'].includes(p.lfo) ? 3 : 4
+          for (let i = 0; i < n; i++) p.mod[i] = target[i]
+        }
+      }
       if (m.shift && m.tab === 3 && m.page === m.kind) {
         if (p.lfo === 'Bender') p.flipBend = target[3] > 49
         if (p.lfo === 'Tremolo' || p.lfo === 'Value') p.shape = clamp(target[3], 0, 4)
@@ -774,10 +811,11 @@ export function screenMovie(request: ScreenSpec): Movie {
   const v = validVisual(request) ?? { screen: 'Finger' }
   if (v.recipe) return guideMovie(v.recipe as RecipeId, v.step ?? 1)
   const screen = v.screen
-  const synth = screen === 'Play mode' || engines.some((e) => e === screen)
+  const base = v.engine ?? screen
+  const synth = screen === 'Play mode' || engines.some((e) => e === base)
   const voice: Voice = synth
     ? 'synth'
-    : ['Drum', 'D-Box'].includes(screen)
+    : ['Drum', 'D-Box'].includes(base)
       ? 'drum'
       : (v.voice ?? (['Finger', 'Pattern'].includes(screen) ? 'drum' : 'synth'))
   const seq = seqNames.find((s) => s === screen)
@@ -785,7 +823,7 @@ export function screenMovie(request: ScreenSpec): Movie {
     voice,
     Math.max(
       0,
-      patches[voice].findIndex((p) => p.engine === screen),
+      patches[voice].findIndex((p) => p.engine === base),
     ),
   )
   const m = blankScreen(voice, v.key ?? (voice === 'drum' ? 53 : 60), patch, seq)

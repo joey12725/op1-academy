@@ -5,7 +5,8 @@ import type { Patch } from '../instrument/patches'
 import { engine } from './engine'
 import { sound, gain, type Sound } from './sound'
 import { effect } from './effects'
-import { modulationState } from './modulation'
+import { modulationState, soundingPatch } from './targets'
+import { practiceInput } from '../instrument/followLfo'
 import { exampleRate, exampleSignal } from './crate'
 import { mod, keyIndex } from '../lib/music'
 
@@ -33,15 +34,20 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
   let previousFx = ''
   let active: { voice: Sound; patch: Patch }[] = []
   let buffer: AudioBuffer | undefined
-  if (movie.title === 'Drum' || movie.title === 'Sampler') {
+  if (
+    movie.title === 'Drum' ||
+    movie.title === 'Sampler' ||
+    ['Drum', 'Sampler'].includes(movie.request?.engine ?? '')
+  ) {
     const signal = exampleSignal()
     buffer = c.createBuffer(1, signal.length, exampleRate)
     buffer.getChannelData(0).set(signal)
   }
   const from = c.currentTime + 0.025
   const offset = fraction * movie.duration
-  const position = () =>
-    mod(offset + Math.max(0, c.currentTime - from) * speed, movie.duration) / movie.duration
+  modulator.rate = speed
+  modulator.timeline = (t) => mod(offset + Math.max(0, t - from) * speed + 1e-8, movie.duration)
+  const position = () => modulator.timeline(c.currentTime) / movie.duration
   let lap = 0,
     index = score.findIndex((hit) => hit.at >= offset - 0.00001)
   if (index === -1) {
@@ -60,12 +66,15 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
     }
     active = active.filter((item) => item.voice.ends > now)
     if (sweep) {
-      const { patch, dbox } = sweep.sample(position() * sweep.duration).state
-      if (patch.fxOn && previousFx !== patch.fx.join()) {
+      const t = position() * sweep.duration
+      const { patch, dbox, current: key } = sweep.sample(t).state
+      if (patch.modOn) practiceInput(modulator, patch, t)
+      const fx = soundingPatch(patch, modulator, t, t - mod(t + 1e-7, 1.6), key, 0.74).fx
+      if (patch.fxOn && previousFx !== fx.join()) {
         const unit = effects.get(patch.effect)
         if (unit) {
-          unit.change(patch.fx)
-          previousFx = patch.fx.join()
+          unit.change(fx)
+          previousFx = fx.join()
         }
       }
       for (const current of active) {
@@ -75,6 +84,7 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
         target.params = patch.params
         target.alt = patch.alt
         target.mod = patch.mod
+        target.extraCC = patch.extraCC
         target.shape = patch.shape
         target.flipBend = patch.flipBend
         if (target.engine === 'D-Box' && target.box) target.box[keyIndex(current.voice.note)] = dbox

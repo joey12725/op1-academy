@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Plus, Square, Trash2, Volume2 } from 'lucide-react'
 import { engine } from '../audio/engine'
-import { destinations, elementSources, lfoHz, shapeNames } from '../audio/modulation'
+import {
+  destinations,
+  elementSources,
+  lfoHz,
+  shapeNames,
+  parameter,
+  parameters,
+  routeGroup,
+} from '../audio/targets'
 import { useMachine } from '../instrument/machine'
 import type { Engine, Fx, Lfo, Quad } from '../instrument/patches'
 import { stopSpeech } from '../lib/teacher'
@@ -49,14 +57,14 @@ export const lfoTips: Record<Lfo, string> = {
   Tremolo:
     'Hold a note. Green moves the pitch and white moves the level. Set one to 50 to hear the other by itself. Shift + orange changes the shape.',
   Value:
-    'Pick a destination with white. Blue controls speed and green controls how far it moves. Start with Level and try one cycle per beat.',
+    'Pick Engine with white and choose one colored knob with orange. Turn green up and hold a note. Press T1 and watch that setting move. Try one cycle per beat.',
   Random:
-    'Choose Tone. Hold one note and turn green up. Listen for the uneven steps. Try it on a repeated hi-hat.',
+    'Choose Engine with white. All its controls move together. Keep blue low and turn green up. Try it on a repeated hi-hat.',
   Crank:
     'Hold a note and slowly turn blue through a full cycle. Do it again in time with the beat, then double your speed.',
   Bender:
     'Hold a note. Turn orange away from 50, then come back to center. White controls the size of the bend. Shift + orange reverses it.',
-  MIDI: 'Match the blue CC number to a controller. The first route uses the four encoders. A CC carries one changing value. Try the sliders below without a controller.',
+  MIDI: 'Each encoder points one incoming control change (CC) at a setting. Turn blue to choose what CC 1 moves. Hold a note and sweep its Test slider to play the part of a controller.',
   Element:
     'Choose a source and hold a note. Tilt uses the slider below. Input follows the level of a connected Tape input. Envelope and Level follow a new note.',
 }
@@ -69,8 +77,79 @@ export function ModulationControls() {
   const [tests, setTests] = useState(0)
   const update = () => m.syncSound()
   const cycle = mod === 'Tremolo' || mod === 'Value'
+  const group = routeGroup(p)
+  const destIndex = mod === 'Bender' ? 0 : 2
+  const targetTab = group === 0 ? 0 : group === 2 ? 2 : group === 3 ? 1 : undefined
   return (
     <>
+      {mod !== 'Tremolo' && mod !== 'MIDI' && (
+        <div className="tool-inset stack">
+          <div className="row wrap">
+            <label className="row small">
+              {mod === 'Bender' ? 'Blue' : 'White'} · Destination
+              <select
+                aria-label="LFO destination"
+                value={group}
+                onChange={(e) => {
+                  p.mod[destIndex] = +e.target.value * 33
+                  update()
+                }}
+              >
+                {destinations.map((d, i) => (
+                  <option key={d} value={i}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {mod !== 'Random' && mod !== 'Crank' && (
+              <label className="row small">
+                {mod === 'Bender' ? 'Green' : 'Orange'} · Parameter
+                <select
+                  aria-label="LFO parameter"
+                  value={parameter(p).position}
+                  onChange={(e) => {
+                    p.mod[destIndex + 1] = +e.target.value
+                    update()
+                  }}
+                >
+                  {parameters(p).map((t) => (
+                    <option key={t.slot} value={t.position}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {group === 2 && !p.fxOn && (
+              <button
+                className="chip"
+                onClick={() => {
+                  p.fxOn = true
+                  update()
+                }}
+              >
+                Enable {p.effect}
+              </button>
+            )}
+          </div>
+          <div className="setting-hint small">
+            {targetTab === undefined
+              ? 'Listen for movement in the note itself.'
+              : 'T' +
+                (targetTab + 1) +
+                ' · ' +
+                [p.engine, 'Envelope', p.effect][targetTab] +
+                (group === 2 && !p.fxOn
+                  ? ' is bypassed. Enable it to hear this route.'
+                  : group === 3
+                    ? ' · Repeat the key to hear each new envelope.'
+                    : mod === 'Random'
+                      ? ' · Each continuous control takes its own path.'
+                      : ' · ' + parameter(p).label + '.')}{' '}
+          </div>
+        </div>
+      )}
       {cycle && (
         <div className="row wrap">
           <label className="row small">
@@ -182,11 +261,25 @@ export function ModulationControls() {
                 <select
                   aria-label={'Route ' + (i + 1) + ' destination'}
                   value={Math.round(r[2] / 33)}
-                  onChange={(e) => edit(2, +e.target.value * 33)}
+                  onChange={(e) => {
+                    r[3] = 0
+                    edit(2, +e.target.value * 33)
+                  }}
                 >
                   {destinations.map((d, i) => (
                     <option key={d} value={i}>
                       {d}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={'Route ' + (i + 1) + ' parameter'}
+                  value={parameter(p, r).position}
+                  onChange={(e) => edit(3, +e.target.value)}
+                >
+                  {parameters(p, routeGroup(p, r)).map((t) => (
+                    <option key={t.slot} value={t.position}>
+                      {t.label}
                     </option>
                   ))}
                 </select>

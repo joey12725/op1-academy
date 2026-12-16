@@ -3,7 +3,7 @@ import { mediaStore } from '../lib/storage'
 import { patchFor, type Patch, type Quad, type Fx } from '../instrument/patches'
 import { gain, sound, type Sound, filter } from './sound'
 import { effect } from './effects'
-import { modulationState } from './modulation'
+import { modulationState, needsControlClock, soundingPatch } from './targets'
 import { tapeState, type TapeState, type TapeMessage, type TapeMemory, type Reel } from './tape'
 import worklet from './tape.worklet.ts?worker&url'
 import { decode } from './files'
@@ -18,7 +18,7 @@ export const defaultMix = (): Mix => ({
   volume: 70,
 })
 type Chain = ReturnType<typeof effect>
-type Active = { voice: Sound; id: string; kind: Voice }
+type Active = { voice: Sound; id: string; kind: Voice; velocity: number; patch: Patch }
 export class Engine {
   context?: AudioContext
   private dry!: GainNode
@@ -39,6 +39,34 @@ export class Engine {
   private fft!: AnalyserNode
   private meter = new Float32Array(256)
   private active: Active[] = []
+  private controlClock?: ReturnType<typeof setInterval>
+  private hearable() {
+    const now = this.time
+    return this.active.findLast(
+      ({ id, voice, patch }) =>
+        !id.startsWith('bg:') && patch === this.patch && voice.at <= now && voice.ends > now,
+    )
+  }
+  get playingPatch() {
+    if (!this.patch.modOn) return this.patch
+    const item = this.hearable()
+    return item
+      ? soundingPatch(this.patch, this.modulation, this.time, item.voice.at, item.voice.note, item.velocity)
+      : this.patch
+  }
+  private followControl() {
+    const running =
+      needsControlClock(this.patch) &&
+      !!this.context &&
+      this.context.state !== 'closed' &&
+      this.active.some((v) => !v.id.startsWith('bg:') && v.patch === this.patch && v.voice.ends > this.time)
+    if (!running) {
+      if (this.controlClock !== undefined) clearInterval(this.controlClock)
+      this.controlClock = undefined
+    } else if (this.controlClock === undefined) {
+      this.controlClock = setInterval(() => this.refreshModulation(), 24)
+    }
+  }
   private scheduled: AudioScheduledSourceNode[] = []
   private buffers = new Set<AudioBufferSourceNode>()
   get liveNotes() {
@@ -221,8 +249,10 @@ export class Engine {
   }
   setPatch(p: Patch) {
     this.patch = p
-    for (const item of this.active) if (!item.id.startsWith('bg:')) item.voice.update(p)
+    this.refreshModulation()
     if (p.source && !this.sampleBuffers.has(p.source)) void this.restoreSample(p.source)
+  }
+  private setEffect(p: Patch) {
     const key = JSON.stringify([p.fxOn, p.effect, p.fx])
     if (!this.context || this.fxKey === key) return
     this.fxKey = key
@@ -310,6 +340,8 @@ export class Engine {
   }
   refreshModulation() {
     for (const item of this.active) if (!item.id.startsWith('bg:')) item.voice.update(this.patch)
+    this.setEffect(this.playingPatch)
+    this.followControl()
   }
   async preparePatch(patch: Patch) {
     this.start()
@@ -405,7 +437,11 @@ export class Engine {
     )
     if (duration !== undefined) v.stop(at + duration)
     if (!drum && !backing) this.lastNote = note
-    this.active.push({ voice: v, id, kind: drum ? 'drum' : 'synth' })
+    this.active.push({ voice: v, id, kind: drum ? 'drum' : 'synth', velocity, patch })
+    if (!backing && patch.modOn && patch === this.patch) {
+      this.setEffect(soundingPatch(patch, this.modulation, at, at, note, velocity))
+      this.followControl()
+    }
     return v
   }
   release(id: string, time = this.time) {

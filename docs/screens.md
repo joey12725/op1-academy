@@ -55,6 +55,17 @@ After the last release press the speaker to hear the steps you entered. Choose *
 
 Can you put the gap somewhere else and get back to the first beat by ear?
 
+## Watch one knob move another
+
+Choose **Value** and switch on **See what it moves**. You can watch the routing diagram on T4 and the thing it changes at the same time. On the physical OP-1, switch pages with T1, T2 or T3 while you play. The [original LFO guide](https://teenage.engineering/guides/op-1/original/lfo) explains the lit and dim dots.
+
+1. In **Adjust the example**, set **Practice sound** to **Pulse**, **Destination** to **Effect**, **Effect** to **Nitro** and **Parameter** to **Blue · Frequency**. Choose a cycle of two beats.
+2. Change the green amount. Restart the loop with sound. Which part of the note gets brighter? Turn green down to hear the difference.
+3. On the instrument, enable Nitro on T3. Use Shift + T4, choose Value with blue and press T4. Choose the FX symbol with white and the bright blue dot with orange. Hold a note, start with green low, then raise it. Press T3 to see the filter. Return to T4 and tap it again to compare.
+4. Try moving one **Envelope** control instead. Repeat a note. A fresh attack takes a new envelope reading. Pick **Pitch & volume** if you want a change you can hear without seeing a knob move.
+
+The browser uses virtual tilt and test control changes for examples. Jam accepts a live controller. The MIDI page has one target per colored knob and up to four incoming CCs. Controls in Jam also let you choose CC numbers and try a simulated input. In the example, the instrument's factory patch and audio are represented by a practice sound. The sounds, display positions, modulation depth, clock and menu increments are approximate.
+
 ## Get a picture into a question
 
 - **Start with a screen.** Choose any screen or hardware walkthrough. An enlarged example can show one setting, one encoder move or one step in a procedure. **Adjust the example** sets a target for each available encoder. Drag a slider to freeze the result, then restart the loop to see how to get there.

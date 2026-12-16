@@ -76,9 +76,9 @@ export const knobNames: Record<Engine | Fx | Lfo, string[]> = {
   Random: ['Amount', 'Speed', 'Destination', 'Envelope'],
   Tremolo: ['Speed', 'Pitch', 'Volume', 'Envelope'],
   Value: ['Speed', 'Amount', 'Destination', 'Parameter'],
-  Crank: ['Crank', 'Amount', 'Destination', 'Parameter'],
-  Bender: ['Destination', 'Range', 'Amount', 'Bend'],
-  MIDI: ['CC', 'Amount', 'Destination', 'Parameter'],
+  Crank: ['Crank', 'Amount', 'Destination', ''],
+  Bender: ['Destination', 'Parameter', 'Amount', 'Bend'],
+  MIDI: ['CC 1', 'CC 2', 'CC 3', 'CC 4'],
 }
 export const fxDefaults: Record<Fx, Quad> = {
   Delay: [32, 50, 29, 23],
@@ -95,8 +95,11 @@ export const lfoDefaults: Record<Lfo, Quad> = {
   Tremolo: [28, 51, 65, 5],
   Value: [23, 20, 0, 0],
   Crank: [50, 44, 0, 0],
-  Bender: [0, 32, 30, 50],
+  Bender: [33, 0, 30, 50],
   MIDI: [1, 77, 0, 0],
+}
+export function defaultMidiRoutes(): Quad[] {
+  return [[...lfoDefaults.MIDI], [2, 77, 99, 0], [3, 77, 66, 0], [4, 77, 33, 99]]
 }
 export function newPatch(
   engine: Engine,

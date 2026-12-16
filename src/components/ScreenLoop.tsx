@@ -19,6 +19,8 @@ import { entryAt, previewTime } from '../instrument/entryMovie'
 import { canHear } from '../instrument/screenScore'
 import { notify } from '../lib/ui'
 import { quietForMusic } from '../lib/teacher'
+import { followLfo } from '../instrument/followLfo'
+import { modulationState } from '../audio/targets'
 import { drawDisplay } from '../instrument/display'
 import { screenMovie, validVisual, type ScreenSpec, type Movie } from '../instrument/movie'
 import { screenGroups, encoderColors, playChoices } from '../instrument/displayProtocol.mjs'
@@ -32,6 +34,7 @@ import { showRecipe, ui } from '../lib/ui'
 import { ScreenInstrument } from './ScreenInstrument'
 import { EntryPracticeBoard } from './EntryPracticeBoard'
 import { StepEditor } from './StepEditor'
+import { ModulationOptions } from './ModulationOptions'
 import { SequenceOptions } from './SequenceOptions'
 import { canEditSteps } from '../instrument/exampleDraft'
 import './screen-loop.css'
@@ -100,14 +103,25 @@ function Player({
   expand,
   large = false,
   details = true,
+  paired,
+  pair,
 }: {
   movie: Movie
   head: Playhead
   expand?: () => void
   large?: boolean
   details?: boolean
+  paired?: boolean
+  pair?: (next: boolean) => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const secondCanvas = useRef<HTMLCanvasElement>(null)
+  const panelText = useRef<HTMLDivElement>(null)
+  const [inline, pairInline] = useState(false)
+  const link = paired ?? inline,
+    showLink = pair ?? pairInline
+  const canFollow =
+    movie.guide === 'lfo' && !!movie.request && !['Tremolo', 'LFO off'].includes(movie.title)
   const cue = useRef<HTMLSpanElement>(null)
   const playbar = useRef<HTMLInputElement>(null)
   const [playing, play] = useState(head.playing)
@@ -180,10 +194,19 @@ function Player({
     let raf = 0,
       last = 0,
       near = false
+    const second = secondCanvas.current?.getContext('2d', { alpha: false })
+    const demoInputs = modulationState()
     const paint = () => {
       const seconds = head.fraction * movie.duration
       const frame = movie.sample(seconds)
       drawDisplay(ctx, seconds * 1000, frame.state)
+      if (second && panelText.current) {
+        const panel = followLfo(frame.state, seconds, demoInputs)
+        const caption = panel?.label ?? 'Listen for pitch or volume · no encoder moves'
+        if (panel) drawDisplay(second, seconds * 1000, panel.display)
+        second.canvas.hidden = !panel
+        if (panelText.current.textContent !== caption) panelText.current.textContent = caption
+      }
       const label = cue.current!
       if (label.textContent !== frame.cue) label.textContent = frame.cue
       label.dataset.dial = String(frame.dial ?? '')
@@ -221,7 +244,7 @@ function Player({
       observer.disconnect()
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [movie, playing, head, large])
+  }, [movie, playing, head, large, link])
   const change = (flag: boolean) => {
     if (!flag) mute()
     head.playing = flag
@@ -318,6 +341,28 @@ function Player({
       <div className="screen-status" aria-live="off">
         <span ref={cue} />
       </div>
+      {canFollow && (
+        <div className="screen-follow">
+          <button className="chip" aria-pressed={link} onClick={() => showLink(!link)}>
+            {link ? 'Hide destination' : 'See what it moves'}
+          </button>
+          {link && (
+            <>
+              <div ref={panelText} className="follow-label" />
+              <canvas
+                ref={secondCanvas}
+                width={large ? 1280 : 640}
+                height={large ? 640 : 320}
+                role="img"
+                aria-label="Animated LFO destination"
+              />
+              {['MIDI', 'Element'].includes(movie.title) && (
+                <small>Practice input · no connected device needed</small>
+              )}
+            </>
+          )}
+        </div>
+      )}
       {large && movie.entry && (
         <div className="screen-jog">
           <button className="chip" onClick={() => seekMove(-1)}>
@@ -585,6 +630,9 @@ function Choices({
       {knobs && (
         <details className="display-sliders">
           <summary>Adjust the example</summary>
+          {screenGroups.Modulation.includes(spec.screen) && (
+            <ModulationOptions spec={spec} patch={state.patch} dial={dial} slide={slide} choose={choose} />
+          )}
           {labels.map(
             (label, i) =>
               label && (
@@ -627,6 +675,7 @@ function Inspector({
   const [{ spec, goal }, changeView] = useState({ spec: initial, goal: false })
   const change = (spec: ScreenSpec, goal = false) => changeView({ spec, goal })
   const [current] = useState(() => (browse ? screenSettings(machine) : undefined))
+  const [linked, showLinked] = useState(false)
   const [showInstrument, toggle] = useState(false)
   const [editing, edit] = useState(false)
   const [rehearsal, rehearse] = useState(false)
@@ -719,7 +768,14 @@ function Inspector({
       <div className="screen-inspection">
         {showInstrument && <ScreenInstrument movie={movie} head={playhead} />}
         <div>
-          <Player key={JSON.stringify(spec)} movie={movie} head={playhead} large />
+          <Player
+            key={JSON.stringify(spec)}
+            movie={movie}
+            head={playhead}
+            large
+            paired={linked}
+            pair={showLinked}
+          />
           <Choices spec={spec} choose={change} />
         </div>
       </div>

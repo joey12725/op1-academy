@@ -56,6 +56,7 @@ export function screenName(input) {
 
 /** @typedef {{screen:string, voice?:'synth'|'drum', mode?:string, shift?:boolean,
  * hold?:boolean, enter?:boolean, turn?:string, from?:number, values?:[number,number,number,number],
+ * engine?:string, cc?:[number,number][], free?:boolean, cycle?:number, shape?:number,
  * bpm?:number, swing?:number, length?:number, track?:number, key?:number,
  * hits?:{step:number,note:number}[], recipe?:string, step?:number,
  * ink?:[number,number,0|1][],grid?:boolean,rate?:number, rhythm?:number, rotation?:number, start?:number, lengths?:number[],
@@ -96,6 +97,25 @@ export function readVisual(value, recipes = []) {
     v.mode = mode
   }
   if (screenGroups.Effects.includes(value.effect)) v.effect = value.effect
+  if (screenGroups.Modulation.includes(screen)) {
+    if ([...screenGroups.Synthesis.slice(0, 11), 'Drum', 'Sampler'].includes(value.engine))
+      v.engine = value.engine
+    if (typeof value.free === 'boolean') v.free = value.free
+    if ([0, 0.25, 0.5, 1, 2, 4, 8, 16].includes(value.cycle)) v.cycle = value.cycle
+    if (integer(value.shape, 0, 4)) v.shape = value.shape
+    if (screen === 'MIDI' && value.cc !== undefined) {
+      if (
+        !Array.isArray(value.cc) ||
+        !value.cc.length ||
+        value.cc.length > 4 ||
+        !value.cc.every(
+          (r) => Array.isArray(r) && r.length === 2 && integer(r[0], 0, 127) && integer(r[1], 0, 99),
+        )
+      )
+        return
+      v.cc = value.cc.map(([a, b]) => [a, b])
+    }
+  }
   if (encoderColors.includes(value.turn)) v.turn = value.turn
   if (['Pattern', 'Endless', 'Finger'].includes(screen) && typeof value.enter === 'boolean')
     v.enter = value.enter

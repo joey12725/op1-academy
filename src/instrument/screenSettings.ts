@@ -1,3 +1,4 @@
+import { midiPositions, midiRows } from '../audio/targets'
 import { sketchPoints } from './sketch'
 import { validVisual, type ScreenSpec } from './movie'
 import type { DisplayState } from './machine'
@@ -38,10 +39,30 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
     }
     if (m.tab === 2) return module(patch.fxOn ? patch.effect : 'FX off', patch.fx)
     if (m.tab === 3) {
-      const mod = [...patch.mod]
+      const mod = patch.lfo === 'MIDI' ? midiPositions(patch) : [...patch.mod]
       if (shift && patch.lfo === 'Bender') mod[3] = patch.flipBend ? 99 : 0
       if (shift && ['Tremolo', 'Value'].includes(patch.lfo)) mod[3] = patch.shape
-      return module(patch.modOn ? patch.lfo : 'LFO off', mod, shift)
+      if (!patch.modOn) return module('LFO off', mod, shift)
+      return shown(
+        {
+          screen: patch.lfo,
+          values: quad(mod),
+          voice,
+          key,
+          bpm,
+          shift,
+          engine: patch.engine,
+          effect: patch.fxOn ? patch.effect : undefined,
+          cycle: patch.cycle,
+          free: patch.freeLfo,
+          shape: patch.shape,
+          cc:
+            patch.lfo === 'MIDI'
+              ? midiRows(patch).map((row) => [Math.round(row[0]), Math.round(row[1])])
+              : undefined,
+        },
+        'The example uses your modulation settings with a practice patch and simulated controller input.',
+      )
     }
     if (patch.engine === 'D-Box') return module('D-Box', shift ? m.dbox.second : m.dbox.main, shift)
     if (patch.engine === 'D-Synth') return module('D-Synth', shift ? patch.alt : patch.params, shift)

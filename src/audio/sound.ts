@@ -1,4 +1,5 @@
 import { modulateVoice, modulationState } from './modulation'
+import { soundingPatch, routeGroup, midiRows } from './targets'
 import { ringString, stringKnobs } from './string'
 import { clamp, keyIndex, midiToHz } from '../lib/music'
 import { boxVoice, type Patch } from '../instrument/patches'
@@ -69,6 +70,11 @@ export function sound(
   fromNote?: number,
   controller = modulationState(),
 ): Sound {
+  const owner = p
+  // At note-on, use the patch at that instant. Keep the original for
+  // later sweeps and bypass, including when the player switches pages.
+  const phaseStart = controller.timeline(at)
+  p = soundingPatch(owner, controller, phaseStart, phaseStart, note, velocity)
   const drum = p.engine === 'Drum' || p.engine === 'D-Box'
   const idx = keyIndex(note)
   const hz = midiToHz(note)
@@ -326,9 +332,13 @@ export function sound(
       case 'Pulse': {
         const main = osc(pulse(c, 0.07 + b * 0.43), hz, 0.73),
           sub = osc(pulse(c, 0.06 + d * 0.43), hz / 2, d * 0.65, bus, e * 16)
+        let primary = p.params[1],
+          secondary = p.params[2]
         setters.push((v) => {
-          main.o.setPeriodicWave(pulse(c, 0.07 + (v.params[1] / 99) * 0.43))
-          sub.o.setPeriodicWave(pulse(c, 0.06 + (v.params[2] / 99) * 0.43))
+          if (primary !== v.params[1]) main.o.setPeriodicWave(pulse(c, 0.07 + (v.params[1] / 99) * 0.43))
+          if (secondary !== v.params[2]) sub.o.setPeriodicWave(pulse(c, 0.06 + (v.params[2] / 99) * 0.43))
+          primary = v.params[1]
+          secondary = v.params[2]
           ramp(sub.g, (v.params[2] / 99) * 0.65)
           ramp(sub.o.detune, (v.params[3] / 99) * 16)
           ramp(low.Q, 1 + (v.params[3] / 99) * 4)
@@ -479,9 +489,40 @@ export function sound(
       ramp(low.Q, 1 + (v.params[2] * 13) / 99)
     })
   if (type === 'D-Synth') setters.push((v) => ramp(low.frequency, pitchFilter(v.alt[3] / 99)))
-  const changeModulation = p.modOn
-    ? modulateVoice(c, p, controller, { out, low, at, velocity, detunes, sources })
-    : undefined
+  let changeModulation: ReturnType<typeof modulateVoice> | undefined
+  let modulationKey = ''
+  let modulators: AudioScheduledSourceNode[] = []
+  function routePitch(v: Patch, start: number) {
+    const enabled =
+      v.modOn &&
+      (v.lfo === 'Tremolo' ||
+        (v.lfo === 'MIDI' ? midiRows(v) : [v.mod]).some((row) => routeGroup(v, row) === 1))
+    const signature = enabled
+      ? [v.lfo, v.shape, v.lfo === 'Element' ? v.mod[0] : 0, v.extraCC?.length, v.freeLfo].join(':')
+      : ''
+    if (signature === modulationKey) {
+      changeModulation?.(v)
+      return
+    }
+    for (const s of modulators) {
+      s.disconnect()
+      s.stop(start)
+    }
+    modulationKey = signature
+    changeModulation = undefined
+    modulators = []
+    if (enabled) {
+      changeModulation = modulateVoice(c, v, controller, {
+        out,
+        at: start,
+        velocity,
+        detunes,
+        sources: modulators,
+      })
+      sources.push(...modulators)
+    }
+  }
+  routePitch(owner, at)
   // An effect sweep or a MIDI CC must never re-trigger an FM operator or
   // overwrite an evolving envelope. Only update the changed sound stage.
   const key = (v: Patch) =>
@@ -505,13 +546,21 @@ export function sound(
       return ended
     },
     update: (v) => {
-      if (v !== p || type !== v.engine || c.currentTime >= ended) return
+      if (v !== owner || type !== v.engine || c.currentTime >= ended) return
+      const now = Math.max(at, c.currentTime)
+      const previousCount = sources.length
+      routePitch(v, now)
+      for (let j = previousCount; j < sources.length; j++) {
+        remaining++
+        sources[j].onended = clean
+        sources[j].stop(ended)
+      }
+      v = soundingPatch(v, controller, controller.timeline(now), phaseStart, note, velocity)
       const next = key(v)
       if (timbre !== next) {
         for (const set of setters) set(v)
         timbre = next
       }
-      changeModulation?.(v)
     },
     glide: (cents, seconds) => {
       if (!cents.length) return

@@ -6,7 +6,7 @@ import { drawFingerScreen } from './fingerScreen'
 import { drawModule } from './screens'
 import { drawSequence } from './sequenceScreen'
 import { transport } from '../lib/transport'
-import { clamp } from '../lib/music'
+import { clamp, keyIndex } from '../lib/music'
 import { engine } from '../audio/engine'
 import { machine, type DisplayState } from './machine'
 import { presetGroups, patches } from './patches'
@@ -122,6 +122,17 @@ export function drawDisplay(c: Pen, now: number, m: DisplayState = machine) {
   c.fillRect(0, 0, 320, 160)
   c.lineJoin = c.lineCap = 'round'
   c.lineWidth = 1.5
+  if (!example && m.page === m.kind && m.tab < 3 && !m.browser && m.patch.modOn) {
+    const patch = engine.playingPatch
+    if (patch !== m.patch && m.patch === engine.patch) {
+      const idx = keyIndex(m.current)
+      m = Object.create(m, {
+        patch: { value: patch },
+        dbox: { value: patch.box?.[idx] ?? m.dbox },
+        slice: { value: patch.slices[idx] },
+      })
+    }
+  }
   const p = m.patch
   if (m.browser) chooser(c, m)
   else if (m.page === 'help') {

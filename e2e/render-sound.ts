@@ -125,6 +125,7 @@ export async function renderProbes() {
   const rack = []
   for (const name of effects) rack.push(await tone(name))
   return {
+    routing: await destinationProbe(),
     timbre: await sweepProbes(),
     sync: await syncProbe(),
     voices,
@@ -186,4 +187,39 @@ async function sweepProbes() {
     tail: power(full.slice(25000, 33000)),
     change: power(full.slice(0, 1920).map((v, i) => v - edgy[i])),
   }
+}
+async function destinationProbe() {
+  const c = new OfflineAudioContext(2, rate, rate)
+  const merger = c.createChannelMerger(2)
+  merger.connect(c.destination)
+  // Split a sustained middle C across two independent voices. Only the
+  // right-hand voice gets the blue-filter route from the virtual tilt.
+  const p = newPatch('Pulse', 'held', [14, 64, 21, 12], [0, 0, 99, 10])
+  const input = modulationState()
+  p.lfo = 'Element'
+  p.mod = [0, 98, 0, 0]
+  const clean = structuredClone(p)
+  const voices = [clean, p].map((patch, i) => {
+    const dest = c.createGain()
+    dest.connect(merger, 0, i)
+    return sound(c, dest, patch, 60, 0.8, 0, undefined, undefined, input)
+  })
+  const suspend = [0.15, 0.6].map((t, i) =>
+    c.suspend(t).then(async () => {
+      input.tilt = 0.9
+      p.modOn = i === 0
+      voices[1].update(p)
+      await c.resume()
+    }),
+  )
+  const b = await c.startRendering()
+  await Promise.all(suspend)
+  const x = b.getChannelData(0),
+    y = b.getChannelData(1)
+  const difference = (start: number, stop: number) => {
+    let sum = 0
+    for (let i = Math.floor(rate * start); i < rate * stop; i++) sum += (x[i] - y[i]) ** 2
+    return Math.sqrt(sum / (rate * (stop - start)))
+  }
+  return { initial: difference(0.03, 0.13), active: difference(0.3, 0.55), bypass: difference(0.84, 0.98) }
 }
