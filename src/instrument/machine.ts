@@ -1,3 +1,4 @@
+import { turnToolClock } from './toolClock'
 import { fmShape, ratioIndex, fmPosition } from '../audio/fm'
 import { panelBank, useLibrary } from './factory'
 import {
@@ -322,7 +323,7 @@ class Machine {
       .filter(([key]) => !this.noteHeldForSeq.has(key))
       .map(([key, n]) => this.fingerInputs.get(key) ?? n)
   }
-  private lastTime?: Date
+  private clockOffset = 0
   private controlState = newController()
   private heldCC = new Set<string>()
   private remoteKeys = new Set<string>()
@@ -486,7 +487,10 @@ class Machine {
     return this.settings.octave[this.kind]
   }
   get time() {
-    return this.lastTime ?? new Date()
+    return new Date(Date.now() + this.clockOffset)
+  }
+  get helpSource() {
+    return this.helpHeld ? this.priorPage : this.page
   }
   get isTape() {
     return this.page === 'tape' || this.page === 'mixer'
@@ -1099,12 +1103,18 @@ class Machine {
         case 'help':
           if (this.shift) {
             this.page = 'tools'
-            this.lastTime = new Date()
           } else {
             this.helpHeld = true
             this.priorPage = this.page
             this.page = 'help'
-            this.tip = this.patch.name
+            this.tip =
+              this.priorPage === 'seq'
+                ? this.seq.name
+                : this.priorPage === this.kind
+                  ? this.patch.name
+                  : this.priorPage === 'tools'
+                    ? 'Clock'
+                    : this.priorPage
           }
           break
         case 'album':
@@ -1213,19 +1223,20 @@ class Machine {
     if (this.ctrl && (id === 'left' || id === 'right') && this.controller.octaveKeys)
       return 'Octave ' + (id === 'left' ? 'down' : 'up')
     if (this.ctrl && panelCC[id] !== undefined) return (controls[id] ?? id) + ' · CC ' + panelCC[id]
-    if (this.isTape && /^s[1-8]/.test(id)) return tricks[Number(id[1]) - 1]
+    const page = this.helpSource
+    if ((page === 'tape' || page === 'mixer') && /^s[1-8]/.test(id)) return tricks[Number(id[1]) - 1]
     if (/^t[1-4]/.test(id)) {
       const i = Number(id[1]) - 1
-      if (this.page === 'album') return ['Record album', 'Play album', 'Stop album', 'Switch album side'][i]
-      if (this.page === 'com') return ['OP-1 standalone', 'Controller', 'Disk', 'Options'][i]
-      if (this.page === 'erase') return 'Erase confirmation ' + (i + 1)
-      return this.page === 'mixer'
+      if (page === 'album') return ['Record album', 'Play album', 'Stop album', 'Switch album side'][i]
+      if (page === 'com') return ['OP-1 standalone', 'Controller', 'Disk', 'Options'][i]
+      if (page === 'erase') return 'Erase confirmation ' + (i + 1)
+      return page === 'mixer'
         ? ['Levels / pan', 'EQ', 'Master effect', 'Master out'][i]
-        : this.page === 'tape'
+        : page === 'tape'
           ? 'Track ' + (i + 1)
           : ['Engine', 'Envelope', 'Effect', 'LFO'][i]
     }
-    if (/^k[0-3]/.test(id)) return this.dials.labels[Number(id[1])]
+    if (/^k[0-3]/.test(id)) return this.dials.labels[Number(id[1])] || 'Unused'
     return controls[id] ?? id
   }
   private speedBase?: { bpm: number; speed: number }
@@ -1258,6 +1269,11 @@ class Machine {
   turn(i: number, delta: number) {
     const d = Math.round(delta)
     if (!d || i < 0 || i > 4) return
+    if (i < 4 && this.helpHeld) {
+      this.tip = this.describe('k' + i)
+      this.emit()
+      return
+    }
     if (i < 4) this.activeDial = i
     this.angles[i] += d * 0.118
     this.action(i === 4 ? 'volume' : 'k' + i, d)
@@ -1345,12 +1361,7 @@ class Machine {
       else increase(s.input)
       if (i === 3) engine.setInputGain(s.input[3] / 75)
     } else if (this.page === 'tools') {
-      const date = new Date(this.time)
-      if (i === 0) date.setMonth(date.getMonth() + d)
-      if (i === 1) date.setDate(date.getDate() + d)
-      if (i === 2) date.setHours(date.getHours() + d)
-      if (i === 3) date.setMinutes(date.getMinutes() + d)
-      this.lastTime = date
+      this.clockOffset = turnToolClock(this.time, i, d).getTime() - Date.now()
     } else if (this.page === 'com') {
       const control = this.controller
       if (this.tab === 0 && shift && i === 0) midi.configure({ channel: clamp(control.channel + d, 1, 16) })
@@ -1665,6 +1676,7 @@ export type DisplayState = Pick<
   | 'time'
   | 'tip'
 > & {
+  helpSource?: Page
   controller?: Controller
   lineIn?: boolean
   activeDial?: number
@@ -1682,6 +1694,7 @@ export type DisplayState = Pick<
   settings: Pick<Settings, 'album' | 'input' | 'metronome' | 'mix' | 'clock' | 'tempo'>
 }
 export function screenDials(view: DisplayState): { labels: string[]; values: (string | number)[] } {
+  const page = view.page === 'help' ? view.helpSource : view.page
   const s = view.settings,
     p = view.patch,
     m = s.mix,
@@ -1697,19 +1710,19 @@ export function screenDials(view: DisplayState): { labels: string[]; values: (st
       [panelBank(view.kind, b.factory)[b.index]?.engine ?? '', b.items[b.index], '', controls[b.button]],
     )
   if (b) return out(['Choose', '', '', 'Confirm'], [b.items[b.index], '', '', controls[b.button]])
-  if (view.page === 'seq')
+  if (page === 'seq')
     return out(seqLabels[view.seq.name][view.shift ? 1 : 0], seqValues(view.seq, view.shift))
-  if (view.page === 'tempo')
+  if (page === 'tempo')
     return out(
       ['Tempo', 'Clock', 'Speed', 'Click'],
       [s.tempo, modes[s.clock], t.speed, s.metronome || 'Off'],
     )
-  if (view.page === 'tape')
+  if (page === 'tape')
     return out(
       [view.shift ? 'Slide' : 'Scrub', view.shift ? 'Loop in' : 'Loop out', 'Speed', 'Record level'],
       [timeText(t.position), timeText(view.shift ? t.inPoint : t.outPoint), t.speed, t.level],
     )
-  if (view.page === 'mixer') {
+  if (page === 'mixer') {
     if (view.tab === 0)
       return out(
         [1, 2, 3, 4].map((n) => (view.shift ? 'Pan ' : 'Level ') + n),
@@ -1722,18 +1735,18 @@ export function screenDials(view: DisplayState): { labels: string[]; values: (st
       [...m.master.slice(0, 3), releaseMs(m.master[3]) + ' ms'],
     )
   }
-  if (view.page === 'tools')
+  if (page === 'tools')
     return out(
-      ['Month', 'Day', 'Hour', 'Minute'],
+      ['Month / year', 'Day', 'Hour', 'Minute'],
       [view.time.getMonth() + 1, view.time.getDate(), view.time.getHours(), view.time.getMinutes()],
     )
-  if (view.page === 'input')
+  if (page === 'input')
     return out(
       ['Source', 'Station', 'Threshold', 'Gain'],
       [inputs[s.input[0]], s.input[0] === 3 ? radioFrequency(s.input[1]) : '—', s.input[2], s.input[3]],
     )
-  if (view.page === 'album') return out(['Side', '', '', ''], [s.album ? 'B' : 'A', '', '', ''])
-  if (view.page === 'com') {
+  if (page === 'album') return out(['Side', '', '', ''], [s.album ? 'B' : 'A', '', '', ''])
+  if (page === 'com') {
     const c = view.controller ?? newController()
     if (view.tab === 1)
       return view.shift

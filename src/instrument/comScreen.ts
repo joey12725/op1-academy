@@ -1,3 +1,4 @@
+import { sheet } from './panelLayers'
 import { newController } from '../lib/controller'
 import type { DisplayState } from './machine'
 import {
@@ -104,6 +105,69 @@ export function drawCom(c: Pen, m: DisplayState) {
   }
   if (tab === 3) {
     charging(c, s.charging)
+    return
+  }
+  const panel = sheet(c, 'com')
+  if (panel) {
+    panel.paint('synth')
+    panel.paint('pc')
+    panel.paint('cable')
+    panel.paint('usbtext')
+    if (tab === 1) {
+      panel.paint('cc')
+      panel.paint('midi')
+      for (const [i, v] of s.values.entries()) {
+        const x = [109, 124, 139, 153][i],
+          angle = (v / 127 - 0.5) * 4.4
+        dot(c, x, 42, 3.4, black, led[i], 1)
+        plot(
+          c,
+          [
+            [x, 42],
+            [x + Math.sin(angle) * 3.2, 42 - Math.cos(angle) * 3.2],
+          ],
+          led[i],
+          1,
+        )
+      }
+    }
+    if (tab === 2) {
+      box(c, 238, 23, 32, 23, white, 1.2)
+      dot(c, 266, 42, 1.8, green)
+    }
+    for (const key of m.keys.values()) {
+      const n = keyIndex(key)
+      const white = whites.indexOf(n)
+      const slot = white >= 0 ? white : whites.filter((i) => i < n).length
+      box(
+        c,
+        66.5 + slot * 7.28 - (white < 0 ? 3.4 : 0),
+        white < 0 ? 57.5 : 64.5,
+        6.3,
+        white < 0 ? 6.1 : 13.6,
+        green,
+        0.7,
+        green,
+      )
+    }
+    if (tab === 0 && m.shift) {
+      text(c, 'MIDI CH', 96, 128, 16, grey, 'center')
+      text(c, String(s.channel).padStart(2, '0'), 185, 128, 35, blue, 'center')
+      return
+    }
+    if (tab === 1 && s.lastCC >= 0) {
+      text(c, 'CC ' + s.lastCC + '  ' + s.value, 109, 103, 13, grey, 'center')
+      for (const [i, v] of s.values.entries()) {
+        panel.paint('t' + (i + 1) + 'box', led[i])
+        text(c, String(v).padStart(3, '0'), 49 + 74.4 * i, 131, 13, led[i], 'center')
+      }
+    } else {
+      text(c, ['OP-1 MODE', 'MIDI MODE', 'DISK MODE'][tab], 110, 98, 11, grey, 'center')
+      for (let i = 0; i < 4; i++) {
+        const col = i === tab ? blue : grey
+        for (const part of ['box', 'text']) panel.paint('t' + (i + 1) + part, col)
+      }
+    }
     return
   }
   // The virtual jack mirrors the miniature layout, including key activity.

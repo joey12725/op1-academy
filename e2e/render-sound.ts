@@ -201,6 +201,17 @@ export async function dualProbes() {
   }
   return results
 }
+export async function dnaProbe() {
+  const voice = (green: number, white: number) =>
+    dry(newPatch('DNA', 'Codes', [60, green, white, 0], [1, 10, 85, 18]))
+  const a = await voice(23, 62)
+  const difference = (other: Float32Array) => power(a.map((s, i) => s - other[i]))
+  return {
+    repeated: difference(await voice(23, 62)),
+    near: difference(await voice(24, 62)),
+    modifier: difference(await voice(23, 10)),
+  }
+}
 async function sweepProbes() {
   const sweeps = []
   for (const name of [...engines, 'D-Box' as const]) {

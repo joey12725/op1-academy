@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { build } from 'vite'
 import { resolve } from 'node:path'
-import type { renderProbes, kitProbes, fmProbes, dualProbes } from './render-sound'
+import type { renderProbes, kitProbes, fmProbes, dualProbes, dnaProbe } from './render-sound'
 
 async function installProbes(page: Page) {
   const output = await build({
@@ -65,6 +65,15 @@ test('@portable hear both rows of D-Box and D-Synth', async ({ page }) => {
     expect(change, engine + ' dial ' + dial).toBeGreaterThan(0.0005)
     expect(peak, engine + ' dial ' + dial).toBeLessThan(1)
   }
+})
+test('@portable change a DNA wave and return to the same note with the noise off', async ({ page }) => {
+  await installProbes(page)
+  const probe = await page.evaluate(() =>
+    (window as unknown as { probe: { dnaProbe: typeof dnaProbe } }).probe.dnaProbe(),
+  )
+  expect(probe.repeated).toBeLessThan(0.0001)
+  expect(probe.near).toBeGreaterThan(0.002)
+  expect(probe.modifier).toBeGreaterThan(0.002)
 })
 test('render every voice, drum pad, modulation and effect in Chromium', async ({ page }) => {
   await installProbes(page)

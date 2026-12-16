@@ -13,7 +13,9 @@ import { movieActor } from './movieActor'
 
 const targetTime = (movie: Movie) => movie.duration * settingFraction(movie.request)
 export function canRehearseDial(movie: Movie) {
-  return !!movie.targets && !!movie.request && movie.startValue !== undefined
+  return (
+    !!movie.targets && !!movie.request && movie.request.screen !== 'Clock' && movie.startValue !== undefined
+  )
 }
 
 export function dialQuestion(name: string, i: number, voice?: string) {

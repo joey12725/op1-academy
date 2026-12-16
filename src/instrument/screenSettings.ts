@@ -269,7 +269,13 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
         : 'Follow the virtual signal path.',
     )
   }
-  if (m.page === 'tools') return shown({ screen: 'Clock' }, 'This shows how to set the clock.')
+  if (m.page === 'tools') {
+    const t = m.time
+    return shown(
+      { screen: 'Clock', values: [t.getMonth() + 1, t.getDate(), t.getHours(), t.getMinutes()] },
+      'The example clock uses a fixed practice year.',
+    )
+  }
   if (m.page === 'com') {
     if (m.controller) {
       const { channel, relative, octaveKeys, charging } = m.controller

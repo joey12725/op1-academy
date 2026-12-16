@@ -11,7 +11,8 @@ import { newController } from '../lib/controller'
 import { entryMovie, type EntryAction } from './entryMovie'
 import { setSketch, type InkPoint } from './sketch'
 import { recipes, type RecipeId } from '../course/recipes'
-import { clamp, label, mod, type Voice } from '../lib/music'
+import { clockAxis } from './toolClock'
+import { clamp, label, mod, noteName, type Voice } from '../lib/music'
 import { demonstrate, span } from './demonstration'
 import { screenGroups, readVisual, encoderColors } from './displayProtocol.mjs'
 import { blankScreen, exampleScreen } from './exampleScreen'
@@ -679,12 +680,17 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
           : name === 'Help'
             ? 'Hold Help · tap a key'
             : 'Example only · keep your recordings safe'
+    if (name === 'Clock') {
+      target = [1, 1, 12, 4]
+      if (index < 0) dial = 3
+    }
     guide = name === 'COM' ? 'album' : name === 'Help' ? 'pitch' : 'welcome'
   } else setup = 'Synth · Shift + T1 · ' + name + ' · T1'
   const spring = name === 'Spring' || (name === 'Master effect' && mix.effect === 'Spring')
   if (spring && index < 0) dial = 3
   if (spring && !v.values) defaultValues = [65, 53, 62, 70]
-  const adjust = !m.browser && ['synth', 'drum', 'mixer'].includes(m.page) && !name.endsWith(' off')
+  const adjust =
+    !m.browser && ['synth', 'drum', 'mixer', 'tools'].includes(m.page) && !name.endsWith(' off')
   const raw = v.values ?? defaultValues ?? target
   const values = adjust ? dialTargets(v, raw) : [...raw]
   if (adjust && !screenDials(m).labels[dial]) dial = 0
@@ -821,13 +827,29 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
       }
       if (m.page === 'help') {
         m.current = (pressed ? (v.key ?? 60) : 64) + 12 * (m.octave ?? 0)
-        m.tip = label(m.current, m.kind, true)
+        m.tip = noteName(m.current, true)
+        setKeys(m, [m.current])
       }
       t.peaks = [0.79, 0.54, 0.24, 0.64].map((level, i) => level * (1 - mod(seconds * 1.5 + i * 0.4, 1)))
-      if (m.page === 'tools') m.time = new Date(2026, 0, 1, 12, Math.floor(seconds))
+      if (m.page === 'tools') {
+        const [month, day, hour, minute] = target
+        m.time = new Date(
+          2026,
+          month - 1,
+          Math.min(day, clockAxis(1, month)[1]),
+          hour,
+          minute,
+          Math.floor(seconds),
+        )
+        setKeys(m, [])
+      }
       if (m.page === 'com') m.tab = Math.floor((seconds * 4) / duration)
-      if (m.page === 'erase')
-        m.confirmed = Array.from({ length: Math.floor((seconds * 4) / duration) }, (_, i) => i)
+      if (name === 'Erase') {
+        setKeys(m, [])
+        if (seconds >= duration * 0.55)
+          return { state: { ...m, page: 'tape' }, cue: 'Back on Tape · nothing erased' }
+        return { state: m, cue: 'Cancel with Stop · leave the track keys alone' }
+      }
       const readout = screenDials(m)
       if (name.endsWith(' off')) {
         const on = seconds / duration < 0.23 || seconds / duration >= 0.8
@@ -836,11 +858,9 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
         return { state: m, cue: on ? 'Tap ' + key + ' to bypass' : 'Tap ' + key + ' again to enable' }
       }
       const fixed: Record<string, string> = {
-        Clock: 'White · hour / orange · minute',
         Help: 'Hold Help · ' + m.tip,
         COM: ['OP-1', 'CTRL', 'DISK', 'OPT'][m.tab],
         'Signal flow': 'Follow the signal from left to right',
-        Erase: 'No changes are being made',
       }
       if (fixed[name]) return { state: m, cue: fixed[name] }
       if (release && !mix.fxOn)

@@ -12,6 +12,8 @@ Try holding a note with orange and blue at zero. Turn blue up slowly to hear oth
 
 For **D-Synth** and **D-Box**, pick T1, then use Shift to reach the second row. With Shift held, blue moves the second pitch and orange moves the filter. Release Shift and turn orange slowly while you play the same key. Listen for the moment when the voices begin to colour each other. On D-Synth, blue changes how the two sounds rise and fade together. On D-Box, blue changes the first pitch and each key has its own sound. [Teenage Engineering’s control map](https://teenage.engineering/guides/op-1/original/reference) names the controls. Academy’s model of the two envelopes and the changing mix of amplitude and frequency modulation draws on [listening experiments by OP-1 players](https://op-forums.com/t/demystifying-the-dsynth-and-dbox-engines/7094). The exact transitions are estimates.
 
+**DNA** is described as CPU ID noise synthesis in the [original Synth guide](https://teenage.engineering/guides/op-1/original/synthesizer-mode). Academy uses a fixed seed instead of reading an identifier from your computer. Turn orange down to hear the pitched layer. Changing green selects a repeatable tone and motif. Try moving white slowly on a held note, then add just enough noise to give it an edge. A hardware OP-1 may sound and look different.
+
 ## Try the preset on your OP-1
 
 In a personal lesson open **See the OP-1 steps**. Pick a starting sound by ear. A name like *fat bass* is a suggestion for your instrument. It doesn't identify the equipment on the record.

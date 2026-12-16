@@ -117,6 +117,8 @@ export function movieActor(
     } else if (frame.dial !== undefined) dial(frame.dial)
     else if (s.hold) dial(3)
     else press('n7', 0, movie.duration)
+  } else if (movie.request?.screen === 'Erase') {
+    press('stop', movie.duration * 0.55, movie.duration * 0.55 + 0.24, 'L', 2)
   } else if (m.page === 'signal') {
     press('shift', 0, 0.8, 'L', 5)
     press('mixer', 0.23, 0.64)
@@ -125,7 +127,7 @@ export function movieActor(
     press('n' + physical(m.current), 0, movie.duration)
   } else if (m.page === 'com' && frame.dial !== undefined) dial(frame.dial, frame.direction)
   else if (m.page === 'com') press('t' + (m.tab + 1), 0, movie.duration)
-  else if (m.page === 'tools') dial(3)
+  else if (m.page === 'tools') dial(frame.dial ?? 3, frame.direction)
   else if (movie.title.endsWith(' off')) {
     const key = m.tab === 2 ? 't3' : 't4'
     press(key, 0.23 * movie.duration, 0.29 * movie.duration)

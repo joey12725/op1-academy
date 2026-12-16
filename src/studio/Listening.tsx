@@ -32,7 +32,7 @@ export const engineTips: Record<Engine, string> = {
     'Hold one note. Turn blue to make the two voices swell or fade against one another. Hold Shift and turn blue to move the pitch of the second voice.',
   Voltage:
     'Play two low notes, then raise orange a little. Listen for a slow wobble as the tones move apart.',
-  DNA: 'Lower orange until you can hum the pitch inside the noise. Then turn it up for a texture behind your drums.',
+  DNA: 'Turn orange down and play one key. Change green until you hear a tone you like. Bring orange back for a layer of noise behind your drums.',
   Sampler:
     'Start with a sound you can hum. Trim the silence at the front first. Middle C is the original pitch.',
   Drum: 'Choose a key, then nudge green until the hit begins exactly when you press it. Move white to shorten the tail.',

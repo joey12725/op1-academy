@@ -1,3 +1,4 @@
+import { dnaPanel } from './dnaPanel'
 import { drawDual } from './dualPanel'
 import { sheet } from './panelLayers'
 import { samplePoints } from '../audio/readHead'
@@ -307,38 +308,42 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
     case 'FM':
       return fmPanel(c, m)
     case 'Cluster': {
+      const panel = sheet(c, 'cls')
+      if (panel) panel.shift('static', 0, 6)
       const col = ['#00eeff', '#77abff', '#6c4f85', '#8f5c69', '#9d58c8', red]
       for (let j = 0; j < 4; j++) {
-        const x = 50 + j * 72
-        for (const n of [-1, 1]) {
-          plot(
-            c,
-            [
-              [x + n * 14, 41],
-              [x + n * 21, 41],
-            ],
-            dim,
-          )
-          plot(
-            c,
-            [
-              [x, 41 + n * 14],
-              [x, 41 + n * 21],
-            ],
-            dim,
-          )
-        }
+        const x = panel ? [61, 126, 190, 255][j] : 50 + j * 72
+        const y = panel ? 33 : 41
+        if (!panel)
+          for (const n of [-1, 1]) {
+            plot(
+              c,
+              [
+                [x + n * 14, 41],
+                [x + n * 21, 41],
+              ],
+              dim,
+            )
+            plot(
+              c,
+              [
+                [x, 41 + n * 14],
+                [x, 41 + n * 21],
+              ],
+              dim,
+            )
+          }
         const angle = (p.params[j] / 99) * 5 + 2.25
         plot(
           c,
           [
-            [x, 41],
-            [x + Math.cos(angle) * 20, 41 + Math.sin(angle) * 20],
+            [x, y],
+            [x + Math.cos(angle) * (panel ? 15 : 20), y + Math.sin(angle) * (panel ? 15 : 20)],
           ],
           led[j],
           1.55,
         )
-        dot(c, x, 41, 3.1, led[j])
+        dot(c, x, y, 3.1, led[j])
       }
       for (let j = 0; j < 6; j++) {
         const center = 0.5 + Math.sin(j * 5 + phase) * (0.12 + d * 0.4)
@@ -370,7 +375,11 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
         80 + Math.sin(j * 3.8 + b * 3 + phase * 0.23) * (44 + 22 * e),
       ])
       plot(c, [...points, points[0]], violet)
-      for (const [i, pt] of points.entries()) dot(c, ...pt, 2.9, led[i % 4])
+      const panel = sheet(c, 't10')
+      for (const [i, pt] of points.entries()) {
+        if (panel) panel.shift(i % 4, pt[0] - 159.5, pt[1] - 81, led[i % 4])
+        else dot(c, ...pt, 2.9, led[i % 4])
+      }
       break
     }
     case 'Dr Wave': {
@@ -424,26 +433,29 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
         '#a646aa',
         '#eb4257',
       ]
-      for (let j = 0; j < 10; j++) {
-        plot(
-          c,
-          [
-            [67 + j * 11.3, 105 + j * 4],
-            [181 + j * 11.3, 76 + j * 4],
-          ],
-          line,
-          1.2,
-        )
-        plot(
-          c,
-          [
-            [67 + j * 12, 105 - j * 3],
-            [179 + j * 12, 144 - j * 3],
-          ],
-          line,
-          1.2,
-        )
-      }
+      const panel = sheet(c, 'st')
+      if (panel) panel.paint('static')
+      else
+        for (let j = 0; j < 10; j++) {
+          plot(
+            c,
+            [
+              [67 + j * 11.3, 105 + j * 4],
+              [181 + j * 11.3, 76 + j * 4],
+            ],
+            line,
+            1.2,
+          )
+          plot(
+            c,
+            [
+              [67 + j * 12, 105 - j * 3],
+              [179 + j * 12, 144 - j * 3],
+            ],
+            line,
+            1.2,
+          )
+        }
       for (let j = 0; j < 15; j++) {
         const x = 72 + j * 8
         if (j === 0 || j === 14) c.setLineDash([3, 3])
@@ -458,21 +470,37 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
         plot(c, points, ramp[j], 1.9)
         c.setLineDash([])
       }
-      text(c, 'MAX', 14, 18, 7, grey, 'left', 22, 1.1)
-      text(c, 'MIN', 14, 108, 7, grey, 'left', 22, 1.1)
-      for (let i = 0; i < 21; i++)
-        plot(
-          c,
-          [
-            [44, 15 + i * 4.6],
-            [62, 15 + i * 4.6 - i * 0.2],
-          ],
-          i >= (1 - k.decay) * 21 ? green : line,
-          1.25,
-        )
+      if (panel) {
+        c.save()
+        c.beginPath()
+        c.rect(38, 14 + 94 * (1 - k.decay), 25, 95 * k.decay)
+        c.clip()
+        panel.paint(1, green)
+        c.restore()
+      } else {
+        text(c, 'MAX', 14, 18, 7, grey, 'left', 22, 1.1)
+        text(c, 'MIN', 14, 108, 7, grey, 'left', 22, 1.1)
+        for (let i = 0; i < 21; i++)
+          plot(
+            c,
+            [
+              [44, 15 + i * 4.6],
+              [62, 15 + i * 4.6 - i * 0.2],
+            ],
+            i >= (1 - k.decay) * 21 ? green : line,
+            1.25,
+          )
+      }
       for (const side of [-1, 1]) {
         const offset = side * (10 + 33 * k.detune)
-        dot(c, 218 + offset, 126 - offset * 0.24, 3, white)
+        if (panel)
+          panel.shift(
+            side < 0 ? 'w0' : 'w1',
+            228 + offset - (side < 0 ? 164 : 303),
+            120 - offset * 0.29 - (side < 0 ? 137 : 99),
+            white,
+          )
+        else dot(c, 218 + offset, 126 - offset * 0.24, 3, white)
       }
       for (let j = 0; j < 8; j++) {
         const y = 142 - impulseShape(j * 0.32, k.type) * 4
@@ -490,36 +518,47 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
       break
     }
     case 'Pulse': {
-      c.setLineDash([1.3, 3])
-      for (let i = 0; i < 11; i++)
-        plot(
-          c,
-          [
-            [32 + i * 26, 15],
-            [32 + i * 26, 146],
-          ],
-          teal,
-          0.9,
-        )
-      for (let j = 0; j <= 5; j++)
-        plot(
-          c,
-          [
-            [32, 15 + j * 26],
-            [292, 15 + j * 26],
-          ],
-          teal,
-          0.9,
-        )
-      c.setLineDash([])
-      text(c, 'F', 32, 21, 13, blue)
-      text(c, 'M', 215, 21, 13, red)
-      for (let j = 0; j < 4; j++) dot(c, 58 + j * 10, 22, 7, black + '00', j < 4 * a ? blue : teal)
-      for (let j = 0; j < 4; j++) {
-        const x = 91 + j * 22
-        draw(c, 'M' + x + ' 28h7q3 0 3-5v-2q0-5 4-5t4 5v2q0 5 4 5', j % 2 ? teal : '#08cae3')
+      const panel = sheet(c, 'pls')
+      if (panel) {
+        panel.shift('static', 0, 6)
+        panel.shift('bluecurve', 0, 6)
+        panel.shift('pinkbars', 0, 6)
+        panel.shift('redlinebg', 0, 6)
+      } else {
+        c.setLineDash([1.3, 3])
+        for (let i = 0; i < 11; i++)
+          plot(
+            c,
+            [
+              [32 + i * 26, 15],
+              [32 + i * 26, 146],
+            ],
+            teal,
+            0.9,
+          )
+        for (let j = 0; j <= 5; j++)
+          plot(
+            c,
+            [
+              [32, 15 + j * 26],
+              [292, 15 + j * 26],
+            ],
+            teal,
+            0.9,
+          )
+        c.setLineDash([])
+        text(c, 'F', 32, 21, 13, blue)
+        text(c, 'M', 215, 21, 13, red)
       }
-      draw(c, 'M240 28H291M240 14H257V18H276V14H291', red, 1.15)
+      for (let j = 0; j < 4; j++)
+        dot(c, (panel ? 66 : 58) + j * 10, panel ? 24 : 22, 7, black + '00', j < 4 * a ? blue : teal)
+      if (!panel) {
+        for (let j = 0; j < 4; j++) {
+          const x = 91 + j * 22
+          draw(c, 'M' + x + ' 28h7q3 0 3-5v-2q0-5 4-5t4 5v2q0 5 4 5', j % 2 ? teal : '#08cae3')
+        }
+        draw(c, 'M240 28H291M240 14H257V18H276V14H291', red, 1.15)
+      }
       const w = 5 + a * 15
       const h1 = 145 - 96 * b,
         h2 = 145 - 87 * d
@@ -554,32 +593,36 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
       break
     }
     case 'Phase': {
+      const panel = sheet(c, 'pd')
+      if (panel) panel.paint('static')
       for (const j of [0, 1]) {
         const x = 30 + 147 * j
-        plot(
-          c,
-          [
-            [x, 135],
-            [x, 25],
-            [x - 2, 29],
-            [x, 25],
-            [x + 2, 29],
-          ],
-          grey,
-          1.1,
-        )
-        plot(
-          c,
-          [
-            [x, 80],
-            [x + 124, 80],
-            [x + 121, 78],
-            [x + 124, 80],
-            [x + 121, 82],
-          ],
-          grey,
-          1.1,
-        )
+        if (!panel) {
+          plot(
+            c,
+            [
+              [x, 135],
+              [x, 25],
+              [x - 2, 29],
+              [x, 25],
+              [x + 2, 29],
+            ],
+            grey,
+            1.1,
+          )
+          plot(
+            c,
+            [
+              [x, 80],
+              [x + 124, 80],
+              [x + 121, 78],
+              [x + 124, 80],
+              [x + 121, 82],
+            ],
+            grey,
+            1.1,
+          )
+        }
         for (const k of [0, 1]) {
           const amplitude = (k ? -27 : -48) * (j ? 1 - 0.42 * e : 1)
           const shift = (k ? 0.5 : b * 0.45) * Math.PI
@@ -598,6 +641,10 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
             j ? (k ? red : '#6e2541') : k ? green : blue,
             1.4,
           )
+        }
+        if (panel) {
+          if (j) panel.shift('white', 0, 72 - 84 * e)
+          continue
         }
         c.setLineDash([3, 2])
         plot(
@@ -618,29 +665,46 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
       break
     }
     case 'Voltage': {
-      text(c, 'A', 26, 22, 13, blue)
-      plot(
-        c,
-        [
-          [43, 29],
-          [78, 29],
-        ],
-        blue,
-        1.4,
-      )
-      plot(
-        c,
-        [
-          [61, 29],
-          [49 + 25 * a, 19],
-        ],
-        red,
-        1.45,
-      )
-      draw(c, 'M242 14L234 21H241L235 29', red)
-      text(c, Math.round(e * 235) + ' V', 250, 22, 13, red)
-      text(c, '+', 72, 66, 17, green)
-      text(c, '-', 228, 66, 17, green)
+      const panel = sheet(c, 'slump')
+      if (panel) {
+        panel.paint('static')
+        panel.paint(7)
+        panel.paint(8)
+        panel.paint(6, blue)
+        c.save()
+        c.beginPath()
+        c.rect(36, 20, 50, 12)
+        c.clip()
+        panel.turn('amp_1_', 62, 31, (a - 0.5) * 1.45, red)
+        c.restore()
+        text(c, Math.round(e * 235), 281, 24, 13, red, 'right', 31)
+        panel.paint('left_1_')
+        panel.paint('right')
+      } else {
+        text(c, 'A', 26, 22, 13, blue)
+        plot(
+          c,
+          [
+            [43, 29],
+            [78, 29],
+          ],
+          blue,
+          1.4,
+        )
+        plot(
+          c,
+          [
+            [61, 29],
+            [49 + 25 * a, 19],
+          ],
+          red,
+          1.45,
+        )
+        draw(c, 'M242 14L234 21H241L235 29', red)
+        text(c, Math.round(e * 235) + ' V', 250, 22, 13, red)
+        text(c, '+', 72, 66, 17, green)
+        text(c, '-', 228, 66, 17, green)
+      }
       for (const k of [0, 1])
         plot(
           c,
@@ -656,65 +720,8 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
       dot(c, 235, 88, 3.4, green)
       break
     }
-    case 'DNA': {
-      for (const k of [-1, 1]) {
-        c.save()
-        c.translate(160, 80)
-        c.scale(k, 1)
-        for (let j = 0; j < 4; j++) {
-          const r = 43 - j * 11
-          const bend = Math.sin(phase * (0.6 + b) + j * 0.26) * (0.5 + e * 7)
-          const x = clamp(r + (a - 0.5) * 14, 2, 54)
-          plot(
-            c,
-            [
-              [x, -45],
-              [bend, -45 + x],
-              [-x, -45],
-            ],
-            grey,
-            1.6,
-          )
-          plot(
-            c,
-            [
-              [x, 45],
-              [bend, 45 - x],
-              [-x, 45],
-            ],
-            grey,
-            1.6,
-          )
-        }
-        const w = 24 + 14 * d
-        plot(
-          c,
-          [
-            [62, -45],
-            [126, 18],
-            [95, 47],
-            [62, 15],
-            [126, -45],
-          ],
-          grey,
-          1.6,
-        )
-        plot(
-          c,
-          [
-            [94, -w],
-            [94 + w, 0],
-            [94, w],
-            [94 - w, 0],
-            [94, -w],
-          ],
-          grey,
-          1.6,
-        )
-        c.restore()
-      }
-      break
-    }
+    case 'DNA':
+      return dnaPanel(c, p.params, phase)
     case 'D-Synth':
     case 'D-Box':
       drawDual(c, m, time)

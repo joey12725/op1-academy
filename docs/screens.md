@@ -8,6 +8,12 @@ Press the little monitor next to **Ask Astra**. You can do this in a lesson or J
 
 Press **Browse by picture** and search for what you see. Try *monkeys*, *cow*, *gear stick* or *the two piano players*. Hover or focus a picture to see that display move. Select it for a full example. Every clip is local and silent until you press its speaker button. **Browse by picture** is also available when you click the virtual display.
 
+## Check a key while playing
+
+Hold **Help** and press a musical key to read its note and octave. On Tape, hold Help and tap 4 to check what that button does. In Academy you can also turn a knob under Help to see its job on the current page without changing the sound. **Shift + Help** opens the clock, where blue moves the month and year. Green sets the day, white the hour, and orange the minute. See [Help and Tools in the original guide](https://teenage.engineering/guides/op-1/original/help).
+
+If you see **Erase Tape?** by accident, press **Stop**. In the screen library the Erase animation rehearses that exit. The [original Tape guide](https://teenage.engineering/guides/op-1/original/tape-mode) explains why all four track keys together are destructive and how to back up first.
+
 ## Use the drawings from your own instrument
 
 In **Settings → Practice → Original OP-1 sounds**, select your copy of the [original OS 246 update](https://teenage.engineering/downloads/op-1/original) with **Include original display drawings** checked. If you already have the sounds, use **Choose the update again to add screen drawings**. Switch **Use original screen drawings in practice and chat** off at any time to return to the built-in art. Removing the library also removes the imported drawings.

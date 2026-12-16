@@ -1,3 +1,4 @@
+import { dnaWave } from './dna'
 import { dualMix, synthPair } from './dual'
 import { fmVoice } from './fm'
 import { offlineBuffer } from './offline'
@@ -491,13 +492,20 @@ function oneVoice(
       case 'DNA': {
         const level = gain(c, bus, e * 0.83)
         const air = buffer(noise(c), 1, clamp(b * 2, 0.1, 2), level, true),
-          core = osc('triangle', hz, 0.9 - e * 0.7)
+          core = osc(dnaWave(c, p.params[1], p.params[2]), hz, 0.9 - e * 0.7)
+        let green = p.params[1],
+          white = p.params[2]
         setters.push((v) => {
+          if (v.params[1] !== green || v.params[2] !== white) {
+            green = v.params[1]
+            white = v.params[2]
+            core.o.setPeriodicWave(dnaWave(c, green, white))
+          }
           ramp(level.gain, (v.params[3] / 99) * 0.83)
           ramp(air.playbackRate, clamp((v.params[1] * 2) / 99, 0.1, 2))
           ramp(core.g, 0.9 - (v.params[3] / 99) * 0.7)
         })
-        low.frequency.value = hz * 2 ** (a * 4)
+        low.frequency.value = Math.min(c.sampleRate * 0.47, hz * 2 ** (a * 4))
         low.Q.value = 1 + d * 13
         break
       }
@@ -530,7 +538,7 @@ function oneVoice(
   if (type in lp) setters.push((v) => ramp(low.frequency, pitchFilter(v.params[lp[type]] / 99)))
   if (type === 'DNA')
     setters.push((v) => {
-      ramp(low.frequency, hz * 2 ** ((v.params[0] / 99) * 4))
+      ramp(low.frequency, Math.min(c.sampleRate * 0.47, hz * 2 ** ((v.params[0] / 99) * 4)))
       ramp(low.Q, 1 + (v.params[2] * 13) / 99)
     })
   if (type === 'D-Synth') setters.push((v) => ramp(low.frequency, pitchFilter(v.alt[3] / 99)))

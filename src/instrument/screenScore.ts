@@ -18,6 +18,7 @@ export const hasDeckAudio = (movie: Movie) =>
   !!movie.request && [...screenGroups.Recording, ...screenGroups.Mixer].includes(movie.request.screen)
 export function canHear(movie: Movie) {
   if (hasDeckAudio(movie)) return true
+  if (movie.request?.screen === 'Clock') return false
   return Boolean(
     movie.request &&
     (movie.targets ||

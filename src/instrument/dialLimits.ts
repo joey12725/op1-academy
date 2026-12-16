@@ -1,3 +1,4 @@
+import { clockAxis } from './toolClock'
 import { clamp } from '../lib/music'
 import type { Quad } from './patches'
 import type { ScreenSpec } from './movie'
@@ -45,6 +46,7 @@ export function swapLayer(spec: ScreenSpec, values: Quad): ScreenSpec {
 }
 export function dialLimits(spec: ScreenSpec, i: number, values: readonly number[]): [number, number] {
   const name = spec.screen
+  if (name === 'Clock') return clockAxis(i, values[0])
   if (name === 'Play mode' && i === 0) return [0, 3]
   if (spec.shift && ['Tremolo', 'Value'].includes(name) && i === 3) return [0, 4]
   if (name === 'Drum') {

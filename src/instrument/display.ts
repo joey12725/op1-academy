@@ -1,3 +1,5 @@
+import { sheet } from './panelLayers'
+import { toolsClock, helpPanel, octaveAlert, saveAlert } from './toolsPanel'
 import { drawCom } from './comScreen'
 import { samplePosition } from '../audio/readHead'
 import { exampleRate, exampleSignal } from '../audio/crate'
@@ -21,11 +23,9 @@ import {
   dot,
   draw,
   green,
-  grey,
   line,
   plot,
   red,
-  tau,
   teal,
   text,
   white,
@@ -34,6 +34,7 @@ import {
 
 function chooser(c: Pen, m: DisplayState) {
   const v = m.browser!
+  const p = v.type === 'preset' ? sheet(c, 'presetbrowser') : undefined
   const col = (items: readonly string[], selected: number, x: number, width: number, color: string) => {
     const start = clamp(selected, 0, Math.max(0, items.length - 6))
     const step = 137 / Math.max(6, items.length)
@@ -44,7 +45,13 @@ function chooser(c: Pen, m: DisplayState) {
       if (!item) continue
       const y = 22 + j * 23,
         active = pos === selected
-      if (active) box(c, x - 3, y - 9, width, 18, cursor, 1, cursor)
+      if (active && p)
+        p.shift(
+          color === blue ? 'typecursor' : 'presetcursor',
+          x - 3 - (color === blue ? 60 : 185),
+          y - 15.5,
+        )
+      else if (active) box(c, x - 3, y - 9, width, 18, cursor, 1, cursor)
       text(c, item, x + 2, y, 13, active && color === blue ? black : color, 'left', width - 8, 1.4)
     }
     plot(
@@ -67,6 +74,7 @@ function chooser(c: Pen, m: DisplayState) {
   const title =
     v.type === 'sequence' ? 'SEQ' : v.type === 'lfo' ? 'LFO' : v.type === 'fx' ? 'FX' : undefined
   if (title) text(c, title, 45, 33, 17, blue, 'center')
+  else if (p && m.kind === 'synth') p.shift('mode', 5, 8)
   else if (m.kind === 'synth') draw(c, 'M18 30q0 8 5 8t5-9t5-10t5 10t5 9t5-10t5-9t5 10t5 9t5-10', blue, 1.6)
   else dot(c, 42, 29, 14, black, blue)
   if (v.type === 'preset') {
@@ -81,41 +89,20 @@ function chooser(c: Pen, m: DisplayState) {
     col(
       groups.map((g) => g.engine),
       selected,
-      76,
-      105,
+      p ? 66 : 76,
+      p ? 108 : 105,
       blue,
     )
     col(
       group.indices.map((i) => bank[i].name),
       group.indices.indexOf(v.index),
-      197,
-      110,
+      p ? 190 : 197,
+      p ? 115 : 110,
       green,
     )
   } else {
     col(v.items, v.index, 97, 182, blue)
   }
-}
-function clock(c: Pen, t: Date) {
-  const date = [
-    t.getFullYear(),
-    String(t.getMonth() + 1).padStart(2, '0'),
-    String(t.getDate()).padStart(2, '0'),
-  ].join('-')
-  text(c, date, 160, 49, 39, grey, 'center', 255, 1.55)
-  dot(c, 68, 105, 20, black, grey)
-  for (const a of [t.getHours() / 12 + t.getMinutes() / 720, t.getMinutes() / 60]) {
-    const th = a * tau - Math.PI / 2
-    plot(
-      c,
-      [
-        [68, 105],
-        [68 + Math.cos(th) * 14, 105 + Math.sin(th) * 14],
-      ],
-      grey,
-    )
-  }
-  text(c, t.toTimeString().slice(0, 5), 176, 105, 37, grey, 'center', 156, 1.55)
 }
 export function drawDisplay(c: Pen, now: number, m: DisplayState = machine, levels?: OutputLevels) {
   const example = m !== machine
@@ -139,25 +126,25 @@ export function drawDisplay(c: Pen, now: number, m: DisplayState = machine, leve
   }
   const p = m.patch
   if (m.browser) chooser(c, m)
-  else if (m.page === 'help') {
-    draw(
-      c,
-      'M35 27H285Q302 27 302 45V99Q302 118 282 118H224L196 139V118H35Q18 118 18 99V45Q18 27 35 27Z',
-      white,
-      1.75,
-    )
-    text(c, m.kind, 160, 51, 13, blue, 'center')
-    text(c, m.tip, 160, 85, 23, white, 'center', 252)
-  } else if (m.page === 'erase') {
-    text(c, 'ERASE TAPE?', 160, 36, 23, red, 'center')
-    text(c, 'STOP TO CANCEL', 160, 79, 12, grey, 'center')
-    for (let i = 0; i < 4; i++)
-      badge(c, 'T' + (i + 1), 43 + i * 78, 121, 54, 27, m.confirmed?.includes(i) ? red : white)
+  else if (m.page === 'help') helpPanel(c, m)
+  else if (m.page === 'erase') {
+    const warning = sheet(c, 'tapeconfig')
+    if (warning) {
+      warning.paint(warning.items('txt')[3])
+      warning.paint(warning.items('txt')[0])
+      for (const i of m.confirmed ?? []) box(c, 86 + 38 * i, 56, 28, 28, red, 2)
+    } else {
+      text(c, 'ERASE TAPE?', 160, 28, 23, red, 'center')
+      for (let i = 0; i < 4; i++)
+        badge(c, 'T' + (i + 1), 100 + i * 40, 70, 29, 28, m.confirmed?.includes(i) ? red : white)
+    }
+    text(c, 'ALL FOUR TRACKS', 160, 105, 12, red, 'center')
+    text(c, 'STOP TO CANCEL', 160, 129, 16, white, 'center')
   } else if (m.page === 'tape') drawTape(c, m)
   else if (m.page === 'tempo') drawTempo(c, m)
   else if (m.page === 'mixer' && m.tab !== 2) drawMixer(c, m, level, example ? levels : engine.outputLevels)
   else if (m.page === 'album') drawAlbum(c, m)
-  else if (m.page === 'tools') clock(c, m.time)
+  else if (m.page === 'tools') toolsClock(c, m)
   else if (m.page === 'signal') drawSignal(c, m, now)
   else if (m.page === 'com') drawCom(c, m)
   else if (m.page === 'input')
@@ -179,7 +166,13 @@ export function drawDisplay(c: Pen, now: number, m: DisplayState = machine, leve
       : engine.samplePosition(m.current)
     drawSample(c, m, cursor, buffer?.getChannelData(0) ?? (example ? exampleSignal() : undefined))
   } else drawSynth(c, m, now / 1000, level)
-  if (m.message && m.message.length < 31) {
+  if (
+    m.page !== 'erase' &&
+    m.message &&
+    m.message.length < 31 &&
+    !octaveAlert(c, m.message) &&
+    !saveAlert(c, m)
+  ) {
     const width = clamp(m.message.length * 11 + 25, 70, 314)
     box(c, 160 - width / 2, 57, width, 46, white, 1.75, black)
     text(c, m.message.replaceAll('·', '-').replaceAll('•', '-'), 160, 80, 15, white, 'center', width - 18)
