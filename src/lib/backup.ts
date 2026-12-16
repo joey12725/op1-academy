@@ -1,5 +1,6 @@
 import { Zip, ZipPassThrough, Unzip } from 'fflate'
 import { z } from './schema'
+import { runSchema } from '../lessons/runBand'
 import { personalId, personalSchema } from '../lessons/types'
 import { mergeStudies, afterMerge, exportedStudies } from '../lessons/shelf'
 import { packClip, readClip } from './storage'
@@ -44,6 +45,7 @@ const note = z.object({
 const bpm = z.number().min(35).max(260)
 const meta = z.object({
   includesBacking: z.boolean().optional(),
+  performance: runSchema.optional(),
   latencyMs: z.number().min(-5000).max(5000).optional(),
   downbeat: z.number().min(-400).max(400).optional(),
   band: z

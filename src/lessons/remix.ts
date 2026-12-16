@@ -1,10 +1,13 @@
 import type { TakeMeta } from '../lib/progress'
+import { runBand } from './runBand'
 import { songBand, type SongBand } from './band'
 import type { PersonalStudy } from './types'
 
 // The player can mute parts, select an inner bar and change tempo before
 // recording. Do not infer any of these choices from today's lesson settings.
 export function recordedBand(t: TakeMeta, lesson?: PersonalStudy): SongBand | undefined {
+  if (t.performance)
+    return t.downbeat !== undefined && !t.includesBacking && t.bpm ? runBand(t.performance) : undefined
   const settings = t.band?.song
   const tracks = lesson?.source.companions
   if (
@@ -31,11 +34,12 @@ export function placeBand(
   rate: number,
   seconds: number,
   downbeat: number,
+  once = false,
 ) {
   const mono = new Float32Array(frames)
   if (!(rate > 0 && seconds > 0) || !Number.isFinite(downbeat)) return mono
-  const from = Math.max(0, Math.floor((-downbeat - pass.length / rate) / seconds))
-  for (let i = from; ; i++) {
+  const from = once ? 0 : Math.max(0, Math.floor((-downbeat - pass.length / rate) / seconds))
+  for (let i = from; !once || i === 0; i++) {
     const at = Math.round((downbeat + i * seconds) * rate)
     if (at >= frames) break
     const end = Math.min(pass.length, frames - at)

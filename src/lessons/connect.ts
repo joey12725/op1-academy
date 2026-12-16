@@ -1,8 +1,15 @@
 import { pulseGrid } from '../lib/meter'
 export { sectionNames } from './sections'
-import { passageNotes } from './band'
+import { bandOptions, passageNotes } from './band'
 import { makeLocal } from './local'
-import { secondsAt, type MidiSong, type SongPart, type PartRole } from './midi'
+import {
+  secondsAt,
+  instrumentName,
+  suggestedRole,
+  type MidiSong,
+  type SongPart,
+  type PartRole,
+} from './midi'
 import { arrangePart, beatRound, scoreReference, type PartSettings } from './passage'
 import {
   type Companion,
@@ -59,8 +66,35 @@ const moved = (h: Hit, by: number): Hit => ({
 function reaches(h: { beat: number; length: number }, end: number) {
   return close(h.beat + h.length, end)
 }
+function playersFor(s: PersonalStudy, song: MidiSong, span: Span, choice: PartSettings) {
+  const { plan } = span
+  const players: Companion[] = [...(s.source.companions ?? [])]
+  for (const i of plan.players ?? []) {
+    const track = song.parts[i]
+    if (!track || i === plan.track || players.length === 3 || players.some((p) => p.part === i)) continue
+    players.push({
+      part: i,
+      role: suggestedRole(track),
+      name: instrumentName(track).slice(0, 178).trim() || 'Instrument',
+      program: track.program,
+      hits: [],
+    })
+  }
+  if (players.length < 3 && !plan.fixedBand) {
+    // Only add an instrument entering in B. Never rewrite the sound of
+    // the known section, add doubles, or undo a student's explicit mix.
+    const first = song.bars[span.first - 1].beat
+    for (const p of bandOptions(song, choice, 3).suggested) {
+      if (players.length === 3) break
+      if (players.some((q) => q.part === p.part || q.role === p.role)) continue
+      if (passageNotes(song.parts[p.part], first, first + span.split).length) continue
+      players.push({ ...p, hits: [] })
+    }
+  }
+  return players
+}
 function joinedBand(
-  s: PersonalStudy,
+  players: Companion[],
   song: MidiSong,
   span: Span,
   start: number,
@@ -68,7 +102,7 @@ function joinedBand(
   adjacent: boolean,
 ) {
   const { plan, offset, split } = span
-  return s.source.companions?.flatMap((p) => {
+  return players.flatMap((p) => {
     const part = song.parts[p.part]
     if (!part || part.drum !== (p.role === 'Drums'))
       throw Error('The saved backing no longer matches this score.')
@@ -227,7 +261,8 @@ export function connectPassages(
   )
     throw Error('A held note needs an extra voice. Try a simpler section.')
   const target: Passage = { ...s.target, hits, beats }
-  const band = joinedBand(s, song, span, start, end, adjacent)
+  const players = playersFor(s, song, span, choice)
+  const band = joinedBand(players, song, span, start, end, adjacent)
   const repeated =
     barsA >= barsB &&
     repeats(
@@ -245,7 +280,7 @@ export function connectPassages(
     part: s.source.part,
     program: s.source.program,
     meter: s.source.meter,
-    scorePlan: plan,
+    scorePlan: { ...plan, players: players.map((p) => p.part) },
     bar: first,
     bars: barsA + barsB,
     join: { previous: s.id, barsA, barB, repeated },

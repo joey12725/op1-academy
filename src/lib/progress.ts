@@ -4,6 +4,7 @@ import { corePath, course, path, personalPath, type Lesson } from '../course/cou
 import type { Voice } from './music'
 import type { TimingGuide } from './audioTiming'
 import type { Piece, PiecePlan } from '../course/pieces'
+import { songGroups } from '../lessons/songRun'
 import type { Score } from './scoring'
 
 export type Evidence = {
@@ -35,6 +36,7 @@ export type Accompaniment = {
   grid?: import('../course/patterns').BeatGrid
 }
 export type TakeMeta = {
+  performance?: import('../lessons/runBand').SavedRun
   studyOctave?: number
   includesBacking?: boolean
   band?: Accompaniment
@@ -199,7 +201,20 @@ export const nextLesson = (id: string) => {
   return ring.find((l) => !state.history[l.id]?.finished) ?? path[(current + 1) % path.length]
 }
 export const recallLesson = (book: Journal, now = Date.now()) => {
-  const due = [...course, ...personalPath.filter((l) => !l.personal?.archived)].flatMap((l) => {
+  const groups = songGroups(personalPath.flatMap((l) => (l.personal ? [l.personal] : [])))
+  const returns = new Set<string>()
+  for (const { current, prior } of groups) {
+    const lastStudied = [current, ...prior].find((s) => {
+      const h = book.history[s.id]
+      return h && (h.guided || h.ear || h.created || h.finished || h.transfer)
+    })
+    if (lastStudied) returns.add(lastStudied.id)
+    for (const s of prior) {
+      const h = book.history[s.id]
+      if (h?.revisit?.again ?? h?.confidence === 'again') returns.add(s.id)
+    }
+  }
+  const due = [...course, ...personalPath.filter((l) => returns.has(l.id))].flatMap((l) => {
     const e = book.history[l.id]
     if (!e || !(e.guided || e.ear || e.created || e.finished || e.transfer)) return []
     const last = Math.max(

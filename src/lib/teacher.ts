@@ -574,7 +574,14 @@ export async function ask(
       midi: { connected: !!midi.input, latency: midi.prefs.latency, channel: midi.prefs.inChannel },
       timing: state.lastLesson === key ? state.result : undefined,
       take: meta
-        ? { ...meta, notes: meta.notes.slice(0, 320), device: undefined, id: undefined, date: undefined }
+        ? {
+            ...meta,
+            performance: undefined,
+            notes: meta.notes.slice(0, 320),
+            device: undefined,
+            id: undefined,
+            date: undefined,
+          }
         : undefined,
       previousChoices: comparison
         ? undefined

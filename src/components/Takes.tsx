@@ -1,9 +1,10 @@
+import { pulseGrid } from '../lib/meter'
 import { BandPlayer } from '../lessons/BandPlayer'
 import { recordedBand } from '../lessons/remix'
 import { useShelf } from '../lessons/shelf'
 import { pieceTakeTarget } from '../lib/pieceSession'
 import { useBlobURL } from '../lib/useBlobURL'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import {
   ArrowRight,
   ArrowUp,
@@ -107,7 +108,10 @@ export function MediaPlayer({
   const record = useShelf((s) =>
     take.meta.band?.song ? s.studies.find((l) => l.id === take.meta.lesson) : undefined,
   )
-  const band = !take.video && recordedBand(take.meta, record)
+  const band = useMemo(
+    () => !take.video && recordedBand(take.meta, record),
+    [take.video, take.meta, record],
+  )
   const url = useBlobURL(band ? undefined : (take.video ?? take.audio))
   const onPlay = (element: HTMLMediaElement) => {
     stopSpeech()
@@ -440,7 +444,7 @@ export function RecordingBar() {
         {c.recording
           ? 'Recording · ' + timeText(c.seconds)
           : c.mode === 'armed'
-            ? 'Count in · ' + Math.max(1, Math.ceil(-t.beat))
+            ? 'Count in · ' + Math.max(1, Math.ceil(-t.beat / pulseGrid(t.options?.phrase.meter).pulse))
             : c.mode === 'opening'
               ? 'Opening input…'
               : 'Finishing…'}

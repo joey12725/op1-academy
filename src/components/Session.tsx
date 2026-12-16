@@ -76,6 +76,7 @@ import { TakePreview, TakeList, RecordingBar } from './Takes'
 
 import { useShelf } from '../lessons/shelf'
 import { myLessons, reviewStudy } from '../lessons/launch'
+import { Performance, ReturnToVersion, VersionButton, useSongRun } from '../lessons/Performance'
 import { SampleStudy } from '../lessons/SampleStudy'
 import { ListenFirst, PersonalCreative } from '../lessons/Creative'
 import { StudyLink } from '../lessons/StudyLink'
@@ -136,8 +137,13 @@ function Study({
   songMix: PracticeMix
   setSongMix: (mix: PracticeMix) => void
 }) {
-  const { recipe, step, custom, trade } = useUI()
+  const { recipe, step, custom, trade, performance: performing } = useUI()
   const personal = l.personal
+  const performance = useSongRun(
+    performing?.lesson === l.id && !performing.drill && stage === 2 && !custom && !trade
+      ? personal
+      : undefined,
+  )
   const unchecked = !!(personal && needsEarCheck(personal) && !personal.matchedAt)
   const sampling = !!personal && l.project === 1
   const creative = sampling || personal?.role === 'Sound' || personal?.role === 'Arrangement'
@@ -152,7 +158,7 @@ function Study({
   const companions = personal?.source.companions
   const join = personal && !custom && !creative ? sectionPlan(personal) : undefined
   const [section, setSection] = useState<PracticeSection>(() =>
-    join && stage === 1 ? (join.repeated ? 'join' : 'B') : -1,
+    join && stage === 1 ? (join.repeated || performing?.drill === l.id ? 'join' : 'B') : -1,
   )
   const { from: range, beats: span } = sectionRange(section, grid.bar, join)
   const fromScore = personal?.source.kind === 'midi' || personal?.source.kind === 'score'
@@ -479,6 +485,7 @@ function Study({
       )
         void begin('play')
     }
+    if (performance) return
     window.addEventListener('toggle-practice', toggle)
     return () => window.removeEventListener('toggle-practice', toggle)
   })
@@ -658,7 +665,12 @@ function Study({
           <div className="between title-row">
             <h1>
               <button onClick={() => (personal ? myLessons() : navigate('course'))} title="Choose a lesson">
-                {l.title}
+                {performance && personal
+                  ? personal.source.title.replace(/\.midi?$/i, '') +
+                    ' · ' +
+                    Math.round(performance.target.beats / performance.bar) +
+                    ' bars'
+                  : l.title}
                 <ChevronDown />
               </button>
             </h1>
@@ -766,6 +778,16 @@ function Study({
               Hear an example
             </button>
           </div>
+        ) : performance && personal ? (
+          <div className="practice-board">
+            <Instrument
+              guide={{ ...guide, phrase: undefined, original: undefined, hide: true }}
+              hands={hands}
+              onHands={setHands}
+              onHelp={() => panel('controls')}
+            />
+            <Performance record={personal} run={performance} initial={songMix} project={l.project} />
+          </div>
         ) : !isKeep ? (
           <div className="practice-board">
             <Instrument guide={guide} hands={hands} onHands={setHands} onHelp={() => panel('controls')} />
@@ -848,6 +870,9 @@ function Study({
                   tip={joinTip}
                 />
               )}
+              {personal && stage === 1 && performing?.drill === l.id && (
+                <ReturnToVersion id={performing.lesson} disabled={doing || cap.busy} />
+              )}
               {songControls && (
                 <PlayBand
                   parts={companions}
@@ -868,6 +893,7 @@ function Study({
                     </button>
                   </div>
                   <p>{prompt}</p>
+                  {join && personal && <VersionButton record={personal} disabled={doing || cap.busy} />}
                   {join && (
                     <RunStrip
                       p={join}
@@ -1244,7 +1270,12 @@ function Study({
                 remember, or go back and record a take.
               </p>
             )}
-            {personal && <KeepPlaying record={personal} />}
+            {personal && (
+              <div className="row wrap">
+                <VersionButton record={personal} disabled={doing || cap.busy} />
+                <KeepPlaying record={personal} />
+              </div>
+            )}
             {personal && companions && <ShapeSong record={personal} takes={member} />}
             {former.length > 0 && (
               <details>

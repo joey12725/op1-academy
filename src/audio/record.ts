@@ -9,6 +9,7 @@ import { packClip, readClip } from '../lib/storage'
 
 export type Take = { meta: TakeMeta; audio: Blob; video?: Blob }
 export type CaptureOpts = {
+  performance?: TakeMeta['performance']
   practice?: TakeMeta['practice']
   lesson: string
   project?: number
@@ -339,6 +340,7 @@ export class Capture {
         bpm: o.tempo ?? o.practice?.bpm ?? machine.tempo,
         includesBacking: !!o.includeBacking,
         band: o.band,
+        performance: o.performance,
         latencyMs: midi.prefs.latency,
         downbeat: o.downbeat ?? o.practice?.zero,
         lesson: o.lesson,

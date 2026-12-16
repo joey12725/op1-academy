@@ -55,6 +55,20 @@ A continuous line can grow from two bars to four, six and eight in 4/4. The prac
 
 Academy keeps up to three opened scores in memory while the tab is open. A saved lesson includes the chosen bars and a local fingerprint of the file. After reloading, adding more bars reopens the catalog arrangement or asks you to choose the same file again. The fingerprint stays local. Existing lessons from before this feature still play. To extend one, start with a fresh selection from its original score.
 
+## Play beyond eight bars
+
+Open the latest lesson after joining at least three sections of a score. **Play your version so far** plays the other parts once through your chosen sections. Earlier exercises live under **Earlier sections** in My lessons. You can do this without the original file. Overlapping practice bars play once. Repeats and jumps you deliberately chose stay in your version.
+
+![Twelve bars with a rest during bars five and six and a return on bar seven](images/performance.webp)
+
+- **Play it from memory.** Hear one bar of clicks, then play your part. The strip shows where you are and what comes next. If you get lost, let the band play on. Count to the next change and rejoin there. Try **Record performance** when you're ready.
+- **Work on one change.** At the end, pick the section where you lost your place. Use **Restart here** or **Practice this change**. **Back to the performance** keeps your tempo, mix and chosen gap. You can start from any section.
+- **Change the shape.** In **Leave my part out**, pick one section. Keep counting during the striped area. Try playing the first note of the return as softly as before. Does it feel bigger anyway? Compare with the first take using **Hear with band**. Then try that same absence in a groove you made yourself.
+
+Use headphones with an external input so the backing stays out of your recording. Each take keeps the events and level needed to recreate its band locally, even after lesson edits. The private backup includes this information. A take you send to Astra can contain your part alone or an explicitly chosen audio mix. To practice away from the computer, **Take the backing to my OP-1** exports the accompaniment from the selected section as a mono 44.1 kHz WAV or AIFF without the count-in. Play it into an empty Tape track after backing up the instrument. The app never writes directly to your instrument.
+
+One run uses a single tempo, keyboard position and meter, with up to three other parts. Start at a later section if the total time exceeds the recording limit of just under six minutes. A changed key or unavailable earlier lesson can shorten the run. The longest practice window is still eight bars of 4/4.
+
 ## Learn from a video or recording
 
 1. Paste a YouTube link or open a Library workshop and choose **Make a lesson from this**. Preview it and find one gesture. Stop before the part changes. A video from another instrument works too.

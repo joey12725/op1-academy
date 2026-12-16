@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { songGroups } from './songRun'
+import { Fragment, useMemo, useState } from 'react'
 import { ChevronRight, Plus, Search, Music2 } from 'lucide-react'
 import { Sheet } from '../components/Sheet'
 import { useBook } from '../lib/progress'
@@ -15,14 +16,20 @@ function MyLessons() {
   const [all, versions] = useState(false)
   const records = useShelf((s) => s.studies)
   const marks = useBook((s) => s.history)
-  const shown = records.filter(
-    (s) =>
-      (!s.archived || all) &&
-      [s.role, s.outline.title, s.outline.skill, s.source.title, s.source.artist, s.source.part]
-        .join(' ')
-        .toLowerCase()
-        .includes(q.toLowerCase().trim()),
-  )
+  const groups = useMemo(() => songGroups(records), [records])
+  const filter = all || q.trim().length > 0
+  const shown = filter
+    ? records
+        .filter(
+          (s) =>
+            (!s.archived || all) &&
+            [s.role, s.outline.title, s.outline.skill, s.source.title, s.source.artist, s.source.part]
+              .join(' ')
+              .toLowerCase()
+              .includes(q.toLowerCase().trim()),
+        )
+        .map((current) => ({ current, prior: [] as typeof records }))
+    : groups
   return (
     <div className="my-stack">
       <div className="between wrap">
@@ -48,7 +55,7 @@ function MyLessons() {
         </label>
       )}
       <div className="my-list">
-        {shown.map((s) => {
+        {shown.map(({ current: s, prior }) => {
           const e = marks[s.id]
           const status = e?.transfer
             ? 'Used in new music'
@@ -66,22 +73,43 @@ function MyLessons() {
                         ? 'Visited'
                         : undefined
           return (
-            <button key={s.id} onClick={() => reviewStudy(s.id)} type="button">
-              <span className={'my-tile ' + s.role}>
-                <Music2 />
-              </span>
-              <span>
-                <small>
-                  {s.role} · {evidence(s)} · v{s.version}
-                  {s.archived ? ' · archived' : ''}
-                </small>
-                <b>{s.outline.title}</b>
-                <small>
-                  {s.source.title.slice(0, 86)} · {s.target.bpm} BPM{status ? ' · ' + status : ''}
-                </small>
-              </span>
-              <ChevronRight />
-            </button>
+            <Fragment key={s.id}>
+              <button onClick={() => reviewStudy(s.id)} type="button">
+                <span className={'my-tile ' + s.role}>
+                  <Music2 />
+                </span>
+                <span>
+                  <small>
+                    {s.role} · {evidence(s)} · v{s.version}
+                    {s.archived ? ' · archived' : ''}
+                  </small>
+                  <b>{s.outline.title}</b>
+                  <small>
+                    {s.source.title.slice(0, 86)} · {s.target.bpm} BPM{status ? ' · ' + status : ''}
+                  </small>
+                </span>
+                <ChevronRight />
+              </button>
+              {prior.length > 0 && (
+                <details className="earlier-bars">
+                  <summary>Earlier sections · {prior.length}</summary>
+                  <div className="my-list">
+                    {prior.map((p) => (
+                      <button key={p.id} type="button" onClick={() => reviewStudy(p.id)}>
+                        <Music2 />
+                        <span>
+                          <b>{p.outline.title}</b>
+                          <small>
+                            {p.target.bpm} BPM · {p.outline.skill}
+                          </small>
+                        </span>
+                        <ChevronRight />
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </Fragment>
           )
         })}
       </div>

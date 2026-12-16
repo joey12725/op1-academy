@@ -42,7 +42,7 @@ function doubles(hits: Hit[], target: Hit[], drum: boolean) {
   )
   return same.length / target.length >= 0.85 && (drum || same.length / hits.length >= 0.6)
 }
-export function bandOptions(song: MidiSong, pick: PartSettings) {
+export function bandOptions(song: MidiSong, pick: PartSettings, count = 2) {
   const { p, first, right } = section(song, pick)
   const line = passageNotes(p, first.beat, right)
   const available: Companion[] = []
@@ -79,12 +79,12 @@ export function bandOptions(song: MidiSong, pick: PartSettings) {
       !suggested.some((s) => s.role !== 'Drums' && role !== 'Drums' && doubles(part.hits, s.hits, false))
     )
       suggested.push(part)
-    if (suggested.length === 2) break
+    if (suggested.length === count) break
   }
   return { available, suggested, dense }
 }
 
-export function bandVoice(p: Companion, target: Passage): BandVoice {
+export function bandVoice(p: Companion, target: Passage | Pick<Passage, 'beats' | 'transpose'>): BandVoice {
   const drum = p.role === 'Drums'
   const patch = patchFor(drum ? 'drum' : 'synth', choices(p.role, p.program)[0])
   patch.play = 'Poly'
@@ -99,7 +99,7 @@ export function bandVoice(p: Companion, target: Passage): BandVoice {
   return { hits, patch, name: p.name, role: p.role }
 }
 export function songBand(
-  target: Passage,
+  target: Passage | Pick<Passage, 'beats' | 'transpose'>,
   parts: Companion[],
   settings?: BandSettings,
 ): SongBand | undefined {
@@ -259,6 +259,8 @@ export function recoverAddress(
     grid: pick.grid === 2 || pick.grid === 3 || pick.grid === 4 ? pick.grid : 0,
     reduction: pick.reduction,
     offset: from.offset,
+    players: source.companions?.map((p) => p.part),
+    fixedBand: undefined,
     keys: target.kind === 'drum' ? 0 : from.offset + target.transpose - 12 * target.octave,
   }
   const join = from.join

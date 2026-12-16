@@ -80,6 +80,10 @@ const scorePlan = z.object({
   keys: z.int().min(-127).max(127),
   // Derived lessons may start from a previously transposed backing part.
   offset: z.int().min(-127).max(127),
+  // Names of silent tracks can be recovered from the score. Do not
+  // save their whole contents or lose them when an exercise moves on.
+  players: z.array(z.int().min(0).max(65535)).max(3).optional(),
+  fixedBand: z.boolean().optional(),
 })
 export type ScorePlan = z.infer<typeof scorePlan>
 const join = z.object({

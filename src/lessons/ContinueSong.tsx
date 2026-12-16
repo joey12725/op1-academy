@@ -9,6 +9,7 @@ import { openWorkshop, reviewStudy, useWorkspace } from './launch'
 import { practiceLesson, saveStudy, useShelf } from './shelf'
 import { Timeline, AudioChoice } from './common'
 import { playable, useListen } from './listen'
+import { changeCue } from './songRun'
 import { HearBand } from './SongParts'
 
 export function KeepPlaying({ record: s }: { record: PersonalStudy }) {
@@ -239,6 +240,12 @@ function Connect({
                 >
                   Hear A into B
                 </AudioChoice>
+              )}
+              {work.source.companions && changeCue(work.source.companions, span.split, span.pulse) && (
+                <p className="small">
+                  {changeCue(work.source.companions, span.split, span.pulse)} in B. Listen for the change
+                  before putting your hands on the keys.
+                </p>
               )}
               <Timeline
                 value={work.target}

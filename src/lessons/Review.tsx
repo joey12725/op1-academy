@@ -19,6 +19,7 @@ import { useTutor } from '../lib/teacher'
 import { useBook } from '../lib/progress'
 import { study, ui, navigate } from '../lib/ui'
 import { label, clamp } from '../lib/music'
+import { VersionButton } from './Performance'
 import { KeepPlaying } from './ContinueSong'
 import { sectionNames } from './connect'
 import { VideoMoment } from './VideoMoment'
@@ -766,6 +767,7 @@ export function Review({
             {changes ? 'Save & practice' : memory ? 'Start over' : 'Start lesson'}
             <ArrowRight />
           </button>
+          {!changes && <VersionButton record={s} disabled={!!pending} />}
           {!changes && <KeepPlaying record={s} />}
           {changes && (
             <>

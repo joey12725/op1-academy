@@ -60,6 +60,16 @@ type UI = {
   clipSource?: string
   arrangeSource?: string
   arrangeImport?: import('../audio/arrange').LoopSource
+  performance?: {
+    lesson: string
+    drill?: string
+    controls?: {
+      mix: import('../lessons/SongParts').PracticeMix
+      from: number
+      leave?: number
+      click: boolean
+    }
+  }
   diskSample?: { blob: Blob; name: string; kind?: 'synth' | 'drum' }
   arrangeMission?: number
   arrangeLesson?: string
@@ -140,6 +150,7 @@ export function navigate(page: Page, patch: Partial<UI> = {}) {
     jamContext: undefined,
     offer: undefined,
     arrangeImport: undefined,
+    performance: undefined,
     diskSample: undefined,
     arrangeMission: undefined,
     arrangeLesson: undefined,
@@ -188,12 +199,16 @@ export function arrangeLoop(
   })
 }
 import { studyTempo } from '../lessons/types'
-export function study(l: Lesson, step = studioFirst(l) || missions[l.id] !== undefined ? 1 : 0) {
+export function study(
+  l: Lesson,
+  step = studioFirst(l) || missions[l.id] !== undefined ? 1 : 0,
+  continuing = false,
+) {
   stopEverything()
   chooseLesson(l, step)
-  setBook((b) => ({ workTime: { ...b.workTime, [l.id]: 0 } }))
+  if (!continuing) setBook((b) => ({ workTime: { ...b.workTime, [l.id]: 0 } }))
   machine.mode(l.phrase.kind, true)
-  machine.setBpm(l.personal ? studyTempo(l.personal) : l.bpm)
+  if (!continuing) machine.setBpm(l.personal ? studyTempo(l.personal) : l.bpm)
   navigate('practice', { recall: undefined, recipe: undefined, custom: undefined, step: 0 })
   window.scrollTo(0, 0)
 }

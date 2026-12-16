@@ -35,6 +35,7 @@ export type SessionOptions = {
   click?: boolean
   backing?: Backing
   song?: BandSettings
+  through?: import('../lessons/band').SongBand
   genre?: number
   grid?: BeatGrid
   ghost?: boolean
@@ -172,15 +173,17 @@ export class Transport {
       if (i < 0 || o.click) {
         result.push({ beat: i, note: 0, length: 0.03, role: 'click' })
       }
-    if (o.song) {
-      const record = personalPath.find((p) => p.id === o.song!.lesson)?.personal
-      const band = record?.source.companions && songBand(record.target, record.source.companions, o.song)
+    if (o.through || o.song) {
+      const record = o.song ? personalPath.find((p) => p.id === o.song!.lesson)?.personal : undefined
+      const band =
+        o.through ??
+        (record?.source.companions && songBand(record.target, record.source.companions, o.song))
       if (band) {
         for (const voice of band.voices) void engine.preparePatch(voice.patch)
         for (const h of bandEvents(band, duration)) result.push({ ...h, role: 'companion' })
       }
     }
-    for (let bar = 0; !o.song && meter.common && bar < duration; bar += 4) {
+    for (let bar = 0; !o.through && !o.song && meter.common && bar < duration; bar += 4) {
       if (['drums', 'both'].includes(o.backing ?? '')) {
         for (const h of gridPhrase(grid).hits)
           if (bar + h.beat < duration) result.push({ ...h, beat: bar + h.beat, role: 'drums' })
@@ -190,7 +193,7 @@ export class Transport {
           if (bar + h.beat < duration) result.push({ ...h, beat: bar + h.beat, role: 'bass' })
       }
     }
-    if (!o.song && o.backing === 'chords')
+    if (!o.through && !o.song && o.backing === 'chords')
       for (const h of harmony(duration, o.chordOffset)) result.push({ ...h, role: 'chord' })
     if (o.drop && o.drop !== 'off') {
       const gap = o.drop === 'half' ? 0.5 : 2

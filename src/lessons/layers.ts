@@ -6,6 +6,7 @@ import { activeLevel, renderRate, type Stem } from '../audio/arrange'
 // known downbeat. Don't double the song by layering it on a combined mix.
 export function fullPasses(s: PersonalStudy, t: TakeMeta) {
   if (
+    t.performance ||
     t.lesson !== s.id ||
     t.includesBacking ||
     t.downbeat === undefined ||

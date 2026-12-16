@@ -57,3 +57,51 @@ test('missing audio is reported instead of being silently omitted', async () => 
   const { book } = await inspectBackup(await packageTakes([]))
   expect(book.recordings).toEqual([])
 })
+test('a performance keeps its actual band and section order in a ZIP even without the original score', async () => {
+  const { recordedBand } = await import('../src/lessons/remix')
+  const id = 'my-' + crypto.randomUUID()
+  const performance: NonNullable<TakeMeta['performance']> = {
+    transpose: 3,
+    bar: 4,
+    level: 0.51,
+    beats: 48,
+    gap: 1,
+    sections: [
+      { lesson: 'my-' + crypto.randomUUID(), at: 0, source: 1, bars: 4 },
+      { lesson: 'my-' + crypto.randomUUID(), at: 16, source: 9, bars: 4 },
+      { lesson: id, at: 32, source: 5, bars: 4 },
+    ],
+    parts: [
+      {
+        role: 'Drums',
+        program: 0,
+        hits: [
+          [36, 0, 0.15, 0.7],
+          [38, 4, 0.2, 0.9],
+        ],
+      },
+      {
+        role: 'Bass',
+        program: 35,
+        hits: [
+          [37, 3, 0.25, 0.8],
+          [42, 32, 1, 0.5],
+        ],
+      },
+    ],
+  }
+  const original = {
+    ...take,
+    guide: 'Song performance',
+    lesson: id,
+    downbeat: 0.01,
+    seconds: 36,
+    performance,
+  }
+  const { book } = await inspectBackup(await packageTakes([original], undefined, audio))
+  const restored = book.recordings[0].meta
+  expect(restored.performance).toEqual(performance)
+  const band = recordedBand({ ...original, ...restored })
+  expect(band).toEqual(recordedBand(original))
+  expect(band?.voices[1].hits.at(-1)).toMatchObject({ note: 45, beat: 32 })
+})

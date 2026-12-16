@@ -151,6 +151,10 @@ function PartPicker({
       }
       if (others.length) value.source.companions = others
       if (saved?.original) recoverAddress(value, saved.original, pick)
+      if (value.source.scorePlan) {
+        value.source.scorePlan.players = value.source.companions?.map((p) => p.part) ?? []
+        value.source.scorePlan.fixedBand = !!selection && !saved?.original
+      }
       return { value }
     } catch (err) {
       return { error: err instanceof Error ? err.message : 'Try another part.' }

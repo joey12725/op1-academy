@@ -43,6 +43,8 @@ If the song has separate parts, switch between **Everyone**, **Just my part** an
 
 Choose **Connect another section** to [learn a transition](docs/personal-lessons.md#keep-playing-into-the-next-section). Practice the end of A into the start of B, play the whole passage without stopping, then try a longer take with your own ending.
 
+After connecting three sections, choose [**Play your version so far**](docs/personal-lessons.md#play-beyond-eight-bars). Try the whole piece from memory. In a second take, leave your part out for a section and return on beat one. Listen for what made the return feel different.
+
 Each lesson starts by ear. Hear the reference and the OP-1 version, edit notes, explore two suggested sounds, play slowly, then change one detail. **Course → My lessons** keeps your work in this browser. MIDI files and local score lessons also work without a teacher account. [Make and save a personal lesson](docs/personal-lessons.md).
 
 ![A personal lesson opens with a listening question and a tape player for tapping the rhythm](docs/images/listen.webp)
