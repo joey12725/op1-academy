@@ -63,6 +63,16 @@ describe('Tape, loop switching and Album in chat', () => {
     expect(tapeBeat('Tape', 5, true, 'speed') - tapeBeat('Tape', 4, true, 'speed')).toBe(0.5)
     expect(tapeBeat('Tape', 9, true, 'speed') - tapeBeat('Tape', 8, true, 'speed')).toBe(1)
   })
+  it('opens the record-a-layer guide on a real, empty track and points at that same track', () => {
+    for (const step of [1, 2, 3]) {
+      const movie = screenMovie({ screen: 'Guide', recipe: 'tape', step })
+      const state = movie.sample(movie.duration * 0.5).state
+      expect(state.tape.track).toBe(3)
+      expect(state.tape.regions[state.tape.track]).toEqual([])
+      if (step === 2)
+        expect(movieActor(movie, movie.duration * 0.5, true, false).pressed.has('t4')).toBe(true)
+    }
+  })
   it('flips Album only at T4, then keeps the label flat during playback and rewind', () => {
     const m = screenMovie({ screen: 'Album', mode: 'listen', bpm: 60, side: 1 })
     expect(m.sample(0).state.settings.album).toBe(0)

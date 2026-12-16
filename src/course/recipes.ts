@@ -63,7 +63,7 @@ export const recipes = {
     'Record a layer',
     'tape-mode',
     'tape|Before recording on the OP-1, find unused tape. Real overdubs combine with what is already there. Back up work you care about.',
-    't1/t2/t3/t4|Select an empty track with T1–T4 below the screen. Check the playhead and the gray take lines.',
+    't4/t1/t2/t3|Use T1–T4 below the screen to select an empty track. In this example T4 is free. On your OP-1, check the playhead and gray take lines first.',
     'k0 k3|Blue moves through time. Orange sets recording level. Leave room on the meter.',
     'rec+play|Hold Record and press Play. On screen you can tap Record, then Play. Play your part.',
     'stop+left|Stop. Hold Stop and tap the left arrow to return to zero, or scrub to your take with blue.',

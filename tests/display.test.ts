@@ -74,7 +74,10 @@ describe('an OP-1 screen in chat', () => {
       expect(movie.duration).toBeGreaterThan(0)
       for (const fraction of [0, 0.26, 0.97, 0.4]) {
         const t = movie.duration * fraction
-        expect(movie.sample(t).cue).toBeTruthy()
+        const frame = movie.sample(t)
+        expect(frame.cue).toBeTruthy()
+        const tape = frame.state.tape
+        expect(tape.regions[tape.track], JSON.stringify(request)).toBeDefined()
         const pose = movieActor(movie, t, true, true)
         expect(pose.preview).not.toBe(machine)
         expect(pose.marks.size).toBe(24)

@@ -1,3 +1,6 @@
+import { modulationPanel } from './modulationPanel'
+import { sheet } from './panelLayers'
+import { effectPanel } from './effectPanel'
 import { cwo, phone, nitro, punch } from './effectArt'
 import { lfoHz, parameter, routeGroup } from '../audio/targets'
 import type { DisplayState } from './machine'
@@ -48,8 +51,51 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
   const [a, b, d, e] = values.map((x) => x / 99)
   const phase = time * (1 + 3 * b)
   const rise = Math.max(0.025, Math.min(1, volume * 2.2))
+  if (effectPanel(c, fx.effect, values, time, rise)) return
   switch (fx.effect) {
     case 'Delay': {
+      const plate = sheet(c, 'delay')
+      if (plate) {
+        plate.paint('static')
+        const x = 100 + 118 * a,
+          y = 133 - 117 * b
+        // The first echo is centered on the input. Successive rings
+        // converge on the outer plate, staying within its boundaries.
+        c.save()
+        c.beginPath()
+        c.rect(89, 5, 139, 139)
+        c.clip()
+        for (let k = 4; k >= 0; k--) {
+          const r = [9, 27, 44, 57, 69][k]
+          const u = (r - 9) / 60
+          const ox = x + (159 - x) * u,
+            oy = y + (74.5 - y) * u
+          const dx = ox - [181.5, 181.5, 179.5, 169, 159][k]
+          const dy = oy - [91.5, 91.5, 90.5, 82, 74.5][k]
+          plate.shift(k + 1, dx, dy)
+          const echo = mod(phase * 0.7 - k * 0.17, 1)
+          if (k === 0 || k < 0.6 + 4.4 * d)
+            plate.shift('ring' + k, dx, dy, { alpha: (1 - echo) * rise * (0.16 + 0.84 * e) })
+        }
+        plate.shift('vert', 0, y)
+        plate.shift('hor', x, 0)
+        plot(
+          c,
+          [
+            [89, y],
+            [x, y],
+          ],
+          red,
+          1.4,
+        )
+        plate.shift('cdot', x, y)
+        c.restore()
+        plate.shift('input', 19, y)
+        if (m.activeDial === 3) text(c, values[3], 60, Math.max(12, y - 17), 12, red, 'center', 37)
+        text(c, String(Math.round(values[2])).padStart(2, '0'), 266, 48, 42, white, 'center', 52)
+        text(c, String(Math.round(values[1])).padStart(2, '0'), 266, 121, 42, green, 'center', 52)
+        return
+      }
       const x = 107 + 110 * a,
         y = 130 - 86 * b
       box(c, 96, 10, 132, 132, '#63456d', 1.58)
@@ -92,20 +138,24 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
       dot(c, x, y, 9, 'transparent', blue, 1.5)
       dot(c, x, y, 2.3, red)
       text(c, 'INPUT', 55, y, 9, red, 'center')
-      text(c, e > 0.5 ? 'R' : 'L', 105, 19, 10, '#63456d', 'center')
+      text(c, 'R', 105, 19, 10, '#63456d', 'center')
+      if (m.activeDial === 3) text(c, values[3], 55, Math.max(12, y - 17), 12, red, 'center', 37)
       numeric(c, values[2], 'FDB', 263, 17, '#8c609d')
       numeric(c, values[1], 'SPEED', 263, 86, '#8c609d', green)
       break
     }
     case 'Grid': {
-      const project = (x: number, y: number, h = 0): Vertex => [
-        122 + (x - y) * 7.75,
-        50 + (x + y) * 3.86 - h,
-      ]
-      for (let j = 0; j <= 12; j++) {
-        plot(c, [project(0, j), project(12, j)], '#41304c', 1.3)
-        plot(c, [project(j, 0), project(j, 12)], '#41304c', 1.3)
-      }
+      const plate = sheet(c, 'grid')
+      const project = (x: number, y: number, h = 0): Vertex =>
+        plate
+          ? [121 + ((x - y) * 98) / 12, 47 + ((x + y) * 49) / 12 - h]
+          : [122 + (x - y) * 7.75, 50 + (x + y) * 3.86 - h]
+      if (plate) plate.paint('static')
+      else
+        for (let j = 0; j <= 12; j++) {
+          plot(c, [project(0, j), project(12, j)], '#41304c', 1.3)
+          plot(c, [project(j, 0), project(j, 12)], '#41304c', 1.3)
+        }
       const prism = (w: number, l: number, z: number, color: string) => {
         const layer = (h: number) => [
           project(0, 0, h),
@@ -122,6 +172,30 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
       }
       prism(1 + 11 * a, 12, 7.25, blue)
       prism(1 + 11 * a, 1 + 11 * b, 15 + 29 * d + Math.sin(phase) * rise * 3, green)
+      if (plate) {
+        plate.paint('x')
+        plate.paint('y')
+        const lift = 4 + d * 53
+        plate.paint('wbase')
+        plate.shift('wtop', 0, -lift)
+        for (const [x, y] of [
+          [232, 95.5],
+          [239, 99],
+          [246, 95.5],
+        ])
+          plot(
+            c,
+            [
+              [x, y],
+              [x, y - lift],
+            ],
+            white,
+            1.5,
+          )
+        text(c, Math.round(values[2]), 238, 124, 14, white, 'center', 19)
+        for (let k = 0; k < Math.round(21 * e); k++) plate.paint('m' + k)
+        return
+      }
       text(c, 'X', 36, 48, 13, blue)
       text(c, 'Y', 75, 18, 13, green)
       badge(c, 'Z FDB', 232, 22, 43, 17, grey)
@@ -156,9 +230,14 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
     case 'Nitro':
       return nitro(c, values, time, rise)
     case 'Spring': {
-      text(c, 'TURNS', 160, 26, 14, green, 'center')
-      text(c, 'DAMP', 160, 132, 14, white, 'center')
-      text(c, 'T', 20, 79, 26, blue)
+      const plate = sheet(c, 'rymd')
+      if (plate) {
+        for (let k = 0; k <= 4; k++) plate.paint(k)
+      } else {
+        text(c, 'TURNS', 160, 26, 14, green, 'center')
+        text(c, 'DAMP', 160, 132, 14, white, 'center')
+        text(c, 'T', 20, 79, 26, blue)
+      }
       const turns = 3 + Math.round(13 * b)
       // Orange actually winds the spring up from a horizontal thread.
       // See the original instrument in Dirtyhands from 0:50 to 0:58.
@@ -178,6 +257,12 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
       const last = coil.at(-1)![1]
       draw(c, 'M241 ' + last + ' Q249 ' + last + ' 253 80 H265', grey, 1.6)
       const size = 44 * e
+      if (plate) {
+        for (let y = 79 - size + 4; y < 80 + size - 4; y += 5) plate.shift(5, 0, y - 99)
+        plate.shift(plate.items('up')[1], 0, 30 - size)
+        plate.shift(plate.items('down')[1], 0, size - 30)
+        return
+      }
       c.setLineDash([2, 3])
       plot(
         c,
@@ -284,6 +369,7 @@ function lfo(c: Pen, m: DisplayState, time: number) {
     }
     return
   }
+  if (modulationPanel(c, m, ph)) return
   switch (p.lfo) {
     case 'Tremolo': {
       clock(41, 83)
@@ -405,14 +491,14 @@ function lfo(c: Pen, m: DisplayState, time: number) {
       dot(c, 184, 79, 42, black, grey, 1.65)
       c.save()
       c.translate(184, 79)
-      c.rotate(-a * tau)
+      c.rotate((values[0] / 100) * tau * 0.48)
       draw(c, 'M-25 25l8-8M25-25l-8 8', grey, 1.7)
       c.restore()
       target(c, 184, 79, Math.round(d * 3))
       dot(c, 79, 80, 20, black, grey)
       c.save()
       c.translate(79, 80)
-      c.rotate(a * tau)
+      c.rotate((values[0] / 100) * tau)
       draw(c, 'M-11 1V-24a11 11 0 1 1 22 0V1a11 11 0 0 1-22 0M-4 -5 4 4', grey, 1.8, black)
       dot(c, 0, -24, 8, black, blue, 1.7)
       dot(c, 0, -24, 5, black, blue)

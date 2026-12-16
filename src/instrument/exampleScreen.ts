@@ -163,8 +163,14 @@ export function exampleScreen(cue?: ScreenCue): DisplayState | undefined {
     case 'speed':
       reel()
       if (id === 'tape' || id === 'crank') {
-        tape.track =
-          id === 'crank' ? 3 : Math.max(0, Number(g.lit.find((k) => k.startsWith('t'))?.[1] ?? 4) - 1)
+        // Tape opens to the free lane. Only an actual T1–T4 gesture
+        // selects a track. The Tape button is a mode key.
+        const choice = g.cues.find(({ key }) => /^t[1-4]$/.test(key))?.key
+        tape.track = choice ? Number(choice[1]) - 1 : 3
+        if (tape.track !== 3) {
+          tape.regions[3] = tape.regions[tape.track]
+          tape.regions[tape.track] = []
+        }
         tape.position = 0
         if (id === 'tape') {
           if (step === 2) {
