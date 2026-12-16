@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { motionWindow } from '../src/lib/motion.mjs'
 import { chapters as guide, referenceFor } from './guide.mjs'
 import { access, accountStatus } from './session.mjs'
 import { getConfig, resource, astra, voiceId, PublicError, endpoint } from './local.mjs'
@@ -112,6 +113,16 @@ const suggestion = z.discriminatedUnion('type', [
     drop: z.enum(['off', 'break', 'half', 'reverse']).optional(),
   }),
 ])
+const motion = z.discriminatedUnion('phase', [
+  z.object({ phase: z.literal('overview'), duration: z.number().min(0.05).max(120.001) }).strict(),
+  z
+    .object({
+      phase: z.literal('detail'),
+      duration: z.number().min(0.05).max(120.001),
+      center: z.number().nonnegative(),
+    })
+    .strict(),
+])
 const student = z
   .object({
     question: z.string().trim().min(1).max(3000),
@@ -126,8 +137,9 @@ const student = z
     audio: z.string().max(14500000).optional(),
     frames: z
       .array(z.object({ seconds: z.number().min(0).max(400), url: z.string().max(500000) }))
-      .max(10)
+      .max(18)
       .optional(),
+    motion: motion.optional(),
     stats: z
       .object({
         rmsDb: z.number(),
@@ -151,6 +163,23 @@ export function validateMedia(input) {
       req.frames.some((f) => !/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(f.url)))
   )
     throw new PublicError(400, 'Choose a valid local hand-check recording.')
+  if (req.motion?.phase !== 'detail' && req.frames?.length > 10)
+    throw new PublicError(400, 'Choose up to ten camera frames.')
+  if (req.motion) {
+    const { phase, duration, center } = req.motion
+    if (!req.audio || !req.frames?.length || center > duration)
+      throw new PublicError(400, 'Start with a camera clip and audio.')
+    const window = phase === 'detail' ? motionWindow(center, duration) : { start: 0, end: duration }
+    if (
+      req.frames.some(
+        (f, i) =>
+          f.seconds < window.start - 0.00051 ||
+          f.seconds > window.end + 0.00051 ||
+          (i > 0 && f.seconds <= req.frames[i - 1].seconds),
+      )
+    )
+      throw new PublicError(400, 'Use ordered frames inside the selected moment.')
+  }
   return req
 }
 
@@ -238,7 +267,23 @@ export function prompt(req, extracts = []) {
       { type: 'input_text', text: 'Camera frame at ' + frame.seconds.toFixed(3) + ' seconds.' },
       { type: 'input_image', image_url: frame.url, detail: 'high' },
     )
-  return { instructions: instructions(req), input: [{ role: 'user', content }] }
+  let instruction = instructions(req)
+  if (req.motion?.phase === 'overview') {
+    instruction +=
+      '\nThe learner enabled one closer look at a movement in this excerpt. First listen to the audio and inspect the overview. When there is a movement to examine, use the inspect_motion action INSTEAD of coaching on this turn. Return exactly {"inspect_motion":1.25} with a single number in seconds relative to this excerpt, between 0 and ' +
+      req.motion.duration.toFixed(3) +
+      '. Choose the most informative instant for the question. The learner’s browser will show up to two seconds around it. If the camera shows no relevant movement or object, give a normal reply stating the limitation. Never invent what is out of view.'
+  } else if (req.motion?.phase === 'detail') {
+    const first = req.frames[0].seconds.toFixed(2),
+      last = req.frames.at(-1).seconds.toFixed(2)
+    instruction +=
+      '\nThis is the closer look you requested. The frames show seconds ' +
+      first +
+      ' through ' +
+      last +
+      ' of the same audio excerpt, sampled in order. Reference a visible change with the time in excerpt seconds or say what is obscured. Never infer precise timing from these stills. Give the normal final coaching answer now. No further motion requests.'
+  }
+  return { instructions: instruction, input: [{ role: 'user', content }] }
 }
 export function cleanResponse(raw, req) {
   const text = String(raw ?? '')
@@ -253,20 +298,29 @@ export function cleanResponse(raw, req) {
       throw new PublicError(502, 'Astra sent an incomplete answer. Please try again.')
     result = { reply: text }
   }
+  if (req.motion?.phase === 'overview' && typeof result?.inspect_motion === 'number') {
+    const center = result.inspect_motion
+    if (Number.isFinite(center) && center >= 0 && center <= req.motion.duration)
+      return { inspect_motion: center }
+    throw new PublicError(502, 'The requested moment was outside your excerpt. No more frames were sent.')
+  }
   if (!result || typeof result.reply !== 'string' || !result.reply.trim())
     throw new PublicError(502, 'Astra did not return a readable answer. Please try again.')
   const parsed = suggestion.safeParse(result.action)
   const action = parsed.success ? parsed.data : undefined
   if (action?.phrase) action.phrase.hits.sort((a, b) => a.beat - b.beat)
-  const grounding = req.frames?.length
-    ? 'Audio + ' + req.frames.length + ' hand frames'
-    : req.audio
-      ? 'Audio review'
-      : req.context.recentKeys
-        ? 'Played keys'
-        : req.context.timing
-          ? 'Key timing + lesson'
-          : 'Coaching'
+  const grounding =
+    req.motion?.phase === 'detail'
+      ? 'Audio + motion · ' + req.frames.length + ' closer frames'
+      : req.frames?.length
+        ? 'Audio + ' + req.frames.length + ' hand frames'
+        : req.audio
+          ? 'Audio review'
+          : req.context.recentKeys
+            ? 'Played keys'
+            : req.context.timing
+              ? 'Key timing + lesson'
+              : 'Coaching'
   return {
     reply: result.reply.trim().slice(0, 3500),
     tone: tones.includes(result.tone) ? result.tone : 'warmly',

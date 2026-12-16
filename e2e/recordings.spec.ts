@@ -521,3 +521,69 @@ test('audio-only players can record one counted pass without any MIDI messages',
   await expect(p.locator('.audio-estimate')).toContainText('Audio timing estimate', { timeout: 10000 })
   await expect(p.locator('.take-preview audio')).toHaveCount(1)
 })
+test('motion review can inspect one bounded gesture and replay it locally', async ({ ready: p }) => {
+  const normal = await withTeacher(p)
+  const reviews: Array<RequestBody & { motion: { phase: string; center?: number; duration: number } }> = []
+  await p.route('**/api/teacher', (route) => {
+    const req = route.request().postDataJSON()
+    reviews.push(req)
+    return route.fulfill({
+      json:
+        req.motion?.phase === 'overview'
+          ? { inspect_motion: 1.55 }
+          : { reply: 'Release the second key sooner.', grounding: 'Audio + motion', tone: 'warmly' },
+    })
+  })
+  await btn(p, 'Record a camera clip').click()
+  await btn(p, 'Preview camera').click()
+  await btn(p, 'Start clip').click()
+  await instrumentKey(p, 'z')
+  await p.waitForTimeout(2400)
+  await instrumentKey(p, 'x')
+  await p.locator('.record-floating button').click()
+  const motion = p.getByLabel(/Let Astra take a closer look/)
+  await expect(motion).toBeVisible()
+  await expect(motion).not.toBeChecked()
+  await motion.check()
+  await p.locator('dialog .stills [aria-pressed=true]').first().click()
+  await expect(motion).toBeHidden()
+  await expect(btn(p, 'Send audio + frames to Astra')).toBeVisible()
+  const check = p.getByLabel(/Include up to 10 still frames/)
+  await check.uncheck()
+  await check.check()
+  await expect(motion).not.toBeChecked()
+  await motion.check()
+  expect(reviews).toEqual([])
+  await btn(p, 'Send for motion review').click()
+  const play = p.getByRole('button', { name: /Replay the movement/ })
+  await expect(play).toBeVisible({ timeout: 20000 })
+  await expect(p.getByText('Release the second key sooner.')).toBeVisible()
+  expect(reviews.map((r) => r.motion.phase)).toEqual(['overview', 'detail'])
+  const [first, last] = reviews
+  expect(first.frames!.length).toBeLessThanOrEqual(10)
+  expect(last.frames!.length).toBe(18)
+  expect(first.audio).toMatch(/^data:audio\/wav/)
+  expect(last.audio === first.audio).toBeTruthy()
+  expect(last.motion.center).toBe(1.55)
+  const times = last.frames!.map((f) => f.seconds)
+  expect(
+    times.every(
+      (t, i) =>
+        t >= Math.min(0.55, last.motion.duration - 2) &&
+        t <= last.motion.duration &&
+        (!i || times[i - 1] < t),
+    ),
+  ).toBeTruthy()
+  expect(times.at(-1)! - times[0]).toBeLessThan(2)
+  expect(JSON.stringify(reviews).includes('data:video/')).toBeFalsy()
+  await play.click()
+  const replay = p.getByLabel('Local movement replay')
+  await expect(replay).toBeVisible()
+  await expect.poll(() => replay.evaluate((v: HTMLVideoElement) => v.playbackRate)).toBe(0.5)
+  await p.getByLabel('Movement replay speed').selectOption('0.25')
+  await expect.poll(() => replay.evaluate((v: HTMLVideoElement) => v.playbackRate)).toBe(0.25)
+  await btn(p, 'Close movement replay').click()
+  await expect(replay).toBeHidden()
+  expect(reviews).toHaveLength(2)
+  expect(normal).toEqual([])
+})

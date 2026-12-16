@@ -256,3 +256,34 @@ describe('Teacher and media', () => {
     })
   })
 })
+describe('camera review consent boundaries', () => {
+  const overview = { phase: 'overview', duration: 12 }
+  const detail = { phase: 'detail', duration: 12, center: 5 }
+  const frames = Array.from({ length: 18 }, (_, i) => ({ seconds: 4.1 + i / 10, url: image }))
+  it('only accepts a single request for more frames from an opted-in overview', () => {
+    const req = validateMedia({ ...example, motion: overview })
+    expect(prompt(req).instructions).toContain('inspect_motion')
+    expect(cleanResponse('{"inspect_motion":5}', req)).toEqual({ inspect_motion: 5 })
+    expect(cleanResponse('{"reply":"I can only see a wall."}', req).reply).toContain('wall')
+    expect(() => cleanResponse('{"inspect_motion":14}', req)).toThrow(/outside/)
+    expect(() => cleanResponse('{"inspect_motion":1}', validateMedia(example))).toThrow()
+    expect(() =>
+      cleanResponse('{"inspect_motion":5}', validateMedia({ ...example, frames, motion: detail })),
+    ).toThrow()
+  })
+  it('enforces the frame budget and timestamp bounds before sending to the provider', () => {
+    expect(() => validateMedia({ ...example, frames })).toThrow()
+    expect(() => validateMedia({ ...example, frames, motion: overview })).toThrow()
+    expect(() => validateMedia({ ...example, frames: undefined, motion: overview })).toThrow()
+    expect(() => validateMedia({ ...example, frames: [...frames].reverse(), motion: detail })).toThrow()
+    expect(() => validateMedia({ ...example, motion: { ...detail, center: 13 } })).toThrow()
+    expect(() => validateMedia({ ...example, motion: detail })).toThrow()
+    expect(() => validateMedia({ ...example, frames, motion: { ...detail, center: 10 } })).toThrow()
+    expect(() =>
+      validateMedia({ ...example, frames, motion: { ...detail, source: 'another-video' } }),
+    ).toThrow()
+    const req = validateMedia({ ...example, frames, motion: detail })
+    expect(prompt(req).input[0].content.filter((f) => f.type === 'input_image')).toHaveLength(18)
+    expect(cleanResponse('{"reply":"Try a smaller reach."}', req).grounding).toMatch(/motion.*18/)
+  })
+})

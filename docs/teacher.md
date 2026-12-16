@@ -26,7 +26,15 @@ Try *“I like the first four bars. Where could I take something out so the next
 - **Record a camera clip** lets you see the framing before recording. Use **Check my hands** for a guided pass with a count-in. Point the camera at the keys and keep other people and identifying details out of frame.
 - **Compare two takes** in My takes, listen blind and choose a version. Select **Ask Astra to compare**, adjust the start of each excerpt and review the combined audio before sending. The comparison request omits the take names, your choice and prior messages. Include any detail you want to discuss in the question.
 
-Audio reviews send a mono 24 kHz WAV of up to two minutes. The original stays local. A comparison includes one second of silence between the two excerpts. Camera review sends the selected time-stamped JPEGs with the sound, up to ten frames. Slow down the local video and use **Focus on this movement** for a short burst around a finger change. Uncheck frames to share only the audio and note context. There is no continuous video upload. A hand can obscure a key, so treat posture suggestions as tentative.
+Audio reviews send a mono 24 kHz WAV of up to two minutes. The original stays local. A comparison includes one second of silence between the two excerpts. Camera review sends the selected time-stamped JPEGs with the sound, up to ten frames. Slow down the local video and use **Focus on this movement** for a short burst around a finger change. Uncheck frames to share only the audio and note context. The video stays in the browser. A hand can obscure a key, so treat posture suggestions as tentative.
+
+### Ask for a closer look
+
+With the full set of overview frames selected, check **Let Astra take a closer look at one movement**. This allows the model to choose one instant anywhere inside the approved excerpt. The browser seeks the local recording, samples up to 18 more stills over at most two seconds and sends them with the same audio and context. This can use a second billable model request. The first request may be enough if the camera cannot see your hands.
+
+Change a frame or trim the clip to turn this permission off. For more control, leave it off and choose the frames yourself. After a closer look, click **Replay the movement** in chat to check the original sequence at half or quarter speed before saving or discarding the take. Saving a take preserves audio and keys only. Camera replay ends when the preview is cleared.
+
+The Academy implements this two-step interaction through the Responses API, so a provider can support it with audio, images and JSON replies. The provider does not need to host the video or offer a video-reading tool. Neither stills nor a camera clock can reliably measure key timing.
 
 ## Dictation and spoken replies
 
@@ -38,7 +46,7 @@ For spoken replies, add an ElevenLabs key in Settings. Brian is the default male
 
 - Browser storage holds local progress, preferences, patches, takes, marks, conversations and working material. A video replay is temporary. Saving the take retains the audio and events. Export a backup before clearing site data.
 - The Node service keeps provider keys in `~/.config/op1-academy/providers.json` and account grants in `registrations.json` in the same directory. On Windows, `~` means the current user's home. Files are unencrypted, written with owner-only permissions where supported. The forms show whether a key exists without returning its value. Use Settings to clear keys and sign out. Check remote revocation in your provider account.
-- A regular teacher request can include your question, eight recent messages, current lesson or Jam state, timing, next goal, relevant keeper notes, selected take metadata and matching reference material. Audio and frames require an explicit send. Requests ask the Responses API to disable storage. Your provider sets its own access, retention, quota and billing policies.
+- A regular teacher request can include your question, eight recent messages, current lesson or Jam state, timing, next goal, relevant keeper notes, selected take metadata and matching reference material. Audio and frames require an explicit send. Requests ask the Responses API to disable storage. Your provider sets its own access, retention, quota and billing policies. If you route through a proxy, check its logging policy too. Some proxies retain failed requests with their audio and images.
 - The library contacts YouTube when you load a player or open a link. Local guide downloads go directly to teenage engineering. No analytics or hosted Academy account is required.
 - The service binds to `127.0.0.1` and checks Host and web origins. It trusts local programs and users with access to the port. Run on a trusted computer. Do not expose the port through a public tunnel, shared proxy or remote development service. Avoid sharing configuration files, backups, traces or logs containing personal music.
 

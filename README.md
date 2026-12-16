@@ -67,7 +67,7 @@ There are 18 core sessions and 36 deeper lessons. **Make an independent piece** 
 
 This is a teaching simulator of the original mini-USB model. The 3D body, graphics and synthesis are independently built. Browser audio, effects, controls, sensors, storage and edit behavior can differ from the hardware. Radio examples are synthesized. There is no firmware, factory sound library or actual FM tuner. Back up your physical Tape before editing.
 
-WebGL 2 enables the skinned hands. A playable top view is available without it. Camera feedback uses selected timestamped stills and audio. The app cannot verify finger identity or infer a physical tape state from MIDI. USB transfers, device timing and account eligibility depend on real equipment and providers. See [verification and known differences](docs/testing.md) before relying on a workflow.
+WebGL 2 enables the skinned hands. A playable top view is available without it. Camera feedback uses selected timestamped stills and audio. For a tricky hand change, opt in to one closer look and replay that movement in slow motion beside the feedback. The app cannot verify finger identity or infer a physical tape state from MIDI. USB transfers, device timing and account eligibility depend on real equipment and providers. See [verification and known differences](docs/testing.md) before relying on a workflow.
 
 ## Develop and contribute
 

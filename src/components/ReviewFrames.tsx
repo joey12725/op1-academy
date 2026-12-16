@@ -3,7 +3,7 @@ import { Check, Pin, Focus, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Take } from '../audio/record'
 import { extractFrames, excerptMeta, still, type CameraFrame, type ReviewRange } from '../audio/signal'
 
-export type FrameChoice = { key: string; images: CameraFrame[] }
+export type FrameChoice = { key: string; images: CameraFrame[]; overview: boolean }
 export function frameKey(t: Take, r?: ReviewRange) {
   return [t.meta.id, r?.start ?? 0, r?.end ?? t.meta.seconds].join('_')
 }
@@ -41,10 +41,10 @@ export function ReviewFrames({ take, range, replay, pick }: Props) {
     v.pause()
     v.currentTime = Math.min(high - 0.04, Math.max(low, v.currentTime + direction * 0.1))
   }
-  function change(images: CameraFrame[]) {
+  function change(images: CameraFrame[], overview = false) {
     const ordered = [...images].sort((a, b) => a.seconds - b.seconds)
     choose(ordered)
-    pick({ key, images: ordered })
+    pick({ key, images: ordered, overview })
     say('')
   }
   useEffect(() => {
@@ -64,7 +64,7 @@ export function ReviewFrames({ take, range, replay, pick }: Props) {
         .then((list) => {
           if (!cancel.signal.aborted) {
             show(list)
-            change(list)
+            change(list, focus === undefined)
           }
         })
         .catch(() => {

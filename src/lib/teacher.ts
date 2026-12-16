@@ -17,7 +17,14 @@ import { type RecipeId, recipes } from '../course/recipes'
 import type { Score } from './scoring'
 import { read, write } from './storage'
 import { pairMedia, type PairAudio } from '../audio/compare'
-import { mediaForReview, excerptMeta, type ReviewRange, type CameraFrame } from '../audio/signal'
+import { motionWindow } from './motion.mjs'
+import {
+  mediaForReview,
+  extractFrames,
+  excerptMeta,
+  type ReviewRange,
+  type CameraFrame,
+} from '../audio/signal'
 export type ProviderStatus = {
   teacher: boolean
   model: string
@@ -54,11 +61,13 @@ export type ChatMessage = {
   tone?: string
   action?: Suggestion
   source?: string
+  movement?: { take: string; start: number; end: number }
 }
 type TutorState = {
   config?: ProviderStatus
   messages: Record<string, ChatMessage[]>
   busy: boolean
+  inspecting?: string
   error: string
   talking: boolean
   speaking: boolean
@@ -254,18 +263,24 @@ function setConversation(key: string, list: ChatMessage[]) {
   tutor({ messages })
   write('dialogue', messages)
 }
+export function cancelReview() {
+  request?.abort('cancel')
+}
 export function resetConversation() {
   request?.abort()
   stopSpeech()
   setConversation(threadKey(), [])
-  tutor({ error: '', draft: '', busy: false })
+  tutor({ error: '', draft: '', busy: false, inspecting: undefined })
 }
 export async function ask(
   text: string,
   attachment?: Take | PairAudio,
-  range?: ReviewRange,
-  frames?: CameraFrame[],
-  keys?: KeyClip,
+  {
+    range,
+    frames,
+    keys,
+    motion,
+  }: { range?: ReviewRange; frames?: CameraFrame[]; keys?: KeyClip; motion?: boolean } = {},
 ) {
   const question = text.trim(),
     state = useTutor.getState()
@@ -314,7 +329,7 @@ export async function ask(
           : undefined,
   }
   setConversation(key, [...history, entry])
-  tutor({ busy: true, draft: '', error: '' })
+  tutor({ busy: true, draft: '', error: '', inspecting: motion ? 'Finding a movement…' : undefined })
   ui({ showTeacher: true })
   try {
     const meta = take ? excerptMeta(take.meta, range) : undefined
@@ -323,7 +338,7 @@ export async function ask(
       : take
         ? await mediaForReview(take, range, frames)
         : undefined
-    if (controller.signal.aborted) return
+    controller.signal.throwIfAborted()
     const exercise = key === 'jam' ? undefined : lessonById(key)
     const recipe = studio.recipe ?? exercise?.recipe
     const deck = machine.tape
@@ -404,29 +419,70 @@ export async function ask(
       nextMove: exercise ? book.drafts[exercise.id] : studio.page === 'jam' ? book.drafts.jam : undefined,
       voice: book.preferences.voice,
     }
-    const response = await api<{
+    type Answer = {
       reply: string
       tone: string
       action?: Suggestion
       grounding: string
       references?: string[]
-    }>(
+    }
+    const body = {
+      question,
+      context: comparison
+        ? {
+            comparison: comparison.comparison,
+            lesson: { title: exercise?.title ?? 'Open Jam' },
+            voice: book.preferences.voice,
+          }
+        : context,
+      history: comparison ? [] : history.slice(-8).map(({ role, text }) => ({ role, text })),
+      ...media,
+    }
+    const allowLook = motion && take?.video && meta && frames?.length
+    const first = await api<Answer | { inspect_motion: number }>(
       'teacher',
-      {
-        question,
-        context: comparison
-          ? {
-              comparison: comparison.comparison,
-              lesson: { title: exercise?.title ?? 'Open Jam' },
-              voice: book.preferences.voice,
-            }
-          : context,
-        history: comparison ? [] : history.slice(-8).map(({ role, text }) => ({ role, text })),
-        ...media,
-      },
+      allowLook ? { ...body, motion: { phase: 'overview', duration: meta!.seconds } } : body,
       controller.signal,
     )
-    if (controller.signal.aborted) return
+    controller.signal.throwIfAborted()
+    let response: Answer
+    let movement: ChatMessage['movement']
+    if ('inspect_motion' in first) {
+      if (!allowLook || !take?.video || !meta) throw new Error('Extra camera frames were not approved.')
+      const center = first.inspect_motion
+      const window = motionWindow(center, meta.seconds)
+      const offset = range?.start ?? 0
+      movement = { take: take.meta.id, start: window.start + offset, end: window.end + offset }
+      tutor({
+        inspecting: 'Reviewing ' + movement.start.toFixed(1) + '–' + movement.end.toFixed(1) + ' s…',
+      })
+      const detail = await extractFrames(
+        take.video,
+        meta.seconds,
+        [],
+        offset,
+        controller.signal,
+        center,
+        true,
+      )
+      controller.signal.throwIfAborted()
+      const current = useTutor.getState().config
+      if (
+        capture.preview?.video !== take.video ||
+        current?.endpoint !== state.config.endpoint ||
+        current?.model !== state.config.model ||
+        !current?.audio
+      )
+        throw new Error('The clip or teacher changed. No additional frames were sent.')
+      response = await api<Answer>(
+        'teacher',
+        { ...body, frames: detail, motion: { phase: 'detail', duration: meta.seconds, center } },
+        controller.signal,
+      )
+      if (!response.reply)
+        throw new Error('Only one closer look is allowed. Try asking again with a focused selection.')
+    } else response = first
+    controller.signal.throwIfAborted()
     if (response.action?.type === 'groove')
       response.action.offer = proposeBeat(response.action, response.action.label, beat)
     const message: ChatMessage = {
@@ -435,18 +491,19 @@ export async function ask(
       tone: response.tone,
       action: response.action,
       source: response.grounding,
+      movement,
       references: response.references,
     }
     setConversation(key, [...history, entry, message])
     if (key === threadKey() && getBook().preferences.voice && canSpeak())
       void say(message.text, message.tone, true)
   } catch (e) {
-    if (!controller.signal.aborted) {
+    if (!controller.signal.aborted || controller.signal.reason === 'cancel') {
       setConversation(key, history)
-      tutor({ draft: question, error: captureError(e) })
+      tutor({ draft: question, error: controller.signal.aborted ? '' : captureError(e) })
     }
   } finally {
-    if (request === controller) tutor({ busy: false })
+    if (request === controller) tutor({ busy: false, inspecting: undefined })
   }
 }
 export function suggest(action: Suggestion) {

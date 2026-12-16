@@ -1,3 +1,4 @@
+import { motionTimes } from '../lib/motion.mjs'
 import { clamp } from '../lib/music'
 import { engine } from './engine'
 import { decode, wave } from './files'
@@ -79,6 +80,7 @@ export async function extractFrames(
   offset = 0,
   signal?: AbortSignal,
   focus?: number,
+  motion = false,
 ) {
   const video = document.createElement('video')
   const once = (name: string) =>
@@ -108,6 +110,7 @@ export async function extractFrames(
     const ready = once('loadeddata')
     video.src = url
     await ready
+    signal?.throwIfAborted()
     const end = Math.max(
       0.05,
       Math.min(
@@ -118,7 +121,9 @@ export async function extractFrames(
     const times =
       focus === undefined
         ? Array.from({ length: Math.min(10, Math.max(3, Math.ceil(end * 2))) }, (_, i) => i)
-        : focusTimes(focus, end)
+        : motion
+          ? motionTimes(focus, seconds, end)
+          : focusTimes(focus, end)
     const frames: CameraFrame[] = []
     for (let i = 0; i < times.length; i++) {
       signal?.throwIfAborted()
@@ -130,6 +135,7 @@ export async function extractFrames(
       const waited = once('seeked')
       video.currentTime = offset + stamp
       await waited
+      signal?.throwIfAborted()
       frames.push(still(video, stamp))
     }
     return frames

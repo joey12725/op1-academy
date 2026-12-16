@@ -30,6 +30,7 @@ import { useBook, prefs } from '../lib/progress'
 import {
   ask,
   cancelSpeechInput,
+  cancelReview,
   dictate,
   resetConversation,
   say,
@@ -47,6 +48,7 @@ import { useCapture } from '../audio/record'
 import { label, keyIndex, shortcutKeys } from '../lib/music'
 import { stepMatched } from '../instrument/demonstration'
 import { recipes, recipeVoice, type RecipeId } from '../course/recipes'
+import { MovementReplay } from './MovementReplay'
 import { Astra, DrumArt, Pulse } from './Icons'
 
 export function jumpToInstrument() {
@@ -220,7 +222,7 @@ export function Coach({
   recipe?: RecipeId
   children?: React.ReactNode
 }) {
-  const { config, error, busy, talking, transcribing, speaking, draft, messages } = useTutor()
+  const { config, error, busy, inspecting, talking, transcribing, speaking, draft, messages } = useTutor()
   const key = threadKey(),
     conversation = messages[key] ?? []
   const { voice } = useBook((s) => s.preferences)
@@ -275,7 +277,7 @@ export function Coach({
   const send = async (q: string) => {
     setPrompt(false)
     setExtras(false)
-    await ask(q, undefined, undefined, undefined, keys)
+    await ask(q, undefined, { keys })
     if (!useTutor.getState().error && config?.teacher) chooseKeys(undefined)
   }
   const attach = (id: 'record' | 'film' | 'import' | 'camera' | 'review' | 'connect') => {
@@ -403,6 +405,9 @@ export function Coach({
           <div key={i} className={'chat message-' + v.role}>
             {v.source && <div className="source">{v.source}</div>}
             <p>{v.text}</p>
+            {v.movement && cap.preview?.video && v.movement.take === cap.preview.meta.id && (
+              <MovementReplay video={cap.preview.video} movement={v.movement} />
+            )}
             {v.references?.map((slug) => {
               const chapter = chapters.find((c) => c.slug === slug)
               return chapter ? (
@@ -445,9 +450,15 @@ export function Coach({
         {busy && (
           <div className="thinking">
             <Pulse active />
-            {conversation.at(-1)?.source?.startsWith('Audio')
-              ? 'Astra is listening…'
-              : 'Astra is thinking…'}
+            {inspecting ??
+              (conversation.at(-1)?.source?.startsWith('Audio')
+                ? 'Astra is listening…'
+                : 'Astra is thinking…')}
+            {inspecting && (
+              <button className="mini-link" onClick={cancelReview}>
+                Cancel
+              </button>
+            )}
           </div>
         )}
         {error && <div className="error-message">{error}</div>}

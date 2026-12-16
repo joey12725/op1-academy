@@ -129,8 +129,11 @@ function ReviewForm({ take, replay }: { take: Take; replay?: RefObject<HTMLVideo
   )
   const [frames, setFrames] = useState(!!take.video)
   const [choice, pick] = useState<FrameChoice>()
+  // A frame edit, focus change or trim creates a new choice and revokes permission.
+  const [permission, approve] = useState<FrameChoice>()
   const frameId = frameKey(take, range)
   const selected = frames && choice?.key === frameId ? choice.images : undefined
+  const motion = !!selected?.length && choice?.overview === true && choice === permission
   const { config, busy } = useTutor()
   const send = () => {
     if (!config?.audio) {
@@ -140,7 +143,12 @@ function ReviewForm({ take, replay }: { take: Take; replay?: RefObject<HTMLVideo
     if (!['jam', 'practice'].includes(useUI.getState().page)) navigate('jam')
     else panel()
     ui({ reviewId: undefined, recipe: undefined })
-    void ask(question, { ...take, video: frames ? take.video : undefined }, range, selected)
+    approve(undefined)
+    void ask(
+      question,
+      { ...take, video: frames ? take.video : undefined },
+      { range, frames: selected, motion },
+    )
     if (window.innerWidth < 975)
       setTimeout(() => document.querySelector('.coach')?.scrollIntoView({ behavior: 'smooth' }), 100)
   }
@@ -168,7 +176,26 @@ function ReviewForm({ take, replay }: { take: Take; replay?: RefObject<HTMLVideo
         </label>
       )}
       {take.video && frames && (
-        <ReviewFrames key={frameId} take={take} range={range} replay={replay} pick={pick} />
+        <>
+          <ReviewFrames key={frameId} take={take} range={range} replay={replay} pick={pick} />
+          {config?.audio && !!selected?.length && choice?.overview && (
+            <div>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={motion}
+                  onChange={(e) => approve(e.target.checked ? choice : undefined)}
+                />
+                Let Astra take a closer look at one movement
+              </label>
+              <p className="micro">
+                Allows up to 18 additional frames from any two seconds of{' '}
+                {range ? 'this excerpt' : 'this clip'}. A second request with the same audio may cost extra.
+                Editing the selection turns this off.
+              </p>
+            </div>
+          )}
+        </>
       )}
       <label className="field">
         What should Astra listen for?
@@ -194,7 +221,11 @@ function ReviewForm({ take, replay }: { take: Take; replay?: RefObject<HTMLVideo
         {config?.audio ? (
           <>
             <ArrowUp />
-            Send {frames ? 'audio + frames' : 'audio'} to Astra
+            {motion
+              ? 'Send for motion review'
+              : frames
+                ? 'Send audio + frames to Astra'
+                : 'Send audio to Astra'}
           </>
         ) : (
           'Set up audio review'
