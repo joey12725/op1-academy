@@ -7,7 +7,7 @@ import { decode } from '../audio/files'
 import { getTake, useCapture } from '../audio/record'
 import { protectWorking, workingName } from '../studio/resume'
 import { bandNames } from './band'
-import { onePass, recordedPass } from './layers'
+import { fullPasses, onePass, recordedPass } from './layers'
 import { playable, renderStudy } from './listen'
 import type { PersonalStudy } from './types'
 
@@ -15,6 +15,7 @@ export function ShapeSong({ record: s, takes }: { record: PersonalStudy; takes: 
   const [busy, set] = useState(false)
   const [problem, warn] = useState('')
   const [selected, select] = useState<string>()
+  const [passChoice, choosePass] = useState<{ id: string; pass: number }>()
   const cap = useCapture()
   const ref = useRef(true)
   useEffect(() => {
@@ -36,6 +37,11 @@ export function ShapeSong({ record: s, takes }: { record: PersonalStudy; takes: 
     selected !== undefined
       ? choices.find((t) => t.id === selected)
       : (choices.find((t) => t.keeper) ?? choices[0])
+  const total = take ? fullPasses(s, take) : 0
+  const pass = take && take.id === passChoice?.id ? Math.min(total - 1, passChoice.pass) : 0
+  const bars = s.target.beats / 4
+  const barRange = (i: number) =>
+    bars === 1 ? 'Bar ' + (i + 1) : 'Bars ' + (1 + i * bars) + '–' + (i + 1) * bars
   const open = async () => {
     if (busy || cap.busy) return
     set(true)
@@ -48,7 +54,7 @@ export function ShapeSong({ record: s, takes }: { record: PersonalStudy; takes: 
       if (take) {
         const blob = await getTake(take.id)
         if (!blob) throw Error('This recording is unavailable. Choose another pass or the lesson notes.')
-        lead = recordedPass(s, take, await decode(player, blob))
+        lead = recordedPass(s, take, await decode(player, blob), pass)
       }
       const loop = await renderStudy(s, playable(target), lead)
       if (!ref.current) return
@@ -95,6 +101,25 @@ export function ShapeSong({ record: s, takes }: { record: PersonalStudy; takes: 
             <option value="">Lesson notes · {s.target.bpm} BPM</option>
           </select>
         </label>
+        {take && total > 1 && (
+          <label>
+            Use{' '}
+            <select
+              className="select"
+              aria-label="Pass to arrange"
+              disabled={busy}
+              value={pass}
+              onChange={(e) => choosePass({ id: take.id, pass: Number(e.target.value) })}
+            >
+              {Array.from({ length: total }, (_, i) => (
+                <option key={i} value={i}>
+                  {barRange(i)}
+                  {i === 0 ? ' · First pass' : i === total - 1 ? ' · Last full pass' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button
           className="btn ink"
           disabled={busy || cap.busy || !!cap.preview}
@@ -105,13 +130,9 @@ export function ShapeSong({ record: s, takes }: { record: PersonalStudy; takes: 
         </button>
       </div>
       <p className="small">
-        {take
-          ? 'Use the first ' +
-            s.target.beats / 4 +
-            (s.target.beats === 4 ? ' bar' : ' bars') +
-            ' of your take'
-          : 'Use the lesson example'}{' '}
-        with {bandNames(s.source.companions)} on separate tracks.{' '}
+        {take ? 'Use ' + barRange(pass).toLowerCase() + ' of your take' : 'Use the lesson example'} with{' '}
+        {bandNames(s.source.companions)} on separate tracks.{' '}
+        {total > 1 && 'Changed the ending? Try the last pass. '}
         {cap.preview
           ? 'Save or discard the take above first.'
           : !choices.length

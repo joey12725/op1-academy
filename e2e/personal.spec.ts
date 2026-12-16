@@ -747,6 +747,10 @@ test('count across a four-bar transition, record a 16-bar take and keep it with 
 }) => {
   test.setTimeout(92000)
   const calls = await teacher(p)
+  await p.route('**/api/teacher', (r) => {
+    calls.push(r.request().postDataJSON())
+    return r.abort()
+  })
   const d = sheet(p)
   await ask(p, 'Teach me Porchlight by Home')
   await d.getByLabel('MIDI or score file').setInputFiles({
@@ -775,11 +779,41 @@ test('count across a four-bar transition, record a 16-bar take and keep it with 
   await expect(p.locator('.song-run')).toContainText('B · Bar 15 of 16', { timeout: 28000 })
   await instrumentKey(p, 'x')
   await expect(p.getByLabel('Name this take')).toBeVisible({ timeout: 8500 })
+  await btn(p, 'Hear with band').click()
+  const player = p.locator('.take-player audio')
+  await expect(player).toHaveAccessibleName('Your recording with song tracks')
+  await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(0.1)
+  await player.evaluate((a: HTMLAudioElement) => {
+    a.currentTime = 21
+  })
+  const downloading = p.waitForEvent('download')
+  await btn(p, 'Mix WAV').click()
+  const wavFile = await downloading
+  expect(wavFile.suggestedFilename()).toMatch(/with band\.wav$/)
+  const awaitedPath = await wavFile.path()
+  const mix = await import('node:fs/promises').then((f) => f.readFile(awaitedPath))
+  expect(mix.toString('ascii', 0, 4)).toBe('RIFF')
+  const rate = mix.readUInt32LE(24),
+    channels = mix.readUInt16LE(22)
+  expect((mix.length - 44) / (2 * channels * rate)).toBeCloseTo(25.6, 0)
+  // No key presses in bars 9–12. This must be the backing on the third pass.
+  expect(
+    mix.subarray(44 + 14 * channels * 2 * rate, 44 + 16 * channels * 2 * rate).some((x) => x !== 0),
+  ).toBe(true)
+  await btn(p, 'Hear just me').click()
+  await expect(player).toHaveAccessibleName('Your recording alone')
+  await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(20)
   await p.getByLabel('Name this take').fill('Porchlight all the way')
   await btn(p, 'Save take').click()
   await stage(p, 3)
   await p.reload()
   await expect(p.getByLabel('First layer in Arrange')).toContainText('Porchlight all the way')
+  const pass = p.getByLabel('Pass to arrange')
+  await expect(pass.locator('option')).toHaveCount(4)
+  await pass.selectOption('3')
+  await expect(p.locator('.song-arrange')).toContainText('Use bars 13–16')
+  await btn(p, 'Arrange these parts').click()
+  await expect(p.getByText('Which part leaves at bar 5?')).toBeVisible({ timeout: 12000 })
   expect(calls).toHaveLength(0)
 })
 test('grow an eight-bar tune, count between join attempts and play the whole song window once', async ({
@@ -788,13 +822,11 @@ test('grow an eight-bar tune, count between join attempts and play the whole son
   test.setTimeout(95000)
   const d = sheet(p)
   await ask(p, 'Teach me Porchlight by Home')
-  await d
-    .getByLabel('MIDI or score file')
-    .setInputFiles({
-      name: 'Porchlight.mid',
-      mimeType: 'audio/midi',
-      buffer: Buffer.from(ensembleFile(true)),
-    })
+  await d.getByLabel('MIDI or score file').setInputFiles({
+    name: 'Porchlight.mid',
+    mimeType: 'audio/midi',
+    buffer: Buffer.from(ensembleFile(true)),
+  })
   await click(p, 'Save locally without AI')
   for (const i of [2, 4, 6]) {
     await click(p, 'Connect another section')
@@ -828,4 +860,61 @@ test('grow an eight-bar tune, count between join attempts and play the whole son
   await stage(p, 2)
   await expect(p.locator('.song-road')).toHaveText('ABAB')
   await expect(p.getByLabel('Recording length')).toHaveValue('16')
+})
+test('@portable put song tracks back under the recorded part and share only the mix approved in review', async ({
+  ready: p,
+}) => {
+  test.setTimeout(48000)
+  const calls = await teacher(p)
+  await p.route('**/api/teacher', (r) => {
+    calls.push(r.request().postDataJSON())
+    return r.fulfill({
+      json: { reply: 'The line sits over the bass.', tone: 'warmly', grounding: 'Audio review' },
+    })
+  })
+  await ask(p, 'Teach me Turn by Our Band')
+  const d = sheet(p)
+  await d
+    .getByLabel('MIDI or score file')
+    .setInputFiles({ name: 'Turn.mid', mimeType: 'audio/midi', buffer: Buffer.from(ensembleFile()) })
+  await click(p, 'Save locally without AI')
+  await click(p, 'Start lesson')
+  await stage(p, 1)
+  await btn(p, 'Song speed · 150').click()
+  await stage(p, 2)
+  await p.getByText('Band level & parts').click()
+  await p
+    .locator('.band-practice')
+    .getByRole('button', { name: /Bounce/ })
+    .click()
+  await p.getByLabel('Band level', { exact: true }).fill('35')
+  await p
+    .locator('.practice-controls')
+    .getByRole('button', { name: /Record (A|take)/i })
+    .first()
+    .click()
+  await expect(p.locator('.recording-bar')).toContainText('Recording', { timeout: 9000 })
+  for (const key of ['z', 'x', 'z']) await instrumentKey(p, key)
+  await expect(p.getByLabel('Name this take')).toBeVisible({ timeout: 8500 })
+  await btn(p, 'Ask Astra to listen').click()
+  const review = p.locator('dialog[open]')
+  await expect(review.getByText('Send audio to Astra', { exact: true })).toBeVisible()
+  await review.getByRole('button', { name: 'Hear with band' }).click()
+  await expect(review).toContainText('With drums ·')
+  await expect(review.getByText('Send mix to Astra', { exact: true })).toBeVisible()
+  await review.getByRole('button', { name: 'Hear just me' }).click()
+  await expect(review.getByText('Send audio to Astra', { exact: true })).toBeVisible()
+  await review.getByRole('button', { name: 'Hear with band' }).click()
+  await p.setViewportSize({ width: 390, height: 820 })
+  await noOverflow(p, 'Review mix')
+  expect(calls).toHaveLength(0)
+  await review.getByRole('button', { name: 'Send mix to Astra' }).click()
+  await expect.poll(() => calls.length).toBe(1)
+  expect(calls[0]).toMatchObject({
+    audio: expect.any(String),
+    context: { take: { includesBacking: true, band: { song: { level: 0.35, parts: [1] } } } },
+  })
+  expect(JSON.stringify(calls[0])).not.toContain('companions')
+  await expect(btn(p, 'Save take')).toBeVisible()
+  await expect(p.locator('.take-player audio').first()).toHaveAccessibleName('Your recording alone')
 })

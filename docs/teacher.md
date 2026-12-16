@@ -25,6 +25,8 @@ Astra can build a study from text, a selected passage of notes, or a reviewed ex
 
 ## Ask a musical question
 
+When you play over **Song tracks** in a personal lesson, leave **Record the backing too** off. You can hear your own timing clearly that way. To ask how it fits the other instruments, open **Ask Astra to listen**. Choose **Hear with band** inside the review to preview a local mix. Select the passage to share and use **Send mix to Astra**. For feedback on just your playing, choose **Hear just me**, then **Send audio to Astra**. The dry take stays in your browser.
+
 Try *“I like the first four bars. Where could I take something out so the next section hits harder?”* The coach can offer a playable phrase, practice round, tempo change, instrument walkthrough or a beat change you can audition. You choose whether to run it.
 
 - **Recent keys** includes selected pitches and approximate timing from your input. MIDI carries no recorded sound.

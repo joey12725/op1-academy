@@ -4,7 +4,8 @@ import { parseMidi } from '../src/lessons/midi'
 import { bandOptions, songBand, bandEvents, savedSong } from '../src/lessons/band'
 import { arrangePart } from '../src/lessons/passage'
 import { sourceSchema, type PersonalStudy } from '../src/lessons/types'
-import { balanceStems, recordedPass, onePass } from '../src/lessons/layers'
+import { addBand, placeBand, recordedBand } from '../src/lessons/remix'
+import { balanceStems, recordedPass, onePass, fullPasses } from '../src/lessons/layers'
 import { arrange, initialPlan, renderRate } from '../src/audio/arrange'
 import type { TakeMeta } from '../src/lib/progress'
 
@@ -104,4 +105,66 @@ test('a second locally taught part plays against the same transposed melody afte
   expect(drum.target.transpose).toBe(0)
   expect(drum.target.hits.map((h) => h.note)).toEqual([53, 55, 53, 55, 61, 53, 55, 53])
   expect(drum.target.bpm).toBe(target.bpm)
+})
+test('a sixteen-bar recording preserves a different last ending, without inventing an unfinished pass', () => {
+  const lesson = { id: 'test', target } as PersonalStudy
+  const meta = {
+    lesson: lesson.id,
+    guide: 'Free take',
+    seconds: 16.47,
+    bpm: 120,
+    downbeat: 0.5,
+  } as TakeMeta
+  expect(fullPasses(lesson, meta)).toBe(4)
+  expect(fullPasses(lesson, { ...meta, seconds: 16 })).toBe(3)
+  expect(fullPasses(lesson, { ...meta, downbeat: -0.02, seconds: 15.96 })).toBe(4)
+  expect(
+    fullPasses(lesson, {
+      ...meta,
+      band: { backing: 'off', genre: 0, song: { parts: [1], lesson: 'test', level: 0.33, offset: 4 } },
+    }),
+  ).toBe(0)
+  const audio = { mono: new Float32Array(16500).fill(0.1).fill(-0.5, 12500), rate: 1000 }
+  expect(recordedPass(lesson, meta, audio, 0).mono[1200]).toBeCloseTo(0.1)
+  expect(recordedPass(lesson, meta, audio, 3).mono[1200]).toBeCloseTo(-0.5)
+  for (const pass of [-1, 4, 1.5]) expect(() => recordedPass(lesson, meta, audio, pass)).toThrow(/pass/)
+})
+test('mixing respects the recorded parts, volume and offset even in an archived version', () => {
+  const record = { id: 'test', target, archived: true, source: { companions: suggested } } as PersonalStudy
+  const song = { lesson: 'test', level: 0.3, offset: 4, parts: [1] }
+  const meta = {
+    lesson: 'test',
+    guide: 'By ear',
+    bpm: 98,
+    downbeat: 0,
+    seconds: 3,
+    band: { song },
+  } as TakeMeta
+  const mix = recordedBand(meta, record)!
+  expect(mix.voices).toHaveLength(1)
+  expect(mix.level).toBe(0.3)
+  expect(mix.offset).toBe(4)
+  expect(recordedBand({ ...meta, includesBacking: true }, record)).toBeUndefined()
+  expect(recordedBand({ ...meta, lesson: 'other' }, record)).toBeUndefined()
+  expect(
+    recordedBand({ ...meta, band: { ...meta.band!, song: { ...song, parts: [1, 99] } } }, record),
+  ).toBeUndefined()
+})
+test('a fractional loop period never accumulates drift, releases overlap and negative downbeats are cropped', () => {
+  const data = new Float32Array(700)
+  data[0] = 1
+  data[33] = 0.3
+  data[610] = 0.4
+  const mono = placeBand(data, 30000, 1000, 0.6104, -0.033)
+  expect(mono[0]).toBeCloseTo(0.3)
+  expect(mono[577]).toBeCloseTo(1.4)
+  expect(mono[3]).toBe(0)
+  expect(mono[Math.round(48 * 610.4 - 33)]).toBeCloseTo(1.4)
+  expect(mono[48 * 610 - 33]).toBe(0)
+  const a = new Float32Array([0, 1]),
+    b = new Float32Array([-0.2, 0])
+  addBand([a, b], new Float32Array([0, 1]))
+  expect(a[1]).toBeCloseTo(0.98)
+  expect(b[0]).toBeCloseTo(-0.098)
+  expect(b[1]).toBeCloseTo(0.49)
 })

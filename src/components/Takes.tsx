@@ -1,3 +1,6 @@
+import { BandPlayer } from '../lessons/BandPlayer'
+import { recordedBand } from '../lessons/remix'
+import { useShelf } from '../lessons/shelf'
 import { pieceTakeTarget } from '../lib/pieceSession'
 import { useBlobURL } from '../lib/useBlobURL'
 import { useEffect, useRef, useState, type RefObject } from 'react'
@@ -92,23 +95,49 @@ export function useSavedTake(meta?: TakeMeta) {
   return { take: take && meta && take.meta.id === meta.id ? { ...take, meta } : undefined, error }
 }
 
-export function MediaPlayer({ take, replay }: { take: Take; replay?: RefObject<HTMLVideoElement | null> }) {
-  const url = useBlobURL(take.video ?? take.audio)
+export function MediaPlayer({
+  take,
+  replay,
+  choose,
+}: {
+  take: Take
+  replay?: RefObject<HTMLVideoElement | null>
+  choose?: (mix?: Blob) => void
+}) {
+  const record = useShelf((s) =>
+    take.meta.band?.song ? s.studies.find((l) => l.id === take.meta.lesson) : undefined,
+  )
+  const band = !take.video && recordedBand(take.meta, record)
+  const url = useBlobURL(band ? undefined : (take.video ?? take.audio))
+  const onPlay = (element: HTMLMediaElement) => {
+    stopSpeech()
+    transport.stop()
+    document.querySelectorAll<HTMLMediaElement>('audio,video').forEach((a) => {
+      if (a !== element && a.dataset.keep !== 'true') a.pause()
+    })
+  }
   const attributes = {
     controls: true,
     src: url,
     preload: 'metadata',
-    onPlay: () => {
-      stopSpeech()
-      transport.stop()
-      document.querySelectorAll<HTMLMediaElement>('audio,video').forEach((a) => {
-        if (a.src !== url && a.dataset.keep !== 'true') a.pause()
-      })
-    },
+    onPlay: (event: { currentTarget: HTMLMediaElement }) => onPlay(event.currentTarget),
   }
   return (
     <div className="take-player">
-      {take.video ? <video {...attributes} playsInline ref={replay} /> : <audio {...attributes} />}
+      {take.video ? (
+        <video {...attributes} playsInline ref={replay} />
+      ) : band ? (
+        <BandPlayer
+          key={take.meta.id}
+          take={take}
+          band={band}
+          filename={fileName(take.meta.name)}
+          choose={choose}
+          onPlay={onPlay}
+        />
+      ) : (
+        <audio {...attributes} />
+      )}
       <div className="micro">
         {timeText(take.meta.seconds)} · {take.meta.bpm} BPM · {take.meta.notes.length} key{' '}
         {take.meta.notes.length === 1 ? 'press' : 'presses'} · {take.meta.device}
@@ -142,13 +171,16 @@ function TakeLessonButton({ take, disabled }: { take?: Take; disabled?: boolean 
 }
 function ReviewForm({
   take,
+  mix,
   replay,
   name,
 }: {
   take: Take
+  mix?: Blob
   name?: string
   replay?: RefObject<HTMLVideoElement | null>
 }) {
+  const selectionTake = mix ? { ...take, audio: mix, meta: { ...take.meta, includesBacking: true } } : take
   const [question, setQuestion] = useState(
     () =>
       useTutor.getState().draft.trim() ||
@@ -178,7 +210,7 @@ function ReviewForm({
     approve(undefined)
     void ask(
       question,
-      { ...take, video: frames ? take.video : undefined },
+      { ...selectionTake, video: frames ? take.video : undefined },
       { range, frames: selected, motion },
     )
     if (window.innerWidth < 975)
@@ -187,7 +219,7 @@ function ReviewForm({
   return (
     <div className="stack">
       <Excerpt
-        take={take}
+        take={selectionTake}
         range={range}
         change={(v) => {
           pick(undefined)
@@ -246,7 +278,9 @@ function ReviewForm({
       </label>
       <p className="micro">
         {config?.audio
-          ? 'Your configured AI provider will receive the audio, key events, lesson context' +
+          ? 'Your configured AI provider will receive ' +
+            (mix ? 'the mix with song tracks' : 'the audio') +
+            ', key events, lesson context' +
             (frames ? ', selected camera frames' : '') +
             ' and your question.'
           : 'Choose an audio-capable API in Settings to share a recording.'}
@@ -263,7 +297,9 @@ function ReviewForm({
               ? 'Send for motion review'
               : frames
                 ? 'Send audio + frames to Astra'
-                : 'Send audio to Astra'}
+                : mix
+                  ? 'Send mix to Astra'
+                  : 'Send audio to Astra'}
           </>
         ) : (
           'Set up audio review'
@@ -280,6 +316,7 @@ export function TakePreview({ review = false }: { review?: boolean }) {
   return <PreviewContents key={take.meta.id} take={take} review={review} />
 }
 function PreviewContents({ take, review }: { take: Take; review: boolean }) {
+  const [mix, choose] = useState<Blob>()
   const [name, setName] = useState(take.meta.name)
   const replay = useRef<HTMLVideoElement>(null)
   const [saving, setSaving] = useState(false)
@@ -307,7 +344,7 @@ function PreviewContents({ take, review }: { take: Take; review: boolean }) {
         </h3>
         <span className="badge">Local preview</span>
       </div>
-      <MediaPlayer take={take} replay={replay} />
+      <MediaPlayer take={take} replay={replay} choose={review ? choose : undefined} />
       {take.meta.practice && !take.meta.notes.length && <AudioTiming take={take} />}
       {take.video && (
         <p className="small">
@@ -365,7 +402,7 @@ function PreviewContents({ take, review }: { take: Take; review: boolean }) {
       )}
       {capture.error && <p className="error-message">{capture.error}</p>}
       {review ? (
-        <ReviewForm take={take} replay={replay} name={name} />
+        <ReviewForm take={take} replay={replay} name={name} mix={mix} />
       ) : (
         <div className="row wrap">
           <button className="chip" onClick={() => ui({ modal: 'review', reviewId: undefined })}>
@@ -436,6 +473,16 @@ export function RecordingBar() {
   )
 }
 
+function SavedReview({ take }: { take: Take }) {
+  const [mix, choose] = useState<Blob>()
+  return (
+    <>
+      <MediaPlayer take={take} choose={choose} />
+      {take.meta.practice && !take.meta.notes.length && <AudioTiming take={take} />}
+      <ReviewForm take={take} mix={mix} />
+    </>
+  )
+}
 export function ReviewDialog() {
   const { reviewId } = useUI()
   const cap = useCapture()
@@ -461,11 +508,7 @@ export function ReviewDialog() {
         </select>
       )}
       {id && take ? (
-        <>
-          <MediaPlayer take={take} />
-          {take.meta.practice && !take.meta.notes.length && <AudioTiming take={take} />}
-          <ReviewForm key={id} take={take} />
-        </>
+        <SavedReview key={id} take={take} />
       ) : id ? (
         <p>{error || 'Opening recording…'}</p>
       ) : cap.preview ? (

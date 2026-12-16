@@ -4,7 +4,7 @@ import { activeLevel, renderRate, type Stem } from '../audio/arrange'
 
 // An isolated performance must contain a complete pass, starting on a
 // known downbeat. Don't double the song by layering it on a combined mix.
-export function onePass(s: PersonalStudy, t: TakeMeta) {
+export function fullPasses(s: PersonalStudy, t: TakeMeta) {
   if (
     t.lesson !== s.id ||
     t.includesBacking ||
@@ -13,15 +13,27 @@ export function onePass(s: PersonalStudy, t: TakeMeta) {
     t.band?.chordOffset ||
     !t.bpm
   )
-    return false
-  if (!['Free take', 'Cues', 'By ear'].includes(t.guide)) return false
-  return t.seconds - t.downbeat >= (60 * s.target.beats) / t.bpm - 0.09
+    return 0
+  if (!['Free take', 'Cues', 'By ear'].includes(t.guide)) return 0
+  const seconds = (60 * s.target.beats) / t.bpm
+  // Transport callbacks land on an animation frame, a little either side
+  // of the bar line. Tolerate that once, never once for each pass.
+  return Math.max(0, Math.floor((t.seconds - t.downbeat + 0.09) / seconds))
 }
-export function recordedPass(s: PersonalStudy, t: TakeMeta, audio: Pick<Stem, 'mono' | 'rate'>): Stem {
-  if (!onePass(s, t)) throw Error('Use one full take with the backing left out.')
+export function onePass(s: PersonalStudy, t: TakeMeta) {
+  return fullPasses(s, t) > 0
+}
+export function recordedPass(
+  s: PersonalStudy,
+  t: TakeMeta,
+  audio: Pick<Stem, 'mono' | 'rate'>,
+  pass = 0,
+): Stem {
+  if (!Number.isInteger(pass) || pass < 0 || pass >= fullPasses(s, t))
+    throw Error('Choose a complete pass with the backing left out.')
   const seconds = (60 * s.target.beats) / t.bpm
   const count = Math.ceil(seconds * renderRate)
-  const start = t.downbeat! * audio.rate
+  const start = (t.downbeat! + pass * seconds) * audio.rate
   if (audio.mono.length < start + (seconds - 0.12) * audio.rate)
     throw Error('This take ends too soon. Record through the last bar.')
   const mono = new Float32Array(count)
