@@ -69,6 +69,12 @@ Choose **Enter the notes** under a Finger, Pattern or Endless example. Select **
 - In **Finger**, choose two spare patterns first. White sets the length and green sets swing for the selected pattern. Most original patterns already contain notes. Save anything you care about before editing.
 - Try asking *“Show how to enter a C4 and E4 chord in Endless. Make it two steps long, leave one silent step, then play G4.”* Watch the arrow. With the notes held down it lengthens the chord. With only Shift held down it makes the rest.
 
+### Try the same keys as a bass line
+
+Select **Synth** on an Endless example, choose **Octave −1** and turn on **Notes**. Watch **Enter the notes**. The fifth white key plays C3. When the arrow brings the keyboard back to octave 0, that same key plays C4. In **Edit steps**, the arrows next to Octave change which notes you can enter. The Octave menu outside the editor moves the whole example, including both Finger patterns.
+
+Try asking *“Show me how to enter C3, a rest, G3 and then C4 in Endless. Start at octave zero.”* Listen for one octave of space between the two Cs. In the walkthrough, Shift is up for octave changes. With Shift down the right arrow writes a rest or extends a note. For Pattern, open Synth to use the [octave arrows](https://teenage.engineering/guides/op-1/original/musical-keyboard), then return to Sequencer. On the Pattern screen those arrows move the cursor.
+
 ## Play it yourself
 
 Choose **Try these moves**. The hand suggests the next action. Key travel and **Your screen** show what you actually pressed on the practice copy.
@@ -182,6 +188,7 @@ The miniature screen and the playable instrument use the same drawing code. Each
 A demonstration shows a configuration or gesture. It cannot read the real instrument's OLED from USB MIDI. Use **Compare my screen** for a still, or record a short camera clip, inspect the selected frames and send it explicitly. Keep private material out of the frame.
 
 The [original OP-1 screen reference](https://teenage.engineering/guides/op-1/original/reference) and individual chapters informed these independent drawings. They use geometric lettering, distinct synth and modulation panels, moving machines, a sampler waveform and handling for Shift and the soft keys. There is no firmware or vendor artwork in the player. Timings, fonts, indicator positions, patch ranges, DSP and some gesture responses are approximations. The [verification notes](testing.md) distinguish browser checks from comparisons that require hardware.
+
 ## Can I try this in my own firmware?
 
 An expanded demonstration also offers [Original OS lab](original-os.md). The optional processor emulator needs device-specific files. For a physical instrument, **Compare my screen** works with stills and short recordings.

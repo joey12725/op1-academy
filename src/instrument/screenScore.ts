@@ -95,7 +95,7 @@ export function screenScore(view: Movie) {
         Object.assign(boxVoice(patch, keyIndex(m.current)), structuredClone(m.dbox))
       if (movie.title === 'Play mode') {
         const root = m.current,
-          fifth = root > 69 ? root - 5 : root + 7
+          fifth = root - 12 * (m.octave ?? 0) > 69 ? root - 5 : root + 7
         // Overlap keys. Poly keeps both attacks, Mono cuts the held voice,
         // Legato continues it without a new attack. Unison thickens one note.
         add(at, root, patch.play === 'Mono' || patch.play === 'Unison' ? 0.56 : 1.22, 0.64, patch)

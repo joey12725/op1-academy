@@ -1,3 +1,4 @@
+import { fitOctave, keyHits, pitchOf } from './register'
 import { screenMovie, validVisual, type ScreenSpec } from './movie'
 import { emptyStep, fingerTiming, type Grid, type Step } from './sequencers'
 import { clamp, inRange, type Voice } from '../lib/music'
@@ -52,7 +53,13 @@ export function changeStep(
   const current = bank.steps[stepIndex]
   if (!current) return draft
   const next = edit(current)
-  const notes = [...new Set(next.notes.filter((n) => Number.isInteger(n) && inRange(n)))]
+  const notes = [
+    ...new Set(
+      next.notes.filter(
+        (n) => Number.isInteger(n) && (draft.kind === 'drum' ? inRange(n) : fitOctave([n]) !== undefined),
+      ),
+    ),
+  ]
   const length = draft.spec.screen === 'Endless' && notes.length ? clamp(Math.round(next.length), 1, 64) : 1
   if (
     bank.steps.reduce((n, s) => n + s.notes.length, 0) - current.notes.length + notes.length >
@@ -66,12 +73,19 @@ export function changeStep(
 
 export function savePattern(draft: PatternDraft) {
   const { spec, kind, bpm, banks } = draft
-  const part = (bank: Bank) => ({
+  const part = (bank: Bank, prior = spec.hits) => ({
     length: bank.size,
     swing: bank.swing,
-    hits: activeSteps(bank).flatMap(({ notes }, i) =>
-      notes.map((note) => ({ step: i + 1 + bank.start, note })),
-    ),
+    hits: activeSteps(bank).flatMap(({ notes }, i) => {
+      const step = i + 1 + bank.start
+      const original = prior?.filter((h) => h.step === step) ?? []
+      if (
+        original.length === notes.length &&
+        notes.every((n, j) => n === pitchOf(original[j], spec.octave))
+      )
+        return original
+      return keyHits(notes, step, kind, spec.octave)
+    }),
   })
   const result = validVisual({
     ...spec,
@@ -79,7 +93,7 @@ export function savePattern(draft: PatternDraft) {
     bpm: clamp(Math.round(bpm), 35, 260),
     ...part(banks[0]),
     start: spec.screen === 'Pattern' ? banks[0].start + 1 : undefined,
-    second: banks[1] ? part(banks[1]) : undefined,
+    second: banks[1] ? part(banks[1], spec.second?.hits ?? []) : undefined,
     lengths: spec.screen === 'Endless' ? activeSteps(banks[0]).map((s) => s.length) : undefined,
   })
   if (!result) throw new Error('Invalid sequencer example.')

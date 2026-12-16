@@ -54,7 +54,7 @@ export class MidiBridge {
   /** Temporarily direct the selected input to one private practice board.
    * No new port, note echoes, MIDI learn, or changes to stored routing.
    * This has its own edge detector so disconnecting cannot latch Shift. */
-  rehearse(voice: () => Voice, emit: (event: PracticeInput) => void) {
+  rehearse(voice: () => Voice, emit: (event: PracticeInput) => void, octave = () => 0) {
     this.releaseKeys()
     const rx = new PanelReceiver()
     const reset = () => {
@@ -63,8 +63,12 @@ export class MidiBridge {
     }
     const read = (cmd: number, n: number, v: number, id: string) => {
       if (cmd === 144 || cmd === 128) {
-        const pitch = mapMidi(n, this.prefs, voice())
-        emit({ source: id, key: 'n' + (pitch - LOW), down: cmd === 144 && v > 0 })
+        let pitch = mapMidi(n, this.prefs, voice())
+        // CTRL with octave buttons set to CC emits the same 24 keys.
+        // A synth or external keyboard can instead send the sounding pitch.
+        if (voice() === 'synth' && (pitch < LOW || pitch >= LOW + 24)) pitch -= 12 * octave()
+        if ((pitch >= LOW && pitch < LOW + 24) || cmd === 128 || !v)
+          emit({ source: id, key: 'n' + (pitch - LOW), down: cmd === 144 && v > 0 })
       } else if (cmd === 176) {
         if (n === 120 || n === 123) {
           reset()

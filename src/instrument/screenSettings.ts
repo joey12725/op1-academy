@@ -1,3 +1,4 @@
+import { fitOctave, keyHits } from './register'
 import { stopPoints } from './signalFlow'
 import { inputNames } from './inputSources'
 import { midiPositions, midiRows } from '../audio/targets'
@@ -20,9 +21,11 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
   }
   const voice = m.kind
   const shift = m.shift
-  const key = LOW + keyIndex(m.current)
+  const register = voice === 'synth' ? (fitOctave([m.current], m.octave) ?? 0) : 0
+  const key = LOW + keyIndex(m.current - register * 12)
+  const position = { key, ...(register ? { octave: register } : {}) }
   const module = (screen: string, params: readonly number[], alt = false, explanation?: string) =>
-    shown({ screen, voice, key, values: quad(params), shift: alt }, explanation)
+    shown({ screen, voice, ...position, values: quad(params), shift: alt }, explanation)
   if (m.browser) {
     const screen = {
       engine: 'Engine list',
@@ -50,7 +53,7 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
           screen: patch.lfo,
           values: quad(mod),
           voice,
-          key,
+          ...position,
           bpm,
           shift,
           engine: patch.engine,
@@ -94,11 +97,12 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
   }
   if (m.page === 'seq') {
     const s = m.seq
-    const base = { screen: s.name, bpm, voice, hold: s.hold }
+    const octave = voice === 'synth' && s.name !== 'Sketch' ? (m.octave ?? 0) : 0
+    const base = { screen: s.name, bpm, voice, hold: s.hold, ...(octave ? { octave } : {}) }
     const steps = (grid: Grid, length: number, start = 0) =>
       grid
         .slice(start, start + length)
-        .flatMap((row, i) => row.notes.map((n) => ({ step: start + i + 1, note: LOW + keyIndex(n) })))
+        .flatMap((row, i) => keyHits(row.notes, start + i + 1, voice, octave))
     const mode = directions(s)[s.direction].toLowerCase()
     const swing = s.swing
     const rate = s.rate
@@ -155,10 +159,10 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
       )
     }
     if (s.name === 'Arpeggio') {
-      const held = Array.from(m.keys.values())
-      const hits = held.length
-        ? held.slice(0, 8).map((n, i) => ({ step: i + 1, note: LOW + keyIndex(n) }))
-        : undefined
+      const held = Array.from(m.keys.values()).slice(0, 8)
+      const offset = voice === 'synth' ? fitOctave(held, octave) : 0
+      if (offset === undefined) return
+      const hits = held.length ? held.map((n, i) => keyHits([n], i + 1, voice, offset)[0]) : undefined
       return shown(
         {
           ...base,
@@ -166,6 +170,7 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
           rate,
           rhythm,
           rotation,
+          octave: offset || undefined,
           trigger: s.arpTrig,
           arpType: s.arpType,
           skip: s.skip,

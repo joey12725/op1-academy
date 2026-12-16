@@ -1,3 +1,4 @@
+import { fitOctave, registerName } from './register'
 import type { Movie, ScreenSpec } from './movie'
 import type { SeqState, Grid } from './sequencers'
 import { editSeq, putStep, emptyStep, seqArrow, selectFinger, fingerTiming } from './sequencers'
@@ -6,7 +7,10 @@ import { clamp, label, LOW, whites } from '../lib/music'
 /** All times are in seconds on the movie clock. An instruction stays on
  * screen through the approach, contact and release of the hand. */
 export type EntryAction = {
-  kind: 'bank' | 'keys' | 'rest' | 'move' | 'release'
+  kind: 'bank' | 'keys' | 'rest' | 'move' | 'release' | 'register'
+  button?: 'left' | 'right' | 'synth' | 'seq'
+  onSynth: boolean
+  octave: number
   cue: string
   at: number
   until: number
@@ -51,8 +55,17 @@ export function entryMovie(run: Movie, spec: ScreenSpec): Movie {
   const snapshots = work.steps.slice()
   let time = 0
   let last = target.current
+  let octave = 0,
+    onSynth = false
   const actions: number[] = []
-  const add = (kind: EntryAction['kind'], step: number, cue: string, notes: number[] = [], extra = 0) => {
+  const add = (
+    kind: EntryAction['kind'],
+    step: number,
+    cue: string,
+    notes: number[] = [],
+    extra = 0,
+    button?: EntryAction['button'],
+  ) => {
     const bank = work.finger
     const from = work.cursor
     const before = structuredClone(work.steps[bank])
@@ -79,6 +92,9 @@ export function entryMovie(run: Movie, spec: ScreenSpec): Movie {
     const after = structuredClone(work.steps[bank])
     const move: EntryAction = {
       kind,
+      button,
+      onSynth,
+      octave,
       bank,
       step,
       cue,
@@ -109,6 +125,31 @@ export function entryMovie(run: Movie, spec: ScreenSpec): Movie {
     time = until
     if (notes.length) last = notes.at(-1)!
   }
+  const shiftKeys = (next: number, step: number) => {
+    if (next === octave) return
+    // On Pattern the arrows move the cursor. Temporarily open Synth
+    // before using the arrows, then return to the very same sequence.
+    if (goal.name === 'Pattern') {
+      add('register', step, 'Release Shift · tap Synth for octave controls', [], 0, 'synth')
+      onSynth = true
+    }
+    while (octave !== next) {
+      const d = Math.sign(next - octave)
+      add(
+        'register',
+        step,
+        'Release Shift · ' + (d > 0 ? '→' : '←') + ' · ' + registerName(octave + d),
+        [],
+        0,
+        d > 0 ? 'right' : 'left',
+      )
+      octave += d
+    }
+    if (onSynth) {
+      add('register', step, 'Tap Sequencer · return to Pattern', [], 0, 'seq')
+      onSynth = false
+    }
+  }
   for (let bank = 0; bank < (finger ? 2 : 1); bank++) {
     if (finger) {
       selectFinger(work, bank)
@@ -125,9 +166,25 @@ export function entryMovie(run: Movie, spec: ScreenSpec): Movie {
         continue
       }
       if (!endless && step !== work.cursor) add('move', step, 'Release Shift · blue to step ' + (step + 1))
+      if (target.kind === 'synth') {
+        const hits = bank ? spec.second?.hits : spec.hits
+        const preferred = hits?.find((h) => h.step === step + 1)?.octave ?? spec.octave ?? octave
+        const at = fitOctave(notes, preferred)
+        if (at === undefined)
+          return {
+            ...run,
+            request: spec,
+            entryIssue:
+              'Step ' +
+              (step + 1) +
+              ' reaches beyond the keys. Listen here or split the chord across steps to practice it.',
+          }
+        shiftKeys(at, step)
+      }
       const names = notes.map((n) => label(n, target.kind, true)).join(' + ')
       add('keys', step, prefix + 'Shift + ' + names, [...notes], endless ? length - 1 : 0)
     }
+    shiftKeys(0, work.cursor)
     snapshots[bank] = structuredClone(work.steps[bank])
   }
   add(
@@ -148,14 +205,16 @@ export function entryMovie(run: Movie, spec: ScreenSpec): Movie {
     fingerTick: -1,
     fingerTriggers: [] as number[],
   }
+  const shifted = entry.some((a) => a.button)
   const help = finger
     ? 'Use two spare white keys. Start with empty patterns, HOLD off and the cursor at 1 for each. Shift + blue erases steps.'
     : endless
-      ? 'Start with an empty Endless sequence and HOLD off. Keep Shift down through the last step.'
+      ? 'Start with an empty Endless sequence and HOLD off. ' +
+        (shifted ? 'Let go of Shift before each octave change.' : 'Keep Shift down through the last step.')
       : 'Start with an empty Pattern, HOLD off and blue at 1. Release Shift before turning blue to skip steps.'
   return {
     title: goal.name + ' · Enter the notes',
-    setup: run.setup + ' · ' + help,
+    setup: run.setup + ' · ' + help + (shifted ? ' Start and finish at octave 0.' : ''),
     request: spec,
     guide: run.guide,
     duration: playAt + run.duration,
@@ -188,6 +247,13 @@ export function entryMovie(run: Movie, spec: ScreenSpec): Movie {
             'Keep Shift and notes down · → ' +
             (extra > 1 ? clamp(Math.round((seconds - contact) / 0.62), 1, extra) + ' of ' + extra : 'once')
       }
+      m.page =
+        (hit && move.button === 'synth') || (move.onSynth && !(hit && move.button === 'seq'))
+          ? 'synth'
+          : 'seq'
+      const deltaOctave = move.button === 'right' ? 1 : move.button === 'left' ? -1 : 0
+      m.octave = move.octave + (hit ? deltaOctave : 0)
+      m.message = hit && deltaOctave ? registerName(m.octave) : ''
       m.seq = { ...work, ...timings[bank], cursor, steps: grids, finger: bank }
       m.shift = seconds >= (move.shiftFrom ?? Infinity) && seconds < (move.shiftTo ?? -1)
       m.keys.clear()

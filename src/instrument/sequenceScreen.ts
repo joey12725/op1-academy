@@ -56,11 +56,15 @@ function pattern(c: Pen, m: DisplayState) {
   // margin reserved for swing and HOLD. The blue dots mark the four beats.
   const source = s.steps[0]
   const active = m.seqIndex >= 0 ? m.seqIndex : s.cursor
-  const keys = source.flatMap((step) => step.notes.map(keyIndex))
-  const bottomNote = Math.min(...keys, 23),
-    topNote = Math.max(...keys, 0)
-  const low =
-    topNote - bottomNote <= 13 ? clamp(topNote - 13, 0, 10) : clamp(keyIndex(m.current) - 6, 0, 10)
+  // Pitches in different octaves occupy different rows. Keep out-of-view
+  // notes as direction arrows instead of wrapping every 24 semitones.
+  const row = m.kind === 'drum' ? keyIndex : (n: number) => n - 53
+  const keys = source.flatMap((step) => step.notes.map(row))
+  const bottomNote = keys.length ? Math.min(...keys) : 0,
+    topNote = keys.length ? Math.max(...keys) : 0
+  const lo = Math.min(0, bottomNote),
+    hi = Math.max(10, topNote - 13)
+  const low = topNote - bottomNote <= 13 ? clamp(topNote - 13, lo, hi) : clamp(row(m.current) - 6, lo, hi)
   const bottom = y + 13 * dy
   for (let j = 0; j <= 16; j++) {
     const color = j === s.start + s.size ? green : j === s.start ? grey : j % 4 ? line : dim
@@ -99,7 +103,7 @@ function pattern(c: Pen, m: DisplayState) {
         1.6,
       )
     for (const note of step.notes) {
-      const n = keyIndex(note) - low
+      const n = row(note) - low
       if (n < 0 || n > 13) {
         const py = n < 0 ? bottom + 8 : y - 8
         plot(

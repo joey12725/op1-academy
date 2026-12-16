@@ -226,3 +226,12 @@
 .example-options .setting-hint {
   margin: 8px 0;
 }
+.example-register {
+  margin: 8px 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.example-register span {
+  min-width: 78px;
+  text-align: center;
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import {
+  ArrowLeft,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
@@ -19,6 +20,7 @@ import { engine } from '../audio/engine'
 import { capture } from '../audio/record'
 import { sound, type Sound } from '../audio/sound'
 import { quietForMusic } from '../lib/teacher'
+import { registerName } from '../instrument/register'
 import { inRange, label, LOW } from '../lib/music'
 import { panelShortcut } from '../instrument/panelKeys'
 import { ScreenInstrument } from './ScreenInstrument'
@@ -86,7 +88,7 @@ export function EntryPracticeBoard({ spec, close, edit, player }: Props) {
         voices.current = voices.current.filter((v) => v.ends > now)
         if (voices.current.length >= 6) voices.current.shift()?.stop(now, true)
         const patch = p.movie.sample(0).state.patch
-        const v = sound(context, engine.listeningBus, patch, pitch, 0.4, now)
+        const v = sound(context, engine.listeningBus, patch, pitch + p.octave * 12, 0.4, now)
         v.stop(now + 0.26)
         voices.current.push(v)
       } catch {
@@ -125,7 +127,11 @@ export function EntryPracticeBoard({ spec, close, edit, player }: Props) {
     }
     window.dispatchEvent(new Event('quiet-screen-loops'))
     quietForMusic('step rehearsal', true)
-    const release = bridge.rehearse(() => (p.action?.kind === 'bank' ? 'synth' : p.kind), input)
+    const release = bridge.rehearse(
+      () => (p.action?.kind === 'bank' ? 'synth' : p.kind),
+      input,
+      () => p.octave,
+    )
     window.addEventListener('blur', reset)
     window.addEventListener('stop-players', reset)
     window.addEventListener('keydown', keypress, true)
@@ -157,11 +163,14 @@ export function EntryPracticeBoard({ spec, close, edit, player }: Props) {
   const turn = (dial: number, delta: number) => input({ dial, delta })
   const a = p.action
   const assigned = a?.kind === 'bank'
-  const header = assigned
-    ? 'Choose a pattern'
-    : a?.kind === 'release'
-      ? 'Last move'
-      : 'Step ' + ((a?.step ?? 0) + 1)
+  const shifts = p.steps.some((s) => s.button)
+  const header = a?.button
+    ? 'Change octave'
+    : assigned
+      ? 'Choose a pattern'
+      : a?.kind === 'release'
+        ? 'Last move'
+        : 'Step ' + ((a?.step ?? 0) + 1)
   const control = (id: string) => hints && a?.kind === id
   const latched = p.held.has('tap:shift')
   return (
@@ -257,11 +266,36 @@ export function EntryPracticeBoard({ spec, close, edit, player }: Props) {
                     </button>
                   </div>
                 )}
-                {spec.screen !== 'Finger' && (
+                {shifts &&
+                  spec.screen === 'Pattern' &&
+                  ['synth', 'seq'].map((button) => (
+                    <button
+                      key={button}
+                      className="chip"
+                      data-needed={(hints && a?.button === button) || undefined}
+                      aria-pressed={button === 'synth' ? p.onSynth : !p.onSynth}
+                      onClick={() => tap(button)}
+                    >
+                      {button === 'synth' ? 'Synth' : 'Sequencer'}
+                    </button>
+                  ))}
+                {shifts && (
+                  <button
+                    className="chip"
+                    aria-label="Left arrow"
+                    data-needed={(hints && a?.button === 'left') || undefined}
+                    onClick={() => tap('left')}
+                  >
+                    <ArrowLeft />
+                  </button>
+                )}
+                {(spec.screen !== 'Finger' || shifts) && (
                   <button
                     className="chip"
                     aria-label="Right arrow"
-                    data-needed={(hints && (control('rest') || p.needsTie)) || undefined}
+                    data-needed={
+                      (hints && (control('rest') || p.needsTie || a?.button === 'right')) || undefined
+                    }
                     onClick={() => tap('right')}
                   >
                     <ArrowRight />
@@ -269,6 +303,7 @@ export function EntryPracticeBoard({ spec, close, edit, player }: Props) {
                 )}
               </div>
               <div className="entry-held" aria-live="off">
+                {shifts && registerName(p.octave) + ' · '}
                 {p.notes.length
                   ? 'Held · ' + p.notes.map((n) => label(n, assigned ? 'synth' : p.kind, true)).join(' + ')
                   : p.shift
@@ -279,14 +314,16 @@ export function EntryPracticeBoard({ spec, close, edit, player }: Props) {
                 <summary>Key buttons and shortcuts</summary>
                 <p className="setting-hint">
                   {spec.screen !== 'Endless' ? 'Use [ and ] to turn blue. ' : ''}
-                  {p.kind === 'synth' ? 'A plays C4. ' : ''}Z and X play the first two white keys. With
-                  touch, a chord stays down until you finish it. Tap a held note to release it.
+                  {p.kind === 'synth' ? 'A plays ' + label(60 + p.octave * 12, 'synth', true) + '. ' : ''}Z
+                  and X play the first two white keys. With touch, a chord stays down until you finish it.
+                  Tap a held note to release it.
                 </p>
                 <NotePad
                   shortcuts
+                  register={p.octave}
                   kind={assigned ? 'synth' : p.kind}
                   notes={p.notes}
-                  toggle={(n) => tap('n' + (n - LOW))}
+                  toggle={(n) => tap('n' + (n - LOW - p.octave * 12))}
                 />
               </details>
             </div>

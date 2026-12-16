@@ -42,9 +42,12 @@ export function SequenceOptions({ spec, scene, choose }: Options) {
   const m = (scene.run ?? scene).sample(0).state
   const s = m.seq
   const phases = spec.phases ?? [12, 10, 10]
-  const notes = spec.hits?.length
-    ? [...new Set(spec.hits.map((hit) => hit.note))].slice(0, screen === 'Arpeggio' ? 8 : 7)
-    : [60, 64, 67]
+  const register = m.octave ?? 0
+  const notes = (
+    spec.hits?.length
+      ? [...new Set(spec.hits.map((hit) => hit.note))].slice(0, screen === 'Arpeggio' ? 8 : 7)
+      : [60, 64, 67]
+  ).map((n) => n + 12 * register)
   const tombola = screen === 'Tombola'
   const physics = spec.values ?? s.physics
   const dial = encoderColors.indexOf(spec.turn ?? '')
@@ -283,11 +286,13 @@ export function SequenceOptions({ spec, scene, choose }: Options) {
           </p>
           <NotePad
             kind={m.kind}
+            register={register}
             notes={notes}
             disabled={notes.length >= (arp ? 8 : 7)}
             toggle={(n) => {
               const next = notes.includes(n) ? notes.filter((key) => key !== n) : [...notes, n]
-              if (next.length) set({ hits: next.map((note, i) => ({ step: i + 1, note })) })
+              if (next.length)
+                set({ hits: next.map((note, i) => ({ step: i + 1, note: note - register * 12 })) })
             }}
           />
         </>

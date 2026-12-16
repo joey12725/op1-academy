@@ -1,3 +1,4 @@
+import { fitOctave, pitchOf, registerName } from './register'
 import { signalMovie } from './signalFlow'
 import { inputAt, inputNames, inputPosition } from './inputSources'
 import { traceAt, traceStrikes } from './dialTrace'
@@ -55,6 +56,7 @@ export type Movie = {
   targets?: Quad
   startValue?: number
   strikes?: { at: number; gate: number }[]
+  entryIssue?: string
   entry?: EntryAction[]
   playAt?: number
   run?: Movie
@@ -119,7 +121,16 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
   s.swing = v.swing ?? 50
   const drum = m.kind === 'drum'
   const name = s.name
-  const setup = (drum ? 'Drum' : 'Synth') + ' · Shift + Sequencer · blue to ' + name + ' · Sequencer'
+  const octave = drum ? 0 : (v.octave ?? 0)
+  const setup =
+    (drum
+      ? 'Drum'
+      : octave && (name === 'Arpeggio' || name === 'Tombola')
+        ? 'Synth · ' + registerName(octave)
+        : 'Synth') +
+    ' · Shift + Sequencer · blue to ' +
+    name +
+    ' · Sequencer'
   const common = { setup, title: name, guide: name.toLowerCase() as RecipeId }
   s.rate = v.rate ?? s.rate
   s.pattern = v.rhythm ?? 0
@@ -185,10 +196,14 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
       s.steps[0].forEach((step) => {
         step.notes = []
       })
-      for (const { note, step } of source)
-        if (note && s.steps[0][step - 1] && !s.steps[0][step - 1].notes.includes(note))
+      for (const hit of source) {
+        const { step } = hit
+        if (!hit.note) continue
+        const note = drum ? hit.note : pitchOf(hit, octave)
+        if (s.steps[0][step - 1] && !s.steps[0][step - 1].notes.includes(note))
           s.steps[0][step - 1].notes.push(note)
-    }
+      }
+    } else if (octave) for (const row of s.steps[0]) row.notes = row.notes.map((n) => n + 12 * octave)
     if (endless) for (const step of s.steps[0]) if (!step.notes.length) step.length = 1
     if (name === 'Finger') {
       // Keep this demonstration repeatable when the timeline is scrubbed backwards.
@@ -200,9 +215,12 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
         s.steps[1].forEach((step) => {
           step.notes = []
         })
-        for (const { step, note } of v.second.hits)
+        for (const hit of v.second.hits) {
+          const { step } = hit
+          const note = drum ? hit.note : pitchOf(hit, octave)
           if (!s.steps[1][step - 1].notes.includes(note)) s.steps[1][step - 1].notes.push(note)
-      }
+        }
+      } else if (octave) for (const row of s.steps[1]) row.notes = row.notes.map((n) => n + 12 * octave)
       const mode = ['Join', 'Replace', 'Fill in'][s.direction]
       // One event sheet drives the players, the grid, the 3D fingertips
       // and the sound. Times are sixteenth counts, including short fills.
@@ -266,19 +284,22 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
         const event = locate(seconds)
         const index = (s.cursor = event.index)
         setKeys(m, event.notes)
+        m.current = event.notes[0] ?? (drum ? 53 : 60 + 12 * octave)
         return {
           state: m,
           cue:
             position(index) +
             ' · ' +
-            (event.notes.length ? event.notes.map((n) => label(n, m.kind)).join(' + ') : 'Rest'),
+            (event.notes.length ? event.notes.map((n) => label(n, m.kind, true)).join(' + ') : 'Rest'),
         }
       },
     }
   }
   if (name === 'Arpeggio') {
-    const notes = [...new Set(v.hits?.map((h) => h.note) ?? [60, 64, 67])].slice(0, 8)
-    if (!notes.length) notes.push(60)
+    const notes = [...new Set(v.hits?.map((h) => h.note) ?? [60, 64, 67])]
+      .slice(0, 8)
+      .map((n) => n + 12 * octave)
+    if (!notes.length) notes.push(60 + 12 * octave)
     setKeys(m, notes)
     const { duration, pulses, locate } = timed(
       Math.min(64, Math.max(8, arpOrder(notes, s).length * 2)),
@@ -294,7 +315,7 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
           state: m,
           cue:
             'Hold ' +
-            notes.map((n) => label(n, m.kind)).join(' + ') +
+            notes.map((n) => label(n, m.kind, true)).join(' + ') +
             ' · ' +
             (now.length ? label(now[0], m.kind, true) : 'Rest'),
         }
@@ -354,7 +375,9 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
     }
   }
   // A deterministic simulation with the same collisions as the instrument.
-  const notes = v.hits?.length ? v.hits.map((h) => h.note).slice(0, 7) : [60, 64, 67]
+  const notes = (v.hits?.length ? v.hits.map((h) => h.note).slice(0, 7) : [60, 64, 67]).map(
+    (n) => n + 12 * octave,
+  )
   const targetValues: Quad = [...(v.values ?? s.physics)]
   s.physics = [...targetValues]
   const dial = encoderColors.indexOf(v.turn ?? '')
@@ -856,11 +879,11 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
       setKeys(m, pressed ? [key] : [])
       if (name === 'Play mode') {
         const t = mod(seconds, 1.6)
-        const fifth = key > 69 ? key - 5 : key + 7
+        const fifth = key - 12 * (m.octave ?? 0) > 69 ? key - 5 : key + 7
         setKeys(m, t < 0.56 ? [key] : t < 0.85 ? [key, fifth] : t < 1.22 ? [fifth] : [])
       }
       if (m.page === 'help') {
-        m.current = pressed ? (v.key ?? 60) : 64
+        m.current = (pressed ? (v.key ?? 60) : 64) + 12 * (m.octave ?? 0)
         m.tip = label(m.current, m.kind, true)
       }
       t.peaks = [0.79, 0.54, 0.24, 0.64].map((level, i) => level * (1 - mod(seconds * 1.5 + i * 0.4, 1)))
@@ -924,12 +947,31 @@ export function screenMovie(request: ScreenSpec): Movie {
       patches[voice].findIndex((p) => p.engine === base),
     ),
   )
-  const m = blankScreen(voice, v.key ?? (voice === 'drum' ? 53 : 60), patch, seq)
+  const octave = voice === 'drum' ? 0 : (v.octave ?? 0)
+  const m = blankScreen(voice, (v.key ?? (voice === 'drum' ? 53 : 60)) + 12 * octave, patch, seq)
+  // A held C4 triggers a stored phrase at its written pitch. Arpeggio
+  // and Tombola play the pressed keys directly instead.
+  m.octave = seq && !['Arpeggio', 'Tombola'].includes(seq) ? 0 : octave
   m.tempo = m.settings.tempo = v.bpm ?? 88
   m.shift = v.shift ?? false
   if (seq) {
     const run = { ...prepareSequence(v, m), request: v }
-    return v.enter ? entryMovie(run, v) : run
+    if (v.enter) return entryMovie(run, v)
+    // A chord from an external MIDI keyboard can span several registers.
+    // Play all pitches, but do not invite an impossible single grip.
+    if (
+      v.voice === 'synth' &&
+      ['Endless', 'Pattern', 'Finger'].includes(screen) &&
+      m.seq.steps.some((grid) =>
+        grid.some((row) => row.notes.length > 1 && fitOctave(row.notes) === undefined),
+      )
+    ) {
+      return {
+        ...run,
+        entryIssue: 'A chord reaches beyond the keys. Split it across steps to practice it.',
+      }
+    }
+    return run
   }
   if (['MIDI controller', 'MIDI channel', 'USB charging'].includes(screen)) return comScene(v, m)
   if (screen === 'Signal flow' && v.silent) return signalMovie(v, v.silent)

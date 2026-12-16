@@ -57,10 +57,10 @@ export function screenName(input) {
 /** @typedef {{screen:string, voice?:'synth'|'drum', mode?:string, shift?:boolean,find?:boolean,
  * trace?:[number,number][],bypass?:boolean, hold?:boolean, enter?:boolean, turn?:string, from?:number, values?:[number,number,number,number],
  * engine?:string, cc?:[number,number][], free?:boolean, cycle?:number, shape?:number,
- * bpm?:number, swing?:number, length?:number, track?:number, key?:number,
- * hits?:{step:number,note:number}[], recipe?:string, step?:number,
+ * bpm?:number, swing?:number, length?:number, track?:number, key?:number,octave?:number,
+ * hits?:{step:number,note:number,octave?:number}[], recipe?:string, step?:number,
  * ink?:[number,number,0|1][],grid?:boolean,rate?:number, rhythm?:number, rotation?:number, start?:number, lengths?:number[],
- * silent?:'record'|'tracks'|'master'|'volume', solo?:number, phases?:[number,number,number], effect?:string, second?:{hits:{step:number,note:number}[],length:number,swing:number},
+ * silent?:'record'|'tracks'|'master'|'volume', solo?:number, phases?:[number,number,number], effect?:string, second?:{hits:{step:number,note:number,octave?:number}[],length:number,swing:number},
  * trigger?:number,arpType?:number,gate?:number,skip?:boolean,side?:number,clock?:number,channel?:number,relative?:boolean,octaveKeys?:boolean,charging?:boolean}} Visual */
 /** @param {any} value
  * @param {readonly string[]} recipes
@@ -84,6 +84,10 @@ export function readVisual(value, recipes = []) {
   }
   if (screen === 'USB charging' && typeof value.charging === 'boolean') v.charging = value.charging
   if (['drum', 'synth'].includes(value.voice)) v.voice = value.voice
+  if (value.octave !== undefined) {
+    if (!integer(value.octave, -4, 4)) return
+    if (v.voice !== 'drum') v.octave = value.octave
+  }
   if (value.mode !== undefined && Object.hasOwn(playChoices, screen)) {
     const mode =
       typeof value.mode === 'string'
@@ -225,6 +229,7 @@ export function readVisual(value, recipes = []) {
     if (screen !== 'Finger' || !value.second || !Array.isArray(value.second.hits)) return
     const second = readVisual({
       screen: 'Finger',
+      voice: v.voice,
       hits: value.second.hits,
       length: value.second.length ?? 16,
       swing: value.second.swing ?? 50,
@@ -239,11 +244,19 @@ export function readVisual(value, recipes = []) {
       value.hits.length > (screen === 'Endless' ? 384 : 96) ||
       !value.hits.every(
         (h) =>
-          h && integer(h.step, 1, (v.length ?? maxSteps) + (v.start ?? 1) - 1) && integer(h.note, 53, 76),
+          h &&
+          integer(h.step, 1, (v.length ?? maxSteps) + (v.start ?? 1) - 1) &&
+          integer(h.note, 53, 76) &&
+          (h.octave === undefined ||
+            (['Pattern', 'Endless', 'Finger'].includes(screen) && integer(h.octave, -4, 4))),
       )
     )
       return
-    v.hits = value.hits.map(({ step, note }) => ({ step, note }))
+    v.hits = value.hits.map(({ step, note, octave }) => ({
+      step,
+      note,
+      ...(octave !== undefined && v.voice !== 'drum' ? { octave } : {}),
+    }))
     if (!v.length && v.hits.some((h) => h.step > 16)) v.length = Math.max(...v.hits.map((h) => h.step))
   }
   return v

@@ -17,6 +17,8 @@ export class EntryPractice {
   readonly seq: SeqState
   readonly held = new Map<string, string>()
   index = 0
+  octave = 0
+  onSynth = false
   error = ''
   hints = true
   private checkpoint?: { bank: number; grid: SeqState['steps'][0]; cursor: number }
@@ -49,7 +51,9 @@ export class EntryPractice {
     return this.pressed.has('shift')
   }
   get notes() {
-    return [...this.pressed].filter((id) => /^n\d+$/.test(id)).map((k) => LOW + Number(k.slice(1)))
+    return [...this.pressed]
+      .filter((id) => /^n\d+$/.test(id))
+      .map((k) => LOW + Number(k.slice(1)) + this.octave * 12)
   }
   get remaining() {
     return Math.max(0, (this.action?.extra ?? 0) - this.ties)
@@ -91,9 +95,13 @@ export class EntryPractice {
     const a = this.action
     if (!a) return ''
     if (a.kind === 'release' || this.needsLift) return ''
+    if (a.button) return { left: '←', right: '→', synth: 'Synth', seq: 'Sequencer' }[a.button]
     if (a.kind === 'move') return 'Blue dial · now at ' + (this.seq.cursor + 1)
     if (a.kind === 'rest' || this.needsTie) return 'Shift + →'
-    return (a.kind === 'keys' ? 'Shift + ' : '') + a.notes.map((n) => shortcutKeys[keyIndex(n)]).join(' + ')
+    return (
+      (a.kind === 'keys' ? 'Shift + ' : '') +
+      a.notes.map((n) => shortcutKeys[keyIndex(n - this.octave * 12)]).join(' + ')
+    )
   }
   private skipRelease() {
     if (this.action?.kind === 'release' && !this.shift && !this.notes.length) this.index++
@@ -166,6 +174,7 @@ export class EntryPractice {
       selectFinger(this.seq, a.bank)
       this.seq.cursor = 0
     } else {
+      if (a.button) return this.fail('Change the register before playing the next note.')
       if (a.kind === 'move') return this.fail('Move the cursor before entering the next sound.')
       if (a.kind === 'rest') return this.fail('This is a rest. Leave all the musical keys up.')
       if (a.kind !== 'keys') return this.fail('Lift the keys to finish.')
@@ -233,10 +242,24 @@ export class EntryPractice {
       }
       this.skipRelease()
     } else if (/^n\d+$/.test(key)) {
-      const note = LOW + Number(key.slice(1))
+      const note = LOW + Number(key.slice(1)) + this.octave * 12
       if (down) this.keyDown(note)
       else this.keyUp(note)
     } else if (down) {
+      if (this.action?.button) {
+        if (this.shift || this.notes.length)
+          return this.fail('Release Shift and the notes before changing octaves.')
+        if (this.action.button !== key)
+          return this.fail(
+            this.seq.name === 'Pattern' && !this.onSynth
+              ? 'In Pattern the arrows move the cursor. Tap Synth first.'
+              : 'Try the other control for this move.',
+          )
+        if (key === 'synth' || key === 'seq') this.onSynth = key === 'synth'
+        else this.octave += key === 'right' ? 1 : -1
+        this.advance()
+        return
+      }
       if (key === 'right' || key === 'left') this.arrow(key === 'right' ? 1 : -1)
       else this.fail('This control is outside the example. Your instrument is unchanged.')
     }
@@ -248,7 +271,7 @@ export class EntryPractice {
     const down = !this.held.has(source)
     this.input({ key, down, source })
     if (!down || key === 'shift') return
-    const n = LOW + Number(key.slice(1))
+    const n = LOW + Number(key.slice(1)) + this.octave * 12
     if (!this.drawn.includes(n) || !key.startsWith('n') || this.needsLift)
       this.input({ key, down: false, source })
     if (this.needsLift || this.retry) {

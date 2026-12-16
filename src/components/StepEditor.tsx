@@ -7,6 +7,7 @@ import {
   updateBank,
   type PatternDraft,
 } from '../instrument/exampleDraft'
+import { fitOctave, registerName } from '../instrument/register'
 import { fingerPosition } from '../instrument/fingerScreen'
 import { fingerLayers, emptyStep } from '../instrument/sequencers'
 import { screenMovie, type Movie, type ScreenSpec } from '../instrument/movie'
@@ -50,22 +51,25 @@ export function NotePad({
   toggle,
   disabled = false,
   shortcuts = false,
+  register = 0,
 }: {
   kind: Voice
   notes: number[]
   toggle: (n: number) => void
   disabled?: boolean
   shortcuts?: boolean
+  register?: number
 }) {
+  const low = LOW + 12 * register
   const [octave, setOctave] = useState(() =>
-    notes.some((n) => n >= LOW + 12) && !notes.some((n) => n < LOW + 12) ? 1 : 0,
+    notes.some((n) => n >= low + 12) && !notes.some((n) => n < low + 12) ? 1 : 0,
   )
   const drum = kind === 'drum'
   return (
     <>
       <div className="example-pad" role="group" aria-label={drum ? 'Choose drums' : 'Choose notes'}>
         {Array.from({ length: 12 }, (_, i) => {
-          const note = LOW + i + octave * 12
+          const note = low + i + octave * 12
           const name = label(note, kind, true)
           const down = notes.includes(note)
           return (
@@ -79,7 +83,7 @@ export function NotePad({
               aria-pressed={down}
             >
               {drum && !shortcuts && <DrumIcon note={note} />}
-              {shortcuts && <kbd>{shortcutKeys[note - LOW]}</kbd>}
+              {shortcuts && <kbd>{shortcutKeys[note - low]}</kbd>}
               <span>{drum ? name.replace('Closed hat', 'Hat').replace('Tambourine', 'Tamb.') : name}</span>
             </button>
           )
@@ -88,8 +92,12 @@ export function NotePad({
       <div className="row wrap" role="group" aria-label="Key range">
         {[0, 1].map((i) => (
           <button className="chip" key={i} aria-pressed={i === octave} onClick={() => setOctave(i)}>
-            {drum ? (i === 0 ? 'Kit 1–12' : 'Kit 13–24') : i === 0 ? 'F3 – E4' : 'F4 – E5'}
-            {notes.some((n) => Math.floor((n - LOW) / 12) === i) && i !== octave ? ' •' : ''}
+            {drum
+              ? i === 0
+                ? 'Kit 1–12'
+                : 'Kit 13–24'
+              : label(low + i * 12, kind, true) + ' – ' + label(low + i * 12 + 11, kind, true)}
+            {notes.some((n) => Math.floor((n - low) / 12) === i) && i !== octave ? ' •' : ''}
           </button>
         ))}
       </div>
@@ -134,6 +142,7 @@ export function StepEditor({ spec, cancel, apply, player }: EditorProps) {
   const busy = bank.steps.reduce((n, s) => n + s.notes.length, 0) >= draft.limit
   const page = Math.floor(index / 16) * 16
   const { kind } = draft
+  const [register, setRegister] = useState(spec.octave ?? 0)
   const names = (notes: number[]) =>
     notes.length ? notes.map((n) => label(n, kind, true)).join(' + ') : 'Rest'
   const adjust = (change: Partial<typeof bank>) => commit(updateBank(draft, which, change))
@@ -312,7 +321,55 @@ export function StepEditor({ spec, cancel, apply, player }: EditorProps) {
                 ? 'Tap a sound to add or remove it. Stack two for a layered hit.'
                 : 'Tap several notes for a chord. Tap a note again to remove it.'}
           </p>
+          {kind === 'synth' && (
+            <div className="row wrap example-register" role="group" aria-label="Octave for new notes">
+              <button
+                className="chip"
+                aria-label="Show lower notes"
+                disabled={register <= -4}
+                onClick={() => setRegister(register - 1)}
+              >
+                <ChevronLeft />
+              </button>
+              <span>{registerName(register)}</span>
+              <button
+                className="chip"
+                aria-label="Show higher notes"
+                disabled={register >= 4}
+                onClick={() => setRegister(register + 1)}
+              >
+                <ChevronRight />
+              </button>
+              {step.notes.some((n) => n < LOW + 12 * register || n > LOW + 23 + 12 * register) && (
+                <button
+                  className="chip"
+                  onClick={() =>
+                    setRegister(
+                      fitOctave(step.notes, register) ??
+                        fitOctave(
+                          [
+                            step.notes.find(
+                              (n) => n < LOW + 12 * register || n > LOW + 23 + 12 * register,
+                            )!,
+                          ],
+                          register,
+                        ) ??
+                        0,
+                    )
+                  }
+                >
+                  Find my notes
+                </button>
+              )}
+            </div>
+          )}
+          {kind === 'synth' && fitOctave(step.notes) === undefined && (
+            <p className="setting-hint">
+              This chord spans more than the keyboard. Split it across steps to practice it.
+            </p>
+          )}
           <NotePad
+            register={kind === 'synth' ? register : 0}
             kind={kind}
             notes={step.notes}
             disabled={busy}

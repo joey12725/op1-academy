@@ -26,6 +26,7 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
     zoom: 1,
   }
   const lit = pose.lit
+  const physical = (n: number) => keyIndex(n - 12 * (m.octave ?? 0))
   let cues: Gesture[] = []
   const press = (key: string, from: number, until: number, hand: 'L' | 'R' = 'R', finger = 2) => {
     const touch = clamp(Math.min(1 + (seconds - from) / 0.13, 1 + (until - seconds) / 0.15))
@@ -59,6 +60,13 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
     const step = frame.entry
     if (step.shiftFrom !== undefined && step.shiftTo !== undefined)
       press('shift', step.shiftFrom, step.shiftTo, 'L', 2)
+    if (step.button)
+      press(
+        step.button,
+        step.contact,
+        step.lift,
+        step.button === 'left' || step.button === 'right' ? 'L' : 'R',
+      )
     if (step.kind === 'move') dial(0)
     if (step.kind === 'rest') press('right', step.contact, step.lift, 'L', 3)
     if (step.extra) {
@@ -69,8 +77,8 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
     const fingers = [[2], [1, 3], [1, 3, 5], [1, 2, 3, 5], [1, 2, 3, 4, 5]]
     const positions = fingers[Math.min(5, ordered.length) - 1]
     ordered.forEach((n, i) => {
-      if (i < 5) press('n' + keyIndex(n), step.contact, step.lift, 'R', positions[i])
-      else if (seconds >= step.contact && seconds <= step.lift) pose.pressed.add('n' + keyIndex(n))
+      if (i < 5) press('n' + physical(n), step.contact, step.lift, 'R', positions[i])
+      else if (seconds >= step.contact && seconds <= step.lift) pose.pressed.add('n' + physical(n))
     })
   } else if (frame.gesture || (movie.step !== undefined && movie.guide)) {
     const demo = frame.gesture ?? demonstrate(recipes[movie.guide!].moves[movie.step!], seconds)
@@ -91,7 +99,7 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
       }
       for (const [j, i] of whites.entries()) pose.marks.set(i, { label: String(j + 1), color: '#f7f7f5' })
     } else if (s.name === 'Arpeggio') {
-      const indices = [...m.keys.values()].map(keyIndex)
+      const indices = [...m.keys.values()].map(physical)
       cues = liveHands(indices)
       indices.forEach((k) => {
         lit.push('n' + k)
@@ -99,7 +107,7 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
       })
     } else if (s.name === 'Tombola') {
       for (const [i, note] of (movie.drops ?? []).entries())
-        press('n' + keyIndex(note), i * 0.32, i * 0.32 + 0.19, 'L', i % 3 === 0 ? 3 : i % 3 === 1 ? 2 : 1)
+        press('n' + physical(note), i * 0.32, i * 0.32 + 0.19, 'L', i % 3 === 0 ? 3 : i % 3 === 1 ? 2 : 1)
       if (frame.dial !== undefined) dial(frame.dial, frame.direction)
     } else if (frame.dial !== undefined) dial(frame.dial)
     else if (s.hold) dial(3)
@@ -122,7 +130,7 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
     press('mixer', 0.23, 0.64)
   } else if (m.page === 'help') {
     press('help', 0, movie.duration, 'L')
-    press('n' + keyIndex(m.current), 0, movie.duration)
+    press('n' + physical(m.current), 0, movie.duration)
   } else if (m.page === 'com' && frame.dial !== undefined) dial(frame.dial, frame.direction)
   else if (m.page === 'com') press('t' + (m.tab + 1), 0, movie.duration)
   else if (m.page === 'tools') dial(3)
@@ -141,11 +149,11 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
     }
   if (notes)
     for (let i = 0; i < 24; i++) {
-      const pitch = LOW + i
+      const pitch = LOW + i + 12 * (m.octave ?? 0)
       pose.marks.set(i, {
         color: whites.includes(mod(i, 24)) ? '#f7f7f5' : '#24252a',
         ...pose.marks.get(i),
-        label: noteName(pitch, false),
+        label: noteName(pitch, !!m.octave),
       })
     }
   if (hands) pose.gestures = cues

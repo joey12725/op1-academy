@@ -53,6 +53,7 @@ import { EntryPracticeBoard } from './EntryPracticeBoard'
 import { StepEditor } from './StepEditor'
 import { ModulationOptions } from './ModulationOptions'
 import { SequenceOptions } from './SequenceOptions'
+import { transposeExample } from '../instrument/register'
 import { canEditSteps } from '../instrument/exampleDraft'
 import { WalkNav, WalkDraft, useWalk, type WalkControls } from './WalkControls'
 import type { Walkthrough } from '../instrument/walkthrough'
@@ -421,6 +422,7 @@ function Player({
           )}
         </div>
       )}
+      {large && movie.entryIssue && <p className="setting-hint">{movie.entryIssue}</p>}
       {large && movie.entry && (
         <div className="screen-jog">
           <button className="chip" onClick={() => seekMove(-1)}>
@@ -518,7 +520,7 @@ function Choices({
       true,
     )
   }
-  const isSequence = state.page === 'seq'
+  const isSequence = !!scene.entry || state.page === 'seq'
   const knobs = scene.targets && !spec.recipe
   const type = state.kind
   const guide = spec.recipe ? recipes[spec.recipe as RecipeId] : undefined
@@ -548,7 +550,8 @@ function Choices({
           </button>
           <button
             className="chip"
-            aria-pressed={!!spec.enter}
+            disabled={!!scene.entryIssue}
+            aria-pressed={!!spec.enter && !scene.entryIssue}
             onClick={() => choose({ ...spec, enter: true })}
           >
             Enter the notes
@@ -637,6 +640,7 @@ function Choices({
                 choose({
                   ...spec,
                   voice,
+                  octave: voice === type ? spec.octave : undefined,
                   hits: voice === type ? spec.hits : undefined,
                   second: voice === type ? spec.second : undefined,
                 })
@@ -645,6 +649,23 @@ function Choices({
               {voice === 'drum' ? 'Drum' : 'Synth'}
             </button>
           ))}
+          {type === 'synth' && spec.screen !== 'Sketch' && (
+            <label>
+              Octave
+              <select
+                aria-label="Example octave"
+                value={spec.octave ?? 0}
+                onChange={(e) => choose(transposeExample(spec, +e.target.value) ?? spec)}
+              >
+                {Array.from({ length: 9 }, (_, i) => (
+                  <option value={i - 4} key={i} disabled={!transposeExample(spec, i - 4)}>
+                    {i > 4 ? '+' : ''}
+                    {i - 4}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {modes && (
             <label>
               Play mode
@@ -1075,7 +1096,7 @@ function Inspector({
           <Camera />
           Compare my screen
         </button>
-        {(movie.path || canEditSteps(spec.screen) || canRehearseDial(movie)) && (
+        {(movie.path || (canEditSteps(spec.screen) && !movie.entryIssue) || canRehearseDial(movie)) && (
           <button
             className="chip"
             onClick={() => {
