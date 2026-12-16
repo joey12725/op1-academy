@@ -19,7 +19,7 @@ In a personal lesson open **See the OP-1 steps**. Pick a starting sound by ear. 
 
 ### Optional local library
 
-Use the [original OS 246 download](https://teenage.engineering/downloads/op-1/original) for your instrument. In **Settings → Practice → Original OP-1 sounds**, choose `op1_246.op1`. No instrument connection or OS installation is involved. Academy checks the exact file before reading the preset list and 23 recordings in a browser worker. It doesn't execute the update or send it anywhere. The sounds stay in this browser profile.
+Use the [original OS 246 download](https://teenage.engineering/downloads/op-1/original) for your instrument. In **Settings → Practice → Original OP-1 sounds**, choose `op1_246.op1`. No instrument connection or OS installation is involved. Academy checks the exact file before reading the preset list and 23 recordings in a browser worker. It doesn't execute the update or send it anywhere. The sounds stay in this browser profile. The optional display drawings use the same local reader. No original artwork or recordings are shipped with the app. See [how to switch drawings](screens.md#use-the-drawings-from-your-own-instrument).
 
 Try **Jam → Sound** or **Shift + a numbered slot** on the virtual instrument. The names, sample data and settings come from your file. Synthesis, effects, knob ranges and playback behavior are approximations. For a chord lesson, Academy plays overlapping notes in Poly mode. The lesson sets the practice register.
 

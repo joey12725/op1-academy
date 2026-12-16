@@ -1,3 +1,5 @@
+import { panelLetters } from './panelLayers'
+
 /** Common 320 × 160 coordinate system for the physical display, full-size
  * inspection, inline lessons and rehearsal. A single-stroke alphabet keeps
  * the big readouts and the tiny legends at the same line weight. */
@@ -81,6 +83,7 @@ export function text(
   maxWidth = 310,
   weight = 1.45,
 ) {
+  const original = panelLetters()
   const letters = String(value).toUpperCase().replaceAll('♯', '#').replaceAll('−', '-').split('')
   const width = (l: string) => (l === ' ' ? 5 : '.:I'.includes(l) ? 3.8 : 8)
   const span = Math.max(1, letters.reduce((s, l) => s + width(l), 0) - 2)
@@ -97,7 +100,7 @@ export function text(
       if (!alphabet.has(l)) alphabet.set(l, new Path2D(strokes[l] ?? strokes['?']))
       const offset = (advance - 8) / 2
       c.translate(offset, 0)
-      c.stroke(alphabet.get(l)!)
+      c.stroke(original?.get(l) ?? alphabet.get(l)!)
       c.translate(-offset, 0)
     }
     c.translate(advance, 0)

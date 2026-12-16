@@ -1,5 +1,7 @@
 import { test, expect, btn, tab, tool, noOverflow, instrumentKey } from './academy'
 
+import { pixel, scrub } from './screenPixel'
+
 // Leave user-supplied update files out of traces, reports and screenshots.
 test.use({ trace: 'off', screenshot: 'off' })
 test('@portable the sound importer rejects the wrong file locally and leaves the instrument playable', async ({
@@ -42,6 +44,27 @@ if (process.env.OP1_FACTORY_TEST)
     await p.getByLabel('Original OP-1 update file').setInputFiles(process.env.OP1_FACTORY_TEST!)
     const library = p.locator('.factory-library')
     await expect(library).toContainText('169 synth presets and 24 drum kits', { timeout: 25000 })
+    const drawings = p.getByRole('checkbox', { name: /Use original screen drawings/ })
+    await expect(drawings).toBeChecked()
+    const frames = async () => {
+      await btn(p, 'Show an OP-1 screen in chat').click()
+      const d = p.getByRole('dialog', { name: 'OP-1 screens' })
+      await d.getByLabel('Play mode').selectOption('replace')
+      await scrub(d, '500')
+      await expect(d.getByText('Add the second key · it waits')).toBeVisible()
+      const one = await pixel(d)
+      await scrub(d, '830')
+      await expect(d.getByText('Lift the first · second takes over')).toBeVisible()
+      const two = await pixel(d)
+      expect(one).not.toBe(two)
+      await p.keyboard.press('Escape')
+      await expect(d).toBeHidden()
+      return [one, two]
+    }
+    const original = await frames()
+    await drawings.uncheck()
+    const builtIn = await frames()
+    expect(original).not.toEqual(builtIn)
     const picker = p.getByLabel('Choose a preset')
     await expect(picker.locator('optgroup option')).toHaveCount(24)
     await picker.selectOption({ label: 'Drum · allspice' })
@@ -60,10 +83,14 @@ if (process.env.OP1_FACTORY_TEST)
     await p.setViewportSize({ width: 390, height: 850 })
     await noOverflow(p, 'Original library loaded')
     await p.locator('.factory-library summary').click()
+    await expect(drawings).toBeVisible()
+    await expect(drawings).not.toBeChecked()
+    await drawings.check()
     await btn(p, 'Remove imported sounds').click()
     await btn(p, 'Remove library').click()
     await expect(picker.locator('optgroup option')).toHaveCount(0)
     await expect(btn(p, 'Choose op1_246.op1')).toBeVisible()
+    await expect(drawings).toHaveCount(0)
     expect(posts).toEqual([])
   })
 import { ensembleFile } from '../tests/music-example'

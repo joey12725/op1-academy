@@ -1,3 +1,5 @@
+import { sheet } from './panelLayers'
+import { fingerGrid, panelPlayers } from './fingerPanel'
 import { fingerLayers, fingerTiming, directions, type SeqState } from './sequencers'
 import { clamp, LOW, mod, whites, type Phrase } from '../lib/music'
 import type { DisplayState } from './machine'
@@ -207,12 +209,17 @@ function keyboardPlayer(c: Pen, p: Pulse | undefined, side: number, octave: numb
 export function drawFingerScreen(c: Pen, m: DisplayState, _now: number, demo?: TriggerDemo) {
   const s = m.seq
   const { selected, chosen, players, playing, active, clock } = fingerDisplayState(m, demo)
+  const layers = sheet(c, 'ok')
   const timing = fingerTiming(s, selected)
   const grid = s.steps[selected]
   const cursor = active && playing.includes(selected) ? fingerPosition(s, selected, clock).step : s.cursor
   for (const i of [0, 1]) {
     const bank = players[i]
     const performance = playing.includes(bank) ? pulse(s, bank, clock) : undefined
+    if (layers) {
+      panelPlayers(layers, m.kind === 'drum', i, performance, m.octave ?? 0)
+      continue
+    }
     c.save()
     if (m.kind === 'drum') c.translate(i ? 257 : 67, 12)
     else c.translate(i ? 252 : 72, 10)
@@ -220,6 +227,24 @@ export function drawFingerScreen(c: Pen, m: DisplayState, _now: number, demo?: T
     else keyboardPlayer(c, performance, i ? -1 : 1, m.octave ?? 0)
     c.restore()
   }
+  const toRight =
+    players[1] !== undefined && chosen.includes(players[1]) && !playing.includes(players[1]) && active
+  if (layers)
+    return fingerGrid(
+      layers,
+      grid,
+      timing.size,
+      cursor,
+      timing.swing,
+      selected,
+      playing,
+      chosen,
+      s.direction,
+      s.hold,
+      m.shift,
+      active,
+      toRight,
+    )
   c.save()
   c.translate(0, 3.5)
   const left = 123,
@@ -252,13 +277,19 @@ export function drawFingerScreen(c: Pen, m: DisplayState, _now: number, demo?: T
   }
   box(c, left + (cursor % 8) * w, top + (cursor >> 3) * w, w, w, white, 1.65)
   dot(c, left + (w * 8 * (timing.swing - 25)) / 50, top - 5, 1.95, green)
-  if (s.direction === 1) draw(c, 'M183 70H143V65L134 78 143 91V86H183Z', red, 1.55)
-  else if (s.direction === 2) draw(c, 'M137 70H177V65L186 78 177 91V86H137Z', red, 1.55)
-  else draw(c, 'M142 70H178V65L187 78 178 91V86H142V91L133 78 142 65Z', red, 1.55)
+  if (s.direction === 1)
+    draw(
+      c,
+      toRight ? 'M137 70H177V65L186 78 177 91V86H137Z' : 'M183 70H143V65L134 78 143 91V86H183Z',
+      red,
+      1.55,
+    )
+  else if (s.direction === 2) draw(c, 'M136 68H184V80H194L160 93 126 80H136Z', red, 1.55)
+  else draw(c, 'M138 70H152V58H168V70H182V86H168V98H152V86H138Z', red, 1.55)
   text(
     c,
     directions(s)[s.direction],
-    160 + (s.direction === 1 ? 2 : s.direction === 2 ? -2 : 0),
+    160 + (s.direction === 1 ? (toRight ? -2 : 2) : 0),
     78,
     9,
     white,
@@ -284,8 +315,8 @@ export function drawFingerScreen(c: Pen, m: DisplayState, _now: number, demo?: T
     )
   }
   if (s.hold) {
-    box(c, 145, 140, 30, 13, red)
-    text(c, 'HOLD', 160, 146.5, 8, red, 'center')
+    box(c, 277, 1.5, 39, 18, red)
+    text(c, 'HOLD', 296.5, 10.5, 10, red, 'center')
   }
   c.restore()
 }

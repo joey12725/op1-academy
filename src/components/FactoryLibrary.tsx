@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FolderOpen, ExternalLink, Trash2, Check } from 'lucide-react'
 import { useLibrary, saveLibrary } from '../instrument/factory'
 import type { FactorySound } from '../instrument/factoryPatch'
+import { useDrawings, setDrawings, type PanelLibrary } from '../instrument/panelLayers'
 import { engine } from '../audio/engine'
 import { machine } from '../instrument/machine'
 
@@ -15,6 +16,8 @@ function changed(removing = false) {
 export function FactoryLibrary() {
   const synth = useLibrary((s) => s.synth.length)
   const drums = useLibrary((s) => s.drum.length)
+  const { panels, enabled } = useDrawings()
+  const [include, toggle] = useState(true)
   const input = useRef<HTMLInputElement>(null)
   const reader = useRef<Worker>(undefined)
   const [busy, status] = useState('')
@@ -26,10 +29,11 @@ export function FactoryLibrary() {
     reader.current = undefined
     status('')
   }
-  const store = async (items: FactorySound[]) => {
+  const store = async (items: FactorySound[], pictures?: PanelLibrary) => {
     status(items.length ? 'Saving sounds on this device…' : 'Removing sound library…')
     try {
-      await saveLibrary(items)
+      await saveLibrary(items, pictures)
+      if (pictures?.ok) setDrawings(true)
       changed(!items.length)
       ask(false)
     } catch {
@@ -52,13 +56,17 @@ export function FactoryLibrary() {
         { type: 'module' },
       ))
       worker.onerror = () => failed('Could not start the local sound reader. Reload the app and try again.')
-      worker.onmessage = ({ data }: { data: { items?: FactorySound[]; error?: string } }) => {
+      worker.onmessage = ({
+        data,
+      }: {
+        data: { items?: FactorySound[]; panels?: PanelLibrary; error?: string }
+      }) => {
         if (reader.current !== worker) return
         if (!data.items) return failed(data.error ?? 'Could not open that update.')
         cancel()
-        void store(data.items)
+        void store(data.items, data.panels)
       }
-      worker.postMessage(file)
+      worker.postMessage({ file, drawings: !!synth || include })
     } catch {
       failed('This browser could not open the local sound reader.')
     }
@@ -70,6 +78,18 @@ export function FactoryLibrary() {
         {synth ? '· ' + (synth + drums) + ' loaded' : ''}
       </summary>
       <div className="stack">
+        <input
+          type="file"
+          hidden
+          ref={input}
+          aria-label="Original OP-1 update file"
+          accept=".op1"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) read(file)
+          }}
+        />
         {synth ? (
           <>
             <p role="status">
@@ -80,12 +100,35 @@ export function FactoryLibrary() {
               You can change the copy in a slot and recall the original from the list. The recordings and
               settings come from your file. Academy recreates the synth and effects.
             </p>
+            {panels.ok ? (
+              <label className="my-check">
+                <input
+                  type="checkbox"
+                  checked={enabled}
+                  onChange={(e) => {
+                    setDrawings(e.target.checked)
+                    machine.emit()
+                  }}
+                />
+                Use original screen drawings in practice and chat
+              </label>
+            ) : (
+              <button
+                type="button"
+                className="chip"
+                disabled={!!busy}
+                onClick={() => input.current?.click()}
+              >
+                Choose the update again to add screen drawings
+              </button>
+            )}
             {!busy &&
               (confirm ? (
                 <>
                   <p>
-                    Remove the local library and its 23 recordings? Saved slot settings stay. Sampled slots
-                    will need the file again. Lessons keep their notes and use an Academy sound.
+                    Remove the local library, its 23 recordings and any screen drawings? Saved slot settings
+                    stay. Sampled slots will need the file again. Lessons keep their notes and use an
+                    Academy sound.
                   </p>
                   <div className="row wrap">
                     <button type="button" className="chip" onClick={() => ask(false)}>
@@ -109,6 +152,15 @@ export function FactoryLibrary() {
               Use the sound names you see on your OP-1. Download <strong>OS 246</strong> for the original
               model and choose that file below. You can leave your instrument unplugged.
             </p>
+            <label className="my-check">
+              <input
+                type="checkbox"
+                checked={include}
+                onChange={(e) => toggle(e.target.checked)}
+                disabled={!!busy}
+              />
+              Include original display drawings for supported screens
+            </label>
             <div className="row wrap">
               <a
                 className="chip"
@@ -118,18 +170,7 @@ export function FactoryLibrary() {
               >
                 Get OS 246 <ExternalLink />
               </a>
-              <input
-                type="file"
-                hidden
-                ref={input}
-                aria-label="Original OP-1 update file"
-                accept=".op1"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  e.target.value = ''
-                  if (file) read(file)
-                }}
-              />
+
               <button
                 type="button"
                 className="chip"
@@ -141,8 +182,8 @@ export function FactoryLibrary() {
             </div>
             <p className="small">
               For personal use with your original OP-1. Academy checks the file locally and stores only
-              sound settings and recordings in this browser, about 32 MB. No upload, firmware installation
-              or changes to your slots. Synth and effect behavior can differ.
+              sound settings, recordings and optional drawings here, about 35 MB. No upload, firmware
+              installation or changes to your slots. Synth and effect behavior can differ.
             </p>
           </>
         )}

@@ -36,7 +36,7 @@ Unit tests cover curriculum consistency, pitch and timing, finger exchanges, ges
 
 ## Check the optional original sound library
 
-The usual tests use synthetic data and an invalid update. For the real library tests set `OP1_FACTORY_TEST` to the absolute path of your own unmodified original `op1_246.op1` outside the checkout. Run `npx vitest run tests/factory.test.ts` and, after a production build, `npx playwright test e2e/factory.spec.ts`. The latter runs with external requests blocked and traces and screenshots off. It checks import, sound selection, PCM playback, lesson edits, reload, kit key swaps, removal and fallback. Keep the file and any local media out of the repository and build artifacts.
+The usual tests use synthetic data and an invalid update. For the real library tests set `OP1_FACTORY_TEST` to the absolute path of your own unmodified original `op1_246.op1` outside the checkout. Run `npx vitest run tests/factory.test.ts` and, after a production build, `npx playwright test e2e/factory.spec.ts`. The latter runs with external requests blocked and traces and screenshots off. It checks import, a two-frame Finger animation with both sets of drawings, the saved display preference, sound selection, PCM playback, lesson edits, reload, kit key swaps, removal and fallback. Keep the file and any local media out of the repository and build artifacts.
 
 ## Manual checks before a hardware session
 

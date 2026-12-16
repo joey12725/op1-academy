@@ -24,9 +24,9 @@ The [OP-1 sample format notes in op-free](https://github.com/mutlisensor/op-free
 
 The optional score search retrieves community arrangements from [BitMidi](https://bitmidi.com/) and [Online Sequencer](https://onlinesequencer.net/). Results link to their respective sources. Their catalogs and third-party compositions are excluded from this distribution. The software license applies only to the project’s own work. Check the permissions for each piece before sharing material derived from it.
 
-## Personal sound library
+## Personal sound and display library
 
-The optional original OP-1 sound import uses the owner's local copy of the [OS 246 update](https://teenage.engineering/downloads/op-1/original). The update, database and recordings belong to their respective rights holders. They are excluded from this distribution and its MIT license. The importer stores settings and recording data in the user's browser for personal use. Load material you have permission to use.
+The optional original OP-1 sound import uses the owner's local copy of the [OS 246 update](https://teenage.engineering/downloads/op-1/original). The update, database, recordings and screen artwork belong to their respective rights holders. They are excluded from this distribution and its MIT license. The importer stores settings, recording data and optionally the geometry of selected display drawings in the user's browser for personal use. Load material you have permission to use.
 
 ## Packages and fonts
 

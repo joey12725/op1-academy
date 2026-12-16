@@ -1,10 +1,12 @@
+import { sheets, panelLibrary } from './panelVectors'
 import init from 'sql.js/dist/sql-asm.js'
 import { decompress } from 'lzma1'
 import { factoryPatch, type FactorySound } from './factoryPatch'
 
 // The only accepted file is the public, original OS 246 update. Verify
-// before any archive or database work. Only read the sound catalogue
-// and the associated 23 recordings. No boot code is loaded or run.
+// before any archive or database work. Read the sound catalogue, its
+// 23 recordings and optional display layers. No boot code is loaded or run.
+const drawingNames = new Set(sheets.map((k) => 'content/display/' + k + '.svg'))
 const digest = 'c5315218f825f143b415ca554516541898abee843d3a236df0b54c04e1fb13a9'
 export const packageBytes = 13039128
 const archiveBytes = 26368000
@@ -15,7 +17,7 @@ export async function verifyPackage(raw: Uint8Array<ArrayBuffer>) {
   if (Array.from(sha, (b) => b.toString(16).padStart(2, '0')).join('') !== digest) throw Error(wrong)
 }
 const catalog = 'content/op1_factory.db'
-export function soundEntries(tar: Uint8Array) {
+export function soundEntries(tar: Uint8Array, withDrawings = false) {
   const files = new Map<string, Uint8Array>()
   const utf8 = new TextDecoder()
   for (let i = 0; i + 512 <= tar.length && tar[i];) {
@@ -32,7 +34,9 @@ export function soundEntries(tar: Uint8Array) {
     if (at + size > tar.length) throw Error('Incomplete archive.')
     if (
       (tar[i + 156] === 48 || tar[i + 156] === 0) &&
-      (path === catalog || /^content\/audio\/factory_(?:drum|synth)\/[a-z0-9 -]{1,13}\.raw$/.test(path))
+      ((withDrawings && drawingNames.has(path)) ||
+        path === catalog ||
+        /^content\/audio\/factory_(?:drum|synth)\/[a-z0-9 -]{1,13}\.raw$/.test(path))
     ) {
       files.set(path, tar.subarray(at, at + size))
     }
@@ -41,16 +45,21 @@ export function soundEntries(tar: Uint8Array) {
   return files
 }
 export async function soundLibrary(raw: Uint8Array<ArrayBuffer>): Promise<FactorySound[]> {
+  return (await importUpdate(raw, false)).items
+}
+export async function importUpdate(raw: Uint8Array<ArrayBuffer>, withDrawings: boolean) {
   await verifyPackage(raw)
-  const files = soundEntries(decompress(raw.subarray(4), { maxOutputLength: archiveBytes }))
+  const files = soundEntries(decompress(raw.subarray(4), { maxOutputLength: archiveBytes }), withDrawings)
   const index = files.get(catalog)
-  if (!index || files.size !== 24) throw Error('Missing sound library.')
+  if (!index || files.size !== 24 + (withDrawings ? drawingNames.size : 0))
+    throw Error('Missing sound library.')
   const SQL = await init()
   const database = new SQL.Database(index)
   try {
     const [rows] = database.exec('SELECT patch FROM synth_presets UNION ALL SELECT patch FROM drum_presets')
     if (rows?.values.length !== 193) throw Error('Incomplete preset list.')
-    return rows.values.map(([patch]) => factoryPatch(JSON.parse(String(patch)), files))
+    const items = rows.values.map(([patch]) => factoryPatch(JSON.parse(String(patch)), files))
+    return { items, panels: withDrawings ? panelLibrary(files) : {} }
   } finally {
     database.close()
   }

@@ -195,13 +195,11 @@ test('@portable keep an A4 sample in tune and restore its sustain loop across a 
   await tab(p, 'Jam')
   await tool(p, 'Sample')
   await btn(p, 'Synth · 6 s').click()
-  await p
-    .getByLabel('Choose sample file')
-    .setInputFiles({
-      name: 'Bowl.aif',
-      mimeType: 'audio/aiff',
-      buffer: Buffer.from(await blob.arrayBuffer()),
-    })
+  await p.getByLabel('Choose sample file').setInputFiles({
+    name: 'Bowl.aif',
+    mimeType: 'audio/aiff',
+    buffer: Buffer.from(await blob.arrayBuffer()),
+  })
   const editor = p.locator('.sample-editor')
   await expect(editor).toContainText('A4 plays the original pitch')
   await btn(p, 'Hear note').click()

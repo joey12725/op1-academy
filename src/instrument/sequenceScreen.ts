@@ -1,6 +1,7 @@
 import { sketchPoints, sketchLines } from './sketch'
 import type { DisplayState } from './machine'
-import { clamp, keyIndex, mod } from '../lib/music'
+import { sheet } from './panelLayers'
+import { clamp, keyIndex, mod, LOW, whites } from '../lib/music'
 import {
   seqTick,
   masks,
@@ -46,64 +47,86 @@ function eraser(c: Pen, x: number, y: number, color: string) {
   c.restore()
 }
 
+// Pattern has fourteen horizontal lines, one for each white key. Black
+// keys sit between adjacent lines. Keep the keyboard anchored when only
+// the contents of the beat change.
+export function patternOffset(notes: number[], selected: number) {
+  if (!notes.length) return 0
+  const low = Math.min(...notes),
+    high = Math.max(...notes)
+  if (low >= LOW && high < LOW + 24) return 0
+  const start = Math.ceil((high - LOW - 23) / 12),
+    end = Math.floor((low - LOW) / 12)
+  if (start <= end) return clamp(0, start, end) * 12
+  return clamp(Math.floor((selected - LOW) / 12), end, start) * 12
+}
+export function patternLine(index: number) {
+  if (index < 0 || index > 23) return index < 0 ? -1 : 14
+  const left = whites.findLastIndex((k) => k <= index)
+  return left + (index === whites[left] ? 0 : 0.5)
+}
 function pattern(c: Pen, m: DisplayState) {
-  const s = m.seq
-  const x = 58,
-    y = 19,
-    dx = 11.62,
-    dy = 9.05
-  // The 16 columns span a little over half the display, with the right
-  // margin reserved for swing and HOLD. The blue dots mark the four beats.
+  const s = m.seq,
+    a = sheet(c, 'pattern')
+  const x = a ? 51 : 58,
+    y = a ? 14 : 19,
+    dx = a ? 12 : 11.62,
+    dy = a ? 9 : 9.05
   const source = s.steps[0]
   const active = m.seqIndex >= 0 ? m.seqIndex : s.cursor
-  // Pitches in different octaves occupy different rows. Keep out-of-view
-  // notes as direction arrows instead of wrapping every 24 semitones.
-  const row = m.kind === 'drum' ? keyIndex : (n: number) => n - 53
-  const keys = source.flatMap((step) => step.notes.map(row))
-  const bottomNote = keys.length ? Math.min(...keys) : 0,
-    topNote = keys.length ? Math.max(...keys) : 0
-  const lo = Math.min(0, bottomNote),
-    hi = Math.max(10, topNote - 13)
-  const low = topNote - bottomNote <= 13 ? clamp(topNote - 13, lo, hi) : clamp(row(m.current) - 6, lo, hi)
+  const base =
+    m.kind === 'drum'
+      ? 0
+      : patternOffset(
+          source.flatMap((step) => step.notes),
+          m.current,
+        )
   const bottom = y + 13 * dy
+  if (a) a.paint('hbars', dim)
+  else
+    for (let i = 0; i < 14; i++)
+      plot(
+        c,
+        [
+          [x, y + i * dy],
+          [x + dx * 16, y + i * dy],
+        ],
+        dim,
+        0.9,
+      )
   for (let j = 0; j <= 16; j++) {
-    const color = j === s.start + s.size ? green : j === s.start ? grey : j % 4 ? line : dim
-    plot(
-      c,
-      [
-        [x + j * dx, y],
-        [x + j * dx, bottom],
-      ],
-      color,
-      j % 4 ? 0.92 : 1.25,
-    )
+    const lit = j === active || (m.detached && j === s.cursor)
+    const color = lit
+      ? j === active
+        ? white
+        : blue
+      : j === s.start + s.size
+        ? green
+        : j === s.start
+          ? grey
+          : j % 4
+            ? line
+            : dim
+    const width = lit ? 1.6 : j % 4 ? 0.92 : 1.25
+    if (a) a.paint(a.items(1)[j], { stroke: color, weight: width })
+    else
+      plot(
+        c,
+        [
+          [x + j * dx, y],
+          [x + j * dx, bottom],
+        ],
+        color,
+        width,
+      )
   }
-  for (let i = 0; i <= 13; i++)
-    plot(
-      c,
-      [
-        [x, y + i * dy],
-        [x + dx * 16, y + i * dy],
-      ],
-      dim,
-      0.9,
-    )
   for (const [j, step] of source.entries()) {
     const at = x + j * dx
     const enabled = j >= s.start && j < s.start + s.size
     if (j % 4 === 0) dot(c, at, bottom, 2.65, blue)
-    if (j === active || (m.detached && j === s.cursor))
-      plot(
-        c,
-        [
-          [at, y],
-          [at, bottom],
-        ],
-        j === active ? white : blue,
-        1.6,
-      )
     for (const note of step.notes) {
-      const n = row(note) - low
+      const index = m.kind === 'drum' ? keyIndex(note) : note - LOW - base
+      const n = patternLine(index)
       if (n < 0 || n > 13) {
         const py = n < 0 ? bottom + 8 : y - 8
         plot(
@@ -118,21 +141,33 @@ function pattern(c: Pen, m: DisplayState) {
         )
         continue
       }
-      dot(c, at, bottom - n * dy, j === active && m.running ? 3.5 : 2.45, enabled ? green : dim)
+      const hit = j === active && m.running,
+        color = enabled ? green : dim
+      if (a && !hit) a.paint('x' + j + 'y' + index, color)
+      else dot(c, at, bottom - n * dy, hit ? 3.5 : 2.45, color)
     }
   }
-  c.save()
-  c.translate(13, 25)
-  c.scale(0.65, 0.65)
-  eraser(c, 0, 0, m.shift ? blue : white)
-  c.restore()
-  arrow(c, 42, bottom, s.direction, blue)
-  text(c, s.swing + '%', 283, 33, 26, green, 'center', 49)
-  badge(c, 'HOLD', 281, 64, 37, 18, red, s.hold)
-  if (m.detached) text(c, 'EDIT', 278, 112, 11, blue, 'center')
+  if (a) {
+    a.paint('rubber', m.shift ? blue : white)
+    if (m.detached) a.paint('editptr')
+    a.paint(a.items(8)[[1, 0, 2][s.direction]])
+    if (s.hold) a.paint('hold')
+    text(c, s.swing + '%', 280, 28, 26, green, 'center', 50)
+  } else {
+    c.save()
+    c.translate(13, 25)
+    c.scale(0.65, 0.65)
+    eraser(c, 0, 0, m.shift ? blue : white)
+    c.restore()
+    arrow(c, 42, bottom, s.direction, blue)
+    text(c, s.swing + '%', 283, 33, 26, green, 'center', 49)
+    badge(c, 'HOLD', 281, 64, 37, 18, red, s.hold)
+    if (m.detached) text(c, 'EDIT', 278, 112, 11, blue, 'center')
+  }
 }
 
 function endless(c: Pen, m: DisplayState) {
+  const a = sheet(c, 'endless')
   const s = m.seq
   const grid = s.steps[0]
   text(c, rateNames[s.rate], 18, 32, 25, blue, 'left', rateNames[s.rate].length === 3 ? 36 : 55)
@@ -142,9 +177,11 @@ function endless(c: Pen, m: DisplayState) {
   // the number of notes in the sequence. One dot bypasses the pattern.
   for (let i = 0; i < (mask.length === 1 ? 1 : 40); i++) {
     const on = mask[mod(i + s.rotation, mask.length)] === '•'
-    dot(c, 23.5 + (i % 8) * 4.55, 57.2 + Math.floor(i / 8) * 4.4, 1.25, on ? white : dim)
+    if (a) a.shift(a.items(0)[i], 9, 10, on ? white : dim)
+    else dot(c, 23.5 + (i % 8) * 4.55, 57.2 + Math.floor(i / 8) * 4.4, 1.25, on ? white : dim)
   }
-  if (!grid.length) {
+  if (!grid.length && a) a.paint('shiftkey')
+  else if (!grid.length) {
     text(c, 'SHIFT +', 160, 75, 25, white, 'center')
     box(c, 126, 101, 68, 28, blue, 1.5)
     for (let i = 1; i < 7; i++) {
@@ -162,6 +199,12 @@ function endless(c: Pen, m: DisplayState) {
     const current = m.seqIndex >= 0 ? m.seqIndex + 1 : grid.length
     text(c, current < 10 ? '0' + current : current, 156, 81, 106, white, 'center', 139, 1.65)
   }
+  if (a) {
+    if (s.hold) a.shift('hold', 0, 6)
+    if (s.direction || m.shift) a.shift(a.items(5)[[1, 0, 3][s.direction]], -5, 38)
+    if (s.manual) a.shift('crank', 6, 79)
+    return
+  }
   if (s.hold)
     draw(c, 'M266 60H263a7 7 0 0 0 0 14h19a7 7 0 0 0 0-14h-2M270 60l5.5-3.5M270 60l5.5 3.5', red, 1.6)
   if (s.direction === 2) draw(c, 'M263 96Q267 96 267 89T272 82T277 89T282 96T287 89T292 82T297 89', red)
@@ -170,9 +213,11 @@ function endless(c: Pen, m: DisplayState) {
 }
 
 function sketch(c: Pen, m: DisplayState) {
+  const a = sheet(c, 'sketch')
   const s = m.seq
   const point = (x: number, n: number): Vertex => [22 + x * 4.35, 107 - keyIndex(n) * 3.88]
-  if (s.grid)
+  if (s.grid && a) a.paint('dots', dim)
+  else if (s.grid)
     for (let j = 0; j < 32; j++)
       for (let i = 0; i < 11; i++) dot(c, 22 + j * 8.85, 18 + i * 8.85, 0.92, dim)
   let prev: Vertex | undefined
@@ -197,6 +242,15 @@ function sketch(c: Pen, m: DisplayState) {
     }
     if (!seen) dot(c, point(k, 60)[0], 117, 2, dim)
   } else dot(c, ...point(...s.xy), 3, white)
+  if (a) {
+    a.paint('erase', blue)
+    a.paint('grid_icon', s.grid ? grey : dim)
+    if (s.hold) a.paint('hold')
+    const unit = speedNames[s.rate]
+    a.paint(unit.startsWith('÷') ? 'mult_div' : 'mult_times', green)
+    text(c, unit.slice(1), 124, 133, 14, green, 'center')
+    return
+  }
   eraser(c, 43, 136, blue)
   text(c, speedNames[s.rate], 117, 136, 14, green, 'center', 42, 1.6)
   for (let k = 0; k < 8; k++)
@@ -205,26 +259,59 @@ function sketch(c: Pen, m: DisplayState) {
 }
 
 function tombola(c: Pen, m: DisplayState) {
+  const a = sheet(c, 'tombola')
   const s = m.seq
   const radius = 59
   const pt = (i: number): Vertex => [
     157 + Math.cos(m.angle + (i * Math.PI) / 3) * radius,
     80 + Math.sin(m.angle + (i * Math.PI) / 3) * radius,
   ]
-  for (let i = 0; i < 6; i++) {
-    const first = pt(i),
-      last = pt(i + 1),
-      f = 0.5 - s.physics[2] / 200
-    for (const [a, b] of [
-      [first, last],
-      [last, first],
-    ])
-      plot(c, [a, [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]], white, 1.75)
-  }
+  if (a && !s.physics[2]) {
+    c.save()
+    c.translate(157, 80)
+    c.rotate(m.angle)
+    c.scale(radius / 62.5, radius / 62.5)
+    c.translate(-160, -69.5)
+    a.paint('tombola')
+    c.restore()
+  } else
+    for (let i = 0; i < 6; i++) {
+      const first = pt(i),
+        last = pt(i + 1),
+        f = 0.5 - s.physics[2] / 200
+      for (const [a, b] of [
+        [first, last],
+        [last, first],
+      ])
+        plot(c, [a, [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]], white, 1.75)
+    }
   for (const [j, b] of s.balls.entries()) {
     const x = 157 + b.x * radius,
       y = 80 + b.y * radius
-    dot(c, x, y, 2.35 + b.flash * (b.force ?? 0.4), b.flash > 0.55 ? white : j % 2 ? green : blue)
+    if (a && b.flash < 0.1) a.shift('ball' + (j % 16), x, y, j % 2 ? green : blue)
+    else dot(c, x, y, 2.35 + b.flash * (b.force ?? 0.4), b.flash > 0.55 ? white : j % 2 ? green : blue)
+  }
+  if (a) {
+    if (s.manual) a.shift('crank', 7, 13)
+    else {
+      a.shift('rotation', 9, 14, blue)
+      text(c, rotationSpeed(s.physics[0]), 37, 29, 18, white, 'left', 50)
+    }
+    const labels = a.items('static')
+    for (const i of [1, 2, 3]) a.shift(labels[i], -11, 14)
+    a.shift(labels[0], -11, 5)
+    const g = s.physics[1] / 100
+    if (g) {
+      c.save()
+      c.translate(286.5, 28.5)
+      c.scale(g, g)
+      c.translate(-297.5, -14.5)
+      a.paint('gravity', { stroke: green, weight: 1.5 / g })
+      c.restore()
+    }
+    a.shift('bouncebar', -12, 2)
+    a.shift('bounceline', -20 + (16 * s.physics[3]) / 100, 5)
+    return
   }
   text(c, 'S', 19, 29, 18, blue)
   text(c, s.manual ? 'C' : rotationSpeed(s.physics[0]), 36, 29, 18, white, 'left', 50)
@@ -261,6 +348,7 @@ export function arpStaff(s: SeqState, held: number[], first: number, count: numb
 }
 
 function arpeggio(c: Pen, m: DisplayState) {
+  const a = sheet(c, 'simple')
   const s: SeqState = m.seq
   const held = m.fingerTriggers?.length ? m.fingerTriggers : [...m.keys.values()]
   const mask = masks[s.pattern]
@@ -282,17 +370,21 @@ function arpeggio(c: Pen, m: DisplayState) {
         1.8,
       )
   }
-  badge(c, 'HOLD', 282, 29, 38, 18, red, s.hold)
-  for (let j = 0; j < 5; j++)
-    plot(
-      c,
-      [
-        [10, 59 + j * 10.6],
-        [310, 59 + j * 10.6],
-      ],
-      teal,
-      1.2,
-    )
+  if (a) {
+    if (s.hold) a.paint('hold')
+    a.paint('static')
+  } else badge(c, 'HOLD', 282, 29, 38, 18, red, s.hold)
+  if (!a)
+    for (let j = 0; j < 5; j++)
+      plot(
+        c,
+        [
+          [10, 59 + j * 10.6],
+          [310, 59 + j * 10.6],
+        ],
+        teal,
+        1.2,
+      )
   if (held.length) {
     // Page along the exact clock used by the arpeggiator. A dash can
     // consume a pitch (skip) or keep that pitch for the next dot (pause).
@@ -317,6 +409,11 @@ function arpeggio(c: Pen, m: DisplayState) {
         continue
       }
       const y = 86 - (staffStep(note) - centre) * spacing
+      if (a) {
+        a.shift(a.items()[49 - i], x - 302.5, y - 96, ink)
+        if ([1, 3, 6, 8, 10].includes(mod(note, 12))) a.shift(a.items()[81 - i], x - 302.5, y - 96, ink)
+        continue
+      }
       dot(c, x, y, 3.1, ink)
       plot(
         c,
@@ -332,7 +429,8 @@ function arpeggio(c: Pen, m: DisplayState) {
   }
   text(c, 'L ' + s.gate, 42, 132, 13, m.shift ? blue : dim, 'center')
   badge(c, 'TYPE ' + s.arpType, 121, 132, 49, 16, m.shift ? green : teal)
-  if (s.skip) arrow(c, 206, 132, 0, m.shift ? white : grey)
+  if (a) a.paint(s.skip ? 'skip' : 'pause', m.shift ? white : grey)
+  else if (s.skip) arrow(c, 206, 132, 0, m.shift ? white : grey)
   else draw(c, 'M203 127V137 M209 127V137', m.shift ? white : grey, 2)
   text(c, s.swing + '%', 279, 132, 15, m.shift ? red : '#833146', 'center')
 }

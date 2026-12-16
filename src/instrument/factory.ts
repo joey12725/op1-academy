@@ -1,3 +1,4 @@
+import { useDrawings, type PanelLibrary } from './panelLayers'
 import { create } from 'zustand'
 import { mediaStore, updateMediaIndex } from '../lib/storage'
 import type { Voice } from '../lib/music'
@@ -5,6 +6,7 @@ import { patches, type Patch } from './patches'
 import type { FactorySound } from './factoryPatch'
 
 const index = 'factory:246.library'
+const drawingsIndex = 'factory:246.drawings.1'
 type Library = Record<Voice, Patch[]>
 const empty: Library = { synth: [], drum: [] }
 export const useLibrary = create<Library>(() => empty)
@@ -30,14 +32,21 @@ export const panelBank = (kind: Voice, useFactory?: boolean) => {
 
 export async function restoreLibrary() {
   const saved = await mediaStore<Patch[]>(index)
-  if (saved?.length === 193) useLibrary.setState(split(saved))
+  if (saved?.length === 193) {
+    useLibrary.setState(split(saved))
+    const panels = await mediaStore<PanelLibrary>(drawingsIndex).catch(() => undefined)
+    if (panels?.ok) useDrawings.setState({ panels })
+  }
 }
-export async function saveLibrary(items: FactorySound[]) {
+export async function saveLibrary(items: FactorySound[], panels: PanelLibrary = {}) {
   const saved = await updateMediaIndex<Patch>(index, [], (previous, store) => {
     for (const p of previous) if (p.source?.startsWith('factory246:')) store.delete(p.source)
     for (const { patch, sample } of items)
       if (sample && patch.source?.startsWith('factory246:')) store.put(sample, patch.source)
+    if (panels.ok) store.put(panels, drawingsIndex)
+    else store.delete(drawingsIndex)
     return items.map((v) => v.patch)
   })
   useLibrary.setState(split(saved))
+  useDrawings.setState({ panels })
 }

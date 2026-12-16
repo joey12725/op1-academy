@@ -1,6 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { test, expect } from 'vitest'
-import { soundEntries, soundLibrary, verifyPackage, packageBytes } from '../src/instrument/factoryArchive'
+import {
+  soundEntries,
+  soundLibrary,
+  importUpdate,
+  verifyPackage,
+  packageBytes,
+} from '../src/instrument/factoryArchive'
 import { factoryPatch } from '../src/instrument/factoryPatch'
 import { samplePath } from '../src/audio/readHead'
 
@@ -80,7 +86,14 @@ test('drum maps use twelve seconds of address space even for short PCM', () => {
 // Optional private test. Never commit a manufacturer's package or sound files.
 if (process.env.OP1_FACTORY_TEST)
   test('all original 246 presets and sample windows', async () => {
-    const items = await soundLibrary(new Uint8Array(await readFile(process.env.OP1_FACTORY_TEST!)))
+    const { items, panels } = await importUpdate(
+      new Uint8Array(await readFile(process.env.OP1_FACTORY_TEST!)),
+      true,
+    )
+    expect(panels.ok.kids).toHaveLength(16)
+    expect(panels.ok.kids![7].kids).toHaveLength(2)
+    expect(panels.lander).toBeUndefined()
+    expect(panels.opfont.kids?.length).toBeGreaterThan(45)
     expect(items.length).toBe(193)
     for (const kind of ['synth', 'drum'] as const)
       patches[kind].forEach((_, patch) => {
@@ -190,4 +203,44 @@ test('role swaps keep all 24 sample or D-Box voices, without touching the origin
       useLibrary.setState({ drum: [] })
     }
   }
+})
+import { panelLibrary, panelSheet } from '../src/instrument/panelVectors'
+import { patternOffset, patternLine } from '../src/instrument/sequenceScreen'
+
+test('local display data is only geometry, with bounded inherited strokes and no DOM content', () => {
+  const content = `<svg><g id="one_x5F_two" fill="none" stroke="#ffaa00" stroke-width="1.5" transform="matrix(1 0 0 1 3 9)">
+    <rect width="8" height="4" onload="anything()"/>
+    <path fill="url(#other)" d="url(https://example.com)"/>
+    <line x2="6" y2="9" stroke-linecap="round" opacity="2"/>
+    <defs><path d="M5 5"/></defs><script>anything()</script>
+    <foreignObject><g><rect width="99" height="45"/></g></foreignObject>
+    <image href="https://example.com/panel.svg"/><use href="#other"/>
+    </g></svg>`
+  const bytes = new TextEncoder().encode(content)
+  const panels = panelLibrary(
+    new Map([
+      ['content/display/pattern.svg', bytes],
+      ['content/display/other.svg', bytes],
+    ]),
+  )
+  expect(Object.keys(panels)).toEqual(['pattern'])
+  const block = panels.pattern.kids![0]
+  expect(block).toMatchObject({ name: 'one_two', matrix: [1, 0, 0, 1, 3, 9] })
+  expect(block.kids).toHaveLength(3)
+  expect(block.kids![0]).toMatchObject({ fill: '', stroke: '#ffaa00', weight: 1.5, path: 'M0 0h8v4h-8Z' })
+  expect(block.kids![1].path).toBeUndefined()
+  expect(block.kids![2]).toMatchObject({ alpha: 1, cap: 'round', path: 'M0 0L6 9' })
+  expect(JSON.stringify(panels)).not.toMatch(/anything|example.com|url|99|#other/)
+  expect(() => panelSheet('<svg>' + '<g>'.repeat(65))).toThrow('Unexpected screen drawing')
+})
+
+test('the 24 Pattern pitches keep a fixed mapping to the fourteen white key lines', () => {
+  const rows = Array.from({ length: 24 }, (_, i) => patternLine(i))
+  expect(rows).toEqual([
+    0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 4.5, 5, 5.5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10, 11, 11.5, 12, 12.5, 13,
+  ])
+  expect(patternOffset([53, 60], 60)).toBe(0)
+  expect(patternOffset([53, 60, 76], 76)).toBe(0)
+  expect(patternOffset([65, 88], 76)).toBe(12)
+  expect(patternOffset([41, 64], 45)).toBe(-12)
 })

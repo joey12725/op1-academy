@@ -8,6 +8,14 @@ Press the little monitor next to **Ask Astra**. You can do this in a lesson or J
 
 Press **Browse by picture** and search for what you see. Try *monkeys*, *cow*, *gear stick* or *the two piano players*. Hover or focus a picture to see that display move. Select it for a full example. Every clip is local and silent until you press its speaker button. **Browse by picture** is also available when you click the virtual display.
 
+## Use the drawings from your own instrument
+
+In **Settings → Practice → Original OP-1 sounds**, select your copy of the [original OS 246 update](https://teenage.engineering/downloads/op-1/original) with **Include original display drawings** checked. If you already have the sounds, use **Choose the update again to add screen drawings**. Switch **Use original screen drawings in practice and chat** off at any time to return to the built-in art. Removing the library also removes the imported drawings.
+
+The local reader keeps shapes for lettering and parts that move, including the drummers, keyboard players, Pattern grid and other sequencers. The app composes the scene from your current notes and settings. Try replacing one note in Pattern, then switch the art off. The same note should sit on the same row. White keys sit on lines and black keys fall in the spaces between them.
+
+The reader checks the file before opening it and accepts only drawing geometry. No update runs on the device or in the browser. No imported drawings go into a lesson backup or an ordinary text chat. As with any camera or screen recording, check pictures before explicitly sharing them with a teacher. Screen behavior and timing are simulations, so compare small differences with your instrument.
+
 ## Find the buttons first
 
 Select **Find this screen** in chat or in the picker. The display walks through the buttons and lists that lead to this page. Tap a numbered move to pause there. Enlarge it to see the same steps on the instrument. Many lists remember a previous choice. Read the name that lights up instead of counting turns.
