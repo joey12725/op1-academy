@@ -199,6 +199,10 @@ class Machine {
   }
   angle = 0
   albumRecording = false
+  private albumChangedAt = -Infinity
+  get albumFlip() {
+    return clamp((performance.now() - this.albumChangedAt) / 450)
+  }
   albumPlaying = false
   albumPosition = 0
   tapeArmed = false
@@ -764,6 +768,7 @@ class Machine {
       if (tab === 2) this.onMedia?.(this.albumRecording ? 'album' : 'stopAlbum')
       if (tab === 3 && !this.albumRecording) {
         this.onMedia?.('stopAlbum')
+        this.albumChangedAt = performance.now()
         this.settings.album = 1 - this.settings.album
         this.albumPosition = 0
         this.changed()
@@ -1361,6 +1366,7 @@ class Machine {
       if (i === 0 && !this.albumRecording) {
         this.onMedia?.('stopAlbum')
         this.albumPosition = 0
+        if (s.album !== clamp(s.album + d, 0, 1)) this.albumChangedAt = performance.now()
         s.album = clamp(s.album + d, 0, 1)
       }
     } else if (this.page === this.kind) {
@@ -1660,6 +1666,7 @@ export type DisplayState = Pick<
   lineIn?: boolean
   activeDial?: number
   albumPlaying?: boolean
+  albumFlip?: number
   albumPosition?: number
   confirmed?: number[]
   detached?: boolean

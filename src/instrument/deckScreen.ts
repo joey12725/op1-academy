@@ -1,3 +1,5 @@
+import { tempoPanel, inputPanel, flowPanel } from './routePanel'
+import { reelPanel, mixerPanel, recordPanel } from './deckPanel'
 import { segmentAt } from '../audio/tape'
 import { stopPoints } from './signalFlow'
 import { releaseMs, type OutputLevels } from '../audio/dynamics'
@@ -50,82 +52,84 @@ export function drawTape(c: Pen, m: DisplayState) {
     ? Math.max(9, at - Math.min(t.inPoint, t.queued.start), Math.max(t.outPoint, t.queued.end) - at)
     : 9
   const pos = (s: number) => 160 + (s - at) * (153 / width)
-  box(c, 17, 11, 26, 26, white, 1.6)
-  text(c, t.track + 1, 30, 24, 14, white, 'center', 17, 1.65)
-  text(c, time, 160, 18, 15, recording ? red : white, 'center', 81, 1.55)
-  for (let i = 0; i < 5; i++) {
-    const x = 140 + i * 10
+  if (!reelPanel(c, m)) {
+    box(c, 17, 11, 26, 26, white, 1.6)
+    text(c, t.track + 1, 30, 24, 14, white, 'center', 17, 1.65)
+    text(c, time, 160, 18, 15, recording ? red : white, 'center', 81, 1.55)
+    for (let i = 0; i < 5; i++) {
+      const x = 140 + i * 10
+      plot(
+        c,
+        [
+          [x, i === 2 ? 32 : 34],
+          [x, 38],
+        ],
+        i === Math.floor(mod(at, 1) * 5) ? white : dim,
+        1.5,
+      )
+    }
+    const fraction = clamp(at / t.duration)
+    const a = 17 + 18 * Math.sqrt(1 - fraction),
+      b = 17 + 18 * Math.sqrt(fraction)
     plot(
       c,
       [
-        [x, i === 2 ? 32 : 34],
-        [x, 38],
+        [89 - a * 0.9, 59 + a * 0.37],
+        [90, 116],
+        [117, 116],
+        [160, 119],
+        [204, 116],
+        [230, 111],
+        [228 + b * 0.91, 59 + b * 0.32],
       ],
-      i === Math.floor(mod(at, 1) * 5) ? white : dim,
-      1.5,
+      grey,
+      1.6,
     )
+    for (const i of [0, 1]) {
+      const x = i ? 229 : 90,
+        y = 59,
+        r = i ? b : a
+      dot(c, x, y, 39.5, black, white, 1.6)
+      dot(c, x, y, r, black, dim, 1.4)
+      const angle = at * 2.4 * (i ? 1.14 - 0.19 * fraction : 0.95 + 0.19 * fraction)
+      spindle(c, x, y, 39.5, angle)
+      dot(c, x, i ? 111 : 116, 4, black, white, 1.6)
+      dot(c, i ? 204 : 117, 116, 6, black, white, 1.6)
+    }
+    dot(c, 117, 116, 1.8, white)
+    draw(c, 'M201 119L207 113M153 118V106H167V118M160 113V127', white, 1.5)
+    if (t.loop)
+      draw(c, 'M165 54h4a6 6 0 0 1 0 12h-18a6 6 0 0 1 0-12h3M156 54l6-3v6Z', white, 1.7, white + '22')
+    if (recording) dot(c, 160, 82, 6, red)
+    else if (t.break) draw(c, 'M156 76V87M164 76V87', white, 3)
+    else if (t.stutter) draw(c, 'M152 75V88L159 81ZM161 75V88L168 81Z', white, 1.5, white)
+    else if (t.playing) draw(c, t.reverse ? 'M165 76V87L156 81Z' : 'M155 76V87L164 81Z', white, 1.3, white)
+    if (t.manual || Math.abs(t.speed - 1) > 0.0001)
+      text(c, t.manual ? 'CRANK' : t.speed.toFixed(2) + '×', 160, 96, 8, blue, 'center', 42, 1.25)
+    badge(c, 'FX', 28, 78, 17, 12, blue, m.settings.mix.fxOn)
+    draw(c, 'M19 95q0-9 3-9t3 5t3 5t3-5t3-5t3 9', m.seq.on ? blue : line, 1.6)
+    for (let i = 0; i < 4; i++)
+      dot(c, 21 + i * 4, 107 - (i === 1 ? 4 : 0), 1.55, m.seq.on && m.running ? green : line)
+    plot(
+      c,
+      [
+        [296, 14],
+        [296, 117],
+      ],
+      '#612536',
+      1.7,
+    )
+    plot(
+      c,
+      [
+        [296, 117],
+        [296, 117 - 102 * clamp(Math.max(0, ...t.peaks))],
+      ],
+      red,
+      1.65,
+    )
+    dot(c, 296, 117 - t.level * 1.02, 3.4, red)
   }
-  const fraction = clamp(at / t.duration)
-  const a = 17 + 18 * Math.sqrt(1 - fraction),
-    b = 17 + 18 * Math.sqrt(fraction)
-  plot(
-    c,
-    [
-      [89 - a * 0.9, 59 + a * 0.37],
-      [90, 116],
-      [117, 116],
-      [160, 119],
-      [204, 116],
-      [230, 111],
-      [228 + b * 0.91, 59 + b * 0.32],
-    ],
-    grey,
-    1.6,
-  )
-  for (const i of [0, 1]) {
-    const x = i ? 229 : 90,
-      y = 59,
-      r = i ? b : a
-    dot(c, x, y, 39.5, black, white, 1.6)
-    dot(c, x, y, r, black, dim, 1.4)
-    const angle = at * 2.4 * (i ? 1.14 - 0.19 * fraction : 0.95 + 0.19 * fraction)
-    spindle(c, x, y, 39.5, angle)
-    dot(c, x, i ? 111 : 116, 4, black, white, 1.6)
-    dot(c, i ? 204 : 117, 116, 6, black, white, 1.6)
-  }
-  dot(c, 117, 116, 1.8, white)
-  draw(c, 'M201 119L207 113M153 118V106H167V118M160 113V127', white, 1.5)
-  if (t.loop)
-    draw(c, 'M165 54h4a6 6 0 0 1 0 12h-18a6 6 0 0 1 0-12h3M156 54l6-3v6Z', white, 1.7, white + '22')
-  if (recording) dot(c, 160, 82, 6, red)
-  else if (t.break) draw(c, 'M156 76V87M164 76V87', white, 3)
-  else if (t.stutter) draw(c, 'M152 75V88L159 81ZM161 75V88L168 81Z', white, 1.5, white)
-  else if (t.playing) draw(c, t.reverse ? 'M165 76V87L156 81Z' : 'M155 76V87L164 81Z', white, 1.3, white)
-  if (t.manual || Math.abs(t.speed - 1) > 0.0001)
-    text(c, t.manual ? 'CRANK' : t.speed.toFixed(2) + '×', 160, 96, 8, blue, 'center', 42, 1.25)
-  badge(c, 'FX', 28, 78, 17, 12, blue, m.settings.mix.fxOn)
-  draw(c, 'M19 95q0-9 3-9t3 5t3 5t3-5t3-5t3 9', m.seq.on ? blue : line, 1.6)
-  for (let i = 0; i < 4; i++)
-    dot(c, 21 + i * 4, 107 - (i === 1 ? 4 : 0), 1.55, m.seq.on && m.running ? green : line)
-  plot(
-    c,
-    [
-      [296, 14],
-      [296, 117],
-    ],
-    '#612536',
-    1.7,
-  )
-  plot(
-    c,
-    [
-      [296, 117],
-      [296, 117 - 102 * clamp(Math.max(0, ...t.peaks))],
-    ],
-    red,
-    1.65,
-  )
-  dot(c, 296, 117 - t.level * 1.02, 3.4, red)
   if (m.settings.clock !== 0) {
     const interval = tapeBar(m.tempo, t.speed)
     const bar = interval * Math.max(1, Math.ceil(width / (interval * 50)))
@@ -211,6 +215,12 @@ export function drawTempo(c: Pen, m: DisplayState) {
     speed = m.tape.speed,
     external = externalClock(s.clock),
     po = s.clock > 2
+  const rate = [0.25, 0.5, 1, 2, 3].includes(speed)
+    ? speed >= 1
+      ? speed + ':1'
+      : '1:' + 1 / speed
+    : speed.toFixed(2)
+  if (tempoPanel(c, m, rate)) return
   const active = external ? red : green
   for (const x of [9, 176]) {
     box(c, x, 11, 103, 142, line, 1.45)
@@ -230,11 +240,6 @@ export function drawTempo(c: Pen, m: DisplayState) {
   text(c, 'T.SPEED', 228, 28, 20, white, 'center', 91)
   text(c, Number(s.tempo.toFixed(1)), 60, 79, 42, blue, 'center', 87)
   text(c, (s.tempo / 60).toFixed(1) + ' BPS', 60, 134, 19, white, 'center', 83)
-  const rate = [0.25, 0.5, 1, 2, 3].includes(speed)
-    ? speed >= 1
-      ? speed + ':1'
-      : '1:' + 1 / speed
-    : speed.toFixed(2)
   text(c, rate, 228, 79, rate.includes(':') ? 48 : 34, white, 'center', 90)
   plot(
     c,
@@ -306,6 +311,7 @@ function levelMeter(c: Pen, x: number, value: number, reduction = false) {
   }
 }
 export function drawMixer(c: Pen, m: DisplayState, level: number, meters?: OutputLevels) {
+  if (mixerPanel(c, m, level, meters)) return
   const mix = m.settings.mix,
     t = m.tape
   if (m.tab === 0) {
@@ -482,6 +488,7 @@ function arrowAt(c: Pen, x: number, y: number, color: string) {
   )
 }
 export function drawAlbum(c: Pen, m: DisplayState) {
+  if (recordPanel(c, m)) return
   const sec = m.albumPosition ?? m.tape.position,
     active = m.albumRecording || m.albumPlaying
   const selected = m.settings.album
@@ -497,6 +504,11 @@ export function drawAlbum(c: Pen, m: DisplayState) {
   }
   const x = 148,
     y = 59
+  const flip = m.albumFlip ?? 1
+  c.save()
+  c.translate(x, y)
+  c.scale(Math.abs(Math.cos(flip * Math.PI)), 1)
+  c.translate(-x, -y)
   for (let r = 47; r > 17; r -= 2.3)
     dot(c, x, y, r, black, r < 19 || r >= 47 ? grey : r < 25 ? dim : '#334460', 1.2)
   const angle = sec * 3.49
@@ -505,7 +517,10 @@ export function drawAlbum(c: Pen, m: DisplayState) {
     plot(c, [at(28), at(43)], active ? grey : dim, 1.15)
   }
   dot(c, x, y, 15, black, dim, 1.6)
-  text(c, selected ? 'B' : 'A', x, y, 12, grey, 'center')
+  c.translate(x, y)
+  c.rotate(angle)
+  text(c, (flip < 0.5 ? !selected : selected) ? 'B' : 'A', 0, 0, 12, grey, 'center')
+  c.restore()
   dot(c, x, y, 1.5, white)
   dot(c, 207, 32, 10, black, dim, 1.5)
   c.save()
@@ -546,6 +561,7 @@ export function drawAlbum(c: Pen, m: DisplayState) {
 }
 
 export function drawInput(c: Pen, m: DisplayState, level: number) {
+  if (inputPanel(c, m, level)) return
   const [source, station, threshold, gain] = m.settings.input
   const color = (id: number) => (id === source ? blue : '#595971')
   const cable = m.lineIn ?? source === 1
@@ -618,6 +634,7 @@ export function drawInput(c: Pen, m: DisplayState, level: number) {
 /** Shift + Mixer. The two paths through the diagram are deliberately
  * separate. Turning the record gain down does not silence old Tape audio. */
 export function drawSignal(c: Pen, m: DisplayState, now: number) {
+  if (flowPanel(c, m, now)) return
   const t = m.tape,
     s = m.settings.mix
   const problems = stopPoints(m)

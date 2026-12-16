@@ -421,6 +421,7 @@ function album(m: DeckState, v: ScreenSpec, q: number): Program {
       ],
       update(b) {
         m.settings.album = b < 0.5 ? 1 - side : side
+        m.albumFlip = b < 0.5 ? 1 : clamp(((b - 0.5) * q) / 0.45)
         m.albumPlaying = b >= 2 && b < 6
         m.albumPosition = q * clamp(b - 2, 0, 4)
         m.tape.position = 0

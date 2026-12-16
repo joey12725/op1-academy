@@ -85,7 +85,14 @@ export function text(
 ) {
   const original = panelLetters()
   const letters = String(value).toUpperCase().replaceAll('♯', '#').replaceAll('−', '-').split('')
-  const width = (l: string) => (l === ' ' ? 5 : '.:I'.includes(l) ? 3.8 : 8)
+  const width = (l: string) =>
+    l === ' '
+      ? 5
+      : '.:I'.includes(l) || (original && '1!'.includes(l))
+        ? 3.8
+        : original && l === 'W'
+          ? 11
+          : 8
   const span = Math.max(1, letters.reduce((s, l) => s + width(l), 0) - 2)
   const a = Math.min(height / 10, maxWidth / span)
   const b = height / 10

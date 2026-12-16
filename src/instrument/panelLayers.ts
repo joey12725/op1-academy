@@ -128,22 +128,33 @@ export function sheet(c: Pen, name: string) {
 const fonts = new WeakMap<PanelPart, Map<string, Path2D>>()
 function letterPaths(root: PanelPart) {
   const result = new Map<string, Path2D>()
-  const grid = ['ABCDEFGHI', 'JKLMNOPQR', 'STUVXYZ01', '23456789/', '+-=*']
+  const grid = ['ABCDEFGHI', 'JKLMNOPQR', 'STUVXYZ01', '23456789/', '+-=*', '!?  W']
   const pitch = (72 * 20) / 25.4
   const paths = lookup(root)
   for (const [row, letters] of grid.entries())
     for (const [col, key] of Array.from(letters).entries()) {
+      if (key === ' ') continue
       const ref = /[A-Z]/.test(key)
         ? key.toLowerCase()
         : '_x' + key.charCodeAt(0).toString(16).toUpperCase() + '_'
       const part = paths.get(ref)
       if (!part) continue
       const s = 10 / pitch
-      const center = '1I'.includes(key) ? 0 : 'AMT4'.includes(key) ? 3 : 'V'.includes(key) ? 3.24 : 2.5
+      const center =
+        key === 'W'
+          ? 4.5
+          : '1I!'.includes(key)
+            ? 0
+            : 'AMT4'.includes(key)
+              ? 3
+              : 'V'.includes(key)
+                ? 3.24
+                : 2.5
       const out = new Path2D()
       const matrix = new DOMMatrix([s, 0, 0, s, 3 - center + 10.2 * s - 10 * col, 25 - row * 15])
       const add = (p: PanelPart) => {
-        if (p.path) out.addPath(new Path2D(p.path), matrix)
+        // Exclude registration rectangles around punctuation.
+        if (p.path && p.stroke?.toLowerCase() !== '#ffff00') out.addPath(new Path2D(p.path), matrix)
         p.kids?.forEach(add)
       }
       add(part)

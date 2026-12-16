@@ -63,6 +63,14 @@ describe('Tape, loop switching and Album in chat', () => {
     expect(tapeBeat('Tape', 5, true, 'speed') - tapeBeat('Tape', 4, true, 'speed')).toBe(0.5)
     expect(tapeBeat('Tape', 9, true, 'speed') - tapeBeat('Tape', 8, true, 'speed')).toBe(1)
   })
+  it('flips Album only at T4, then keeps the label flat during playback and rewind', () => {
+    const m = screenMovie({ screen: 'Album', mode: 'listen', bpm: 60, side: 1 })
+    expect(m.sample(0).state.settings.album).toBe(0)
+    expect(m.sample(0.725).state.albumFlip).toBeCloseTo(0.5)
+    expect(m.sample(3).state).toMatchObject({ albumFlip: 1, albumPlaying: true, settings: { album: 1 } })
+    expect(m.sample(7).state.albumFlip).toBe(1)
+    expect(m.sample(0.725).state.albumFlip).toBeCloseTo(0.5)
+  })
   it('records after the chord lifts and stops Tape separately from Album', () => {
     const m = screenMovie({ screen: 'Tape', bpm: 60, track: 4 })
     const pose = movieActor(m, 3.3, true, false)
