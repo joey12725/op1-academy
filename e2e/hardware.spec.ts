@@ -277,6 +277,23 @@ test('@portable queue another section from the live tape, cancel, then jump in t
   await btn(p, 'Queue next loop').click()
   await expect(p.locator('.tape-loop.next')).toHaveCount(4)
   await expect(p.locator('.tape-cue')).toContainText('Up next')
+  // Measure the actual styling across a change in digit count without
+  // having to wait for a long loop or edit the running transport.
+  const positions = await p.locator('.tape-cue').evaluate((row) => {
+    const probe = row.cloneNode(true) as HTMLElement
+    probe.style.cssText = 'visibility:hidden;position:absolute;width:' + row.clientWidth + 'px'
+    row.after(probe)
+    try {
+      return ['In 120.0 s', 'In 10.9 s', 'In 9.9 s', 'In 1.1 s'].map((time) => {
+        probe.querySelector('.micro')!.textContent = time
+        const { x, y } = probe.querySelector('button')!.getBoundingClientRect()
+        return [x, y].join(',')
+      })
+    } finally {
+      probe.remove()
+    }
+  })
+  expect(new Set(positions).size).toBe(1)
   await btn(p, 'Stay here').click()
   await expect(p.locator('.tape-loop.next')).toHaveCount(0)
   await btn(p, 'Queue next loop').click()

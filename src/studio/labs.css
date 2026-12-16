@@ -1162,3 +1162,10 @@ select.loop-choose {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+/* Leave room for the longest countdown. The two live buttons must stay
+   under the player's fingers as tenths tick by and digits disappear. */
+.tape-cue .micro {
+  min-inline-size: 11ch;
+  white-space: nowrap;
+  font-family: var(--mono);
+}
