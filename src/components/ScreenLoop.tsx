@@ -659,6 +659,22 @@ function Choices({
           </select>
         </label>
       )}
+      {spec.screen === 'Envelope' && !spec.recipe && (
+        <div className="row wrap" role="group" aria-label="Envelope type">
+          {(['synth', 'drum'] as const).map((v) => (
+            <button
+              key={v}
+              className="chip"
+              aria-pressed={type === v}
+              onClick={() => {
+                if (type !== v) choose({ screen: 'Envelope', voice: v, turn: spec.turn })
+              }}
+            >
+              {v === 'drum' ? 'Drum · Dynamics' : 'Synth · ADSR'}
+            </button>
+          ))}
+        </div>
+      )}
       {isSequence && !spec.recipe && (
         <div className="row wrap">
           {(['drum', 'synth'] as const).map((voice) => (

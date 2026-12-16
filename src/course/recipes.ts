@@ -232,6 +232,15 @@ export const recipes = {
     'k0 t1|Turn blue to choose. Tap T1 to confirm. Try the same two notes before and after.',
     'k0 k1 k2 k3|Each color controls its matching graphic. Change one control, listen, then try another.',
   ),
+  drumEnvelope: how(
+    'Give a drum more snap',
+    'drum-mode',
+    'drum t2|Press Drum, then T2. This shapes the whole kit. Start with a flat line across the middle.',
+    'k0 n0 n0|Tap the same low drum twice. Raise blue and listen to the very first click.',
+    'k2< n0 n0|Lower white a little. Listen for less sound just after the click. Keep your finger down for this comparison.',
+    'k3 n0 n0|Turn orange to the right. Listen for a longer front edge. Try this on a recording of a knock or clap.',
+    'k1< n0 n2|Lower green a little to bring the kit back into balance. Try the kick and snare. Which one changed most?',
+  ),
   envelope: how(
     'Shape a note',
     'synthesizer-mode',
@@ -277,4 +286,4 @@ export const recipes = {
 } satisfies Record<string, Recipe>
 export type RecipeId = keyof typeof recipes
 export const recipeVoice = (id: RecipeId) =>
-  ['welcome', 'pattern', 'finger', 'sample', 'radio'].includes(id) ? 'drum' : 'synth'
+  ['welcome', 'pattern', 'finger', 'sample', 'radio', 'drumEnvelope'].includes(id) ? 'drum' : 'synth'

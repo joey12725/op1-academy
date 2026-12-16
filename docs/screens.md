@@ -152,6 +152,14 @@ To try the switch with your own music, [put a sketch on virtual Tape](teaching.m
 
 **Tape → Record** shows when to let go of the Record and Play keys. Recording continues until Stop. **Album → Record** shows the trip from Album T1 to Tape and Play, then back to Album T3. Back up the chosen side before using T1 on hardware. See [song rendering and connectivity](https://teenage.engineering/guides/op-1/original/song-rendering-and-connectivity).
 
+## Hear the difference between drum and synth T2
+
+1. Search the picture browser for **drum envelope**. Tap the speaker. Watch the short blue curve change and listen for the click at the front of the hit.
+2. Turn **white** down. The body just after the click gets quieter. **Green** changes the whole kit. **Orange** changes how long the first portion lasts. Try lowering white, then lengthening the region without changing any level.
+3. Choose **Synth · ADSR** and try orange on a held key. Here the fade begins when the key comes up.
+
+The [original drum guide, section 6.4](https://teenage.engineering/guides/op-1/original/drum-mode) describes the dynamic envelope. The drum display and timing also draw on [measurements and photos of an original OP-1](https://op-forums.com/t/drum-sampler-envelope/3237/9). Academy approximates the transient response. A setting of 50 centers each of the three level controls. The browser test uses a held 1 kHz tone to check the first 20–60 ms and what follows.
+
 ## Play a reverb change on the downbeat
 
 Watch [Dirtyhands by bgm, 0:50–0:59](https://makertube.net/videos/watch/5965e3e9-38df-4f36-80bb-41826dbf540d?start=50s). Follow the orange knob as the spring appears. In **Master effect → Playback settings**, choose **Spring** and **Tap T3 on bar 2**. The first bar adds space to the practice mix. The second bypasses the effect. Keep tapping through both. Which change did you hear more clearly?

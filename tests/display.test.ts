@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { screenNames, readVisual } from '../src/instrument/displayProtocol.mjs'
+import { dialQuestion } from '../src/instrument/dialPractice'
 import { screenMovie, guideIds, validVisual } from '../src/instrument/movie'
 import { movieActor } from '../src/instrument/movieActor'
 import { machine } from '../src/instrument/machine'
@@ -8,6 +9,27 @@ import { newSeq, selectFinger, fingerLayers, fingerTiming, seqTick } from '../sr
 import { fingerPosition } from '../src/instrument/fingerScreen'
 
 describe('an OP-1 screen in chat', () => {
+  it('taps the same drum through the T2 sweep and keeps release-time coaching on Synth', () => {
+    const m = screenMovie({
+      screen: 'Envelope',
+      voice: 'drum',
+      turn: 'white',
+      from: 90,
+      values: [55, 50, 18, 20],
+    })
+    expect(m.guide).toBe('drumEnvelope')
+    const hits = screenScore(m)
+    expect(hits.length).toBe(8)
+    expect(hits[0].patch.adsr[2]).toBe(90)
+    expect(hits.at(-1)?.patch.adsr[2]).toBe(18)
+    for (const { at, note } of hits) {
+      expect(m.sample(at + 0.05).state.keys.size).toBe(1)
+      expect(m.sample(at + 0.3).state.keys.size).toBe(0)
+      expect(note).toBe(53)
+    }
+    expect(dialQuestion('Envelope', 3, 'drum')).toContain('first part')
+    expect(dialQuestion('Envelope', 3, 'synth')).toContain('let go')
+  })
   it('accepts named screens, never arbitrary assets or executable actions', () => {
     expect(validVisual({ screen: 'd.synth', evil: 1, url: 'fake', values: [5, 6, 7, 8] })).toEqual({
       screen: 'D-Synth',

@@ -266,6 +266,15 @@ export function exampleScreen(cue?: ScreenCue): DisplayState | undefined {
       if (step >= 2) patch.engine = 'String'
       if (step === 3) patch.params = patch.params.map((v, i) => clamp(v + amount(0, 30, i), 0, 99)) as Quad
       break
+    case 'drumEnvelope':
+      m.tab = step === 0 && !reached(1) ? 0 : 1
+      patch.adsr = [
+        step === 1 ? amount(50, 78) : step > 1 ? 78 : 50,
+        step === 4 ? amount(50, 38) : 50,
+        step === 2 ? amount(50, 23) : step > 2 ? 23 : 50,
+        step === 3 ? amount(12, 80) : step > 3 ? 80 : 12,
+      ]
+      break
     case 'envelope':
       m.tab = 1
       patch.adsr = [

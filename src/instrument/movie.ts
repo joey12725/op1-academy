@@ -635,12 +635,15 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     setup = lfo ? 'Shift + T4 · ' + lfo + ' · T4' : 'T4 again · bypass'
     if (index < 0) dial = m.shift || p.lfo === 'Bender' ? 3 : ['Crank', 'MIDI'].includes(p.lfo) ? 0 : 1
   } else if (name === 'Envelope' || name === 'Play mode') {
-    guide = 'envelope'
+    guide = m.kind === 'drum' ? 'drumEnvelope' : 'envelope'
     m.tab = 1
     m.shift = name === 'Play mode'
     setup = m.shift ? 'T2 · hold Shift' : 'T2 · hold a key'
     target = m.shift ? [0, 37, 0, 0] : p.adsr
-    if (!m.shift) defaultValues = [37, 44, 47, 38]
+    if (m.kind === 'drum') {
+      setup = 'Drum · T2 · tap one key several times'
+      defaultValues = [78, 50, 18, 22]
+    } else if (!m.shift) defaultValues = [37, 44, 47, 38]
     if (index < 0 && m.shift) dial = 1
   } else if (name === 'D-Box' || name === 'D-Synth') {
     setup = (name === 'D-Box' ? 'Drum' : 'Synth') + ' · Shift + T1 · ' + name
@@ -711,7 +714,9 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
   const strikes =
     v.trace && adjust && ['Drum', 'Sampler', 'D-Box', 'Envelope'].includes(v.screen)
       ? traceStrikes(v.trace, duration)
-      : undefined
+      : m.kind === 'drum' && name === 'Envelope'
+        ? Array.from({ length: 8 }, (_, i) => ({ at: (i * duration) / 8, gate: 0.19 }))
+        : undefined
   return {
     title: name,
     duration,

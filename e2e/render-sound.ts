@@ -125,6 +125,7 @@ export async function renderProbes() {
   const rack = []
   for (const name of effects) rack.push(await tone(name))
   return {
+    drums: await drumProbe(),
     overlap: await legatoProbe(),
     routing: await destinationProbe(),
     timbre: await sweepProbes(),
@@ -250,5 +251,27 @@ async function legatoProbe() {
     quiet: power(data.subarray(1.8 * rate)),
     unison: power(unison),
     difference: power(poly.map((n, i) => n - unison[i])),
+  }
+}
+async function drumProbe() {
+  async function measure(values: Patch['adsr']) {
+    const ctx = new OfflineAudioContext(1, rate / 4, rate)
+    const p = patchFor('drum', 0)
+    p.adsr = values
+    p.slices[0] = { start: 0, end: 1, gain: 0.5, mode: 2, pitch: 0, reverse: false }
+    const b = ctx.createBuffer(1, rate / 10, rate)
+    const signal = b.getChannelData(0)
+    for (let i = 0; i < signal.length; i++) signal[i] = 0.4 * Math.sin((2 * Math.PI * 1000 * i) / rate)
+    const s = sound(ctx, ctx.destination, p, 53, 0.8, 0, b)
+    s.stop(0.17)
+    const wave = (await ctx.startRendering()).getChannelData(0)
+    return [7, 21, 44, 125, 195].map((at) => power(wave.subarray((at - 1) * 48, (at + 1) * 48)))
+  }
+  return {
+    neutral: await measure([50, 50, 50, 0]),
+    quieter: await measure([50, 0, 50, 0]),
+    punch: await measure([99, 50, 50, 0]),
+    long: await measure([99, 50, 50, 99]),
+    cut: await measure([50, 50, 0, 0]),
   }
 }

@@ -1,3 +1,4 @@
+import { drumResponse } from '../audio/drumDynamics'
 import { impulseShape, stringKnobs } from '../audio/string'
 import type { DisplayState } from './machine'
 import { clamp, keyIndex, mod, noteName } from '../lib/music'
@@ -24,9 +25,90 @@ import {
   type Vertex,
 } from './oled'
 
+/** The little drum diagram is a response curve. The horizontal middle bar
+ * moves with green. Orange slides both break points as a pair. */
+function drawDrumEnvelope(c: Pen, m: DisplayState) {
+  const { attack, body, level, region } = drumResponse(m.patch.adsr)
+  const left = 40,
+    right = 280,
+    zero = 80
+  const mid = zero - 23 * level
+  const a = left + 40 + 72 * region,
+    b = a + 88
+  const front = mid - 46 * attack,
+    tail = mid - 46 * body
+  c.save()
+  c.setLineDash([4.8, 2.2])
+  plot(
+    c,
+    [
+      [left, zero],
+      [right, zero],
+    ],
+    '#435b9d',
+    1.35,
+  )
+  c.restore()
+  const ramp = (x: number, y: number, to: number, end: number, color: string) => {
+    const dx = to - x
+    // Shorter regions curl nearly vertically at the inner pin.
+    const knee = clamp((Math.abs(dx) - 39) / 72)
+    const bend = 0.54 * knee
+    c.beginPath()
+    c.moveTo(x, y)
+    c.bezierCurveTo(
+      x + dx * 0.55,
+      y + (end - y) * bend * 0.56,
+      to - dx * bend * 0.67,
+      end - (end - y) * 0.58,
+      to,
+      end,
+    )
+    c.strokeStyle = color
+    c.lineWidth = 1.6
+    c.stroke()
+  }
+  ramp(left, mid, a, front, blue)
+  ramp(right, mid, b, tail, white)
+  plot(
+    c,
+    [
+      [a, front],
+      [a, mid],
+    ],
+    '#4b6bc4',
+    1.2,
+  )
+  plot(
+    c,
+    [
+      [b, mid],
+      [b, tail],
+    ],
+    '#4b6bc4',
+    1.2,
+  )
+  plot(
+    c,
+    [
+      [a, mid],
+      [b, mid],
+    ],
+    green,
+    1.7,
+  )
+  dot(c, left, mid, 3.3, blue)
+  dot(c, right, mid, 3.3, white)
+  dot(c, a, mid, 3.3, green)
+  dot(c, b, mid, 3.3, green)
+  if (Math.abs(front - mid) > 1) dot(c, a, front, 3.3, blue)
+  if (Math.abs(tail - mid) > 1) dot(c, b, tail, 3.3, white)
+}
+
 export function drawEnvelope(c: Pen, m: DisplayState, now: number) {
   const p = m.patch
-  if (m.shift && m.kind === 'synth') {
+  if (m.kind === 'drum') return drawDrumEnvelope(c, m)
+  if (m.shift) {
     text(c, 'PLAYMODE', 39, 58, 19, blue)
     text(c, p.play, 210, 58, 19, blue, 'left', 91)
     text(c, 'PORTAMENTO', 39, 94, 18, green)

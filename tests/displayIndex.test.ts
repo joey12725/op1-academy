@@ -19,6 +19,7 @@ it('accepts objects you recognize before learning the effect name', () => {
     ['two drumming monkeys', 'Finger'],
     ['piano players', 'Finger · Synth'],
     ['ADSR', 'Envelope'],
+    ['drum envelope', 'Drum · Envelope'],
     ['CWO', 'CWO'],
     ['hexagon', 'Tombola'],
   ]) {

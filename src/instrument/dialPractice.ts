@@ -14,7 +14,14 @@ export function canRehearseDial(movie: Movie) {
   return !!movie.targets && !!movie.request && movie.startValue !== undefined
 }
 
-export function dialQuestion(name: string, i: number) {
+export function dialQuestion(name: string, i: number, voice?: string) {
+  if (name === 'Envelope' && voice === 'drum')
+    return [
+      'Which hit has the sharper first click?',
+      'Which setting brings the whole kit forward?',
+      'How much body can you hear just after the first click?',
+      'How long does the first part of the hit stand out?',
+    ][i]
   const choices: Record<string, string[]> = {
     Envelope: [
       'Which note starts more slowly?',
@@ -101,6 +108,7 @@ export class DialPractice {
     this.question = dialQuestion(
       this.spec.effect && this.spec.screen === 'Master effect' ? this.spec.effect : this.spec.screen,
       this.index,
+      this.voice,
     )
     this.goal = this.fixed(this.want)
     let start = movie.startValue!

@@ -288,7 +288,11 @@ export function SoundLab() {
         <Audition />
         <button
           className="text-link"
-          onClick={() => showRecipe((['synth', 'envelope', 'effect', 'lfo'] as const)[tab])}
+          onClick={() =>
+            showRecipe(
+              drum && tab === 1 ? 'drumEnvelope' : (['synth', 'envelope', 'effect', 'lfo'] as const)[tab],
+            )
+          }
         >
           <BookOpen />
           Show these controls
@@ -299,7 +303,7 @@ export function SoundLab() {
           [
             engineTips[p.engine],
             drum
-              ? 'Change the start, middle and end levels. Try a sharp start with a quiet tail. Region sets how long that shape lasts.'
+              ? 'Keep tapping a drum. Raise blue for a sharper start. Drop white to thin out the body just after the click. Orange changes the timing. Green changes the whole kit.'
               : p.play === 'Poly' && !m.shift
                 ? 'Raise Attack and hold two notes. Raise Release to hear them linger. Shift shows playing style and glide.'
                 : {

@@ -156,6 +156,15 @@ for (const [category, list] of Object.entries(screenGroups)) {
       category,
       index: fold([category, screen, tip, tags, dials].join(' ')),
     })
+    if (screen === 'Envelope')
+      index.push({
+        label: 'Drum · Envelope',
+        tip: 'Shape the start and body of every hit.',
+        spec: { screen, voice: 'drum' },
+        category: 'Sampling',
+        index:
+          'drum sampler d box t2 envelope dynamic region timing attack body release mid gain transient shaper snap',
+      })
     if (screen === 'Finger')
       index.push({
         label: 'Finger · Synth',
@@ -175,7 +184,7 @@ export function searchDisplays(term: string, category = '') {
     .filter(
       (x) => x && !['a', 'the', 'with', 'and', 'on', 'in', 'of', 'screen', 'little', 'playing'].includes(x),
     )
-  return index.filter(
+  const matches = index.filter(
     (card) =>
       (!category || card.category === category) &&
       words.every(
@@ -184,4 +193,7 @@ export function searchDisplays(term: string, category = '') {
           (word.length > 3 && word.endsWith('s') && card.index.includes(word.slice(0, -1))),
       ),
   )
+  if (!words.length) return matches
+  const title = words.join(' ')
+  return matches.sort((a, b) => Number(fold(b.label) === title) - Number(fold(a.label) === title))
 }

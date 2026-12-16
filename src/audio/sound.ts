@@ -1,5 +1,6 @@
 import { modulateVoice, modulationState } from './modulation'
 import { soundingPatch, routeGroup, midiRows } from './targets'
+import { drumResponse, shapeDrum } from './drumDynamics'
 import { ringString, stringKnobs } from './string'
 import { clamp, keyIndex, midiToHz } from '../lib/music'
 import { boxVoice, type Patch } from '../instrument/patches'
@@ -120,7 +121,10 @@ function oneVoice(
   const [attack, decay, sustain, release] = p.adsr.map((n) => n / 99)
   const sources: AudioScheduledSourceNode[] = [],
     detunes: { param: AudioParam; start: number }[] = []
-  const out = gain(c, dest, clamp(velocity) ** 0.7 * (drum ? 0.67 : spread ? 0.086 : 0.345))
+  const drumShape = drum ? drumResponse(p.adsr) : undefined
+  const level = clamp(velocity) ** 0.7 * (drum ? 0.53 : spread ? 0.086 : 0.345)
+  let mid = p.adsr[1]
+  const out = gain(c, dest, level * (drumShape?.overall ?? 1))
   const env = gain(c, out, 0)
   const low = filter(c, env, 'lowpass', Math.max(hz * 4, 17200))
   const bus = gain(c, low)
@@ -515,14 +519,12 @@ function oneVoice(
     transpose.start(at)
     sources.push(transpose)
   }
-  const attackTime = drum ? 0.001 : 0.002 + attack ** 2 * 1.5
-  env.gain.setValueAtTime(0.0001, at)
-  env.gain.linearRampToValueAtTime(drum ? attack : 1, at + attackTime)
-  if (!drum) env.gain.setTargetAtTime(sustain, at + attackTime, 0.013 + decay ** 2 * 1.36)
+  if (drumShape) shapeDrum(env.gain, drumShape, at)
   else {
-    const region = 0.012 + release ** 2 * 0.48
-    env.gain.linearRampToValueAtTime(decay, at + region)
-    env.gain.linearRampToValueAtTime(sustain, at + region * 2.3)
+    const attackTime = 0.002 + attack ** 2 * 1.5
+    env.gain.setValueAtTime(0.0001, at)
+    env.gain.linearRampToValueAtTime(1, at + attackTime)
+    env.gain.setTargetAtTime(sustain, at + attackTime, 0.013 + decay ** 2 * 1.36)
   }
   const lp: { [key: string]: number } = { Pulse: 0, 'Dr Wave': 1, Voltage: 2, Phase: 2 }
   if (type in lp) setters.push((v) => ramp(low.frequency, pitchFilter(v.params[lp[type]] / 99)))
@@ -599,6 +601,10 @@ function oneVoice(
         sources[j].stop(ended)
       }
       v = soundingPatch(v, controller, controller.timeline(now), phaseStart, note, velocity)
+      if (drum && mid !== v.adsr[1]) {
+        mid = v.adsr[1]
+        ramp(out.gain, level * drumResponse(v.adsr).overall)
+      }
       const next = key(v)
       if (timbre !== next) {
         for (const set of setters) set(v)
@@ -639,7 +645,7 @@ function oneVoice(
       if (oneShot && !fast) return
       const t = Math.max(c.currentTime, time)
       if (t >= ended) return
-      const rel = fast ? 0.006 : 0.012 + release ** 2 * 0.94
+      const rel = fast || drum ? 0.006 : 0.012 + release ** 2 * 0.94
       if (t <= at) {
         env.gain.cancelScheduledValues(at)
         env.gain.setValueAtTime(0, at)

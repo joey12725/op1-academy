@@ -159,7 +159,7 @@ export const patches: Record<Voice, Patch[]> = {
         i === 1 || i === 5 ? 'D-Box' : 'Drum',
         n,
         [50 - i * 2, 17 + i * 7, 35 + i * 4, 7 + i * 3],
-        [98, 72, 46, 32],
+        [50, 50, 50, 32],
         i === 5 ? 'Grid' : 'Spring',
         i === 4 || i === 5,
       ),

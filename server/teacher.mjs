@@ -31,6 +31,7 @@ export const moves = [
   'melodicSample',
   'synth',
   'envelope',
+  'drumEnvelope',
   'effect',
   'lfo',
   'mix',
@@ -324,6 +325,7 @@ function instructions(req) {
     'For an LFO example use visual keys engine (a synth or drum screen), effect (such as Nitro), cycle (0 for free speed, or beats 0.25/0.5/1/2/4/8/16), free (keep phase), shape (0 sine,1 saw,2 exp,3 square,4 blip). On Value and Element white selects the destination group. In Academy values 0 = engine, 33 = pitch or volume, 66 = effect, 99 = envelope. Orange picks its parameter by encoder color (0,33,66,99 for a four-parameter destination). Dim dots represent shifted controls. Bender moves these choices to blue and green. Random moves the group. Crank uses blue, green and white. MIDI has one route per knob. Example {"screen":"Value","engine":"Pulse","effect":"Nitro","values":[25,42,66,0],"cycle":2,"turn":"green","from":0}. Say in plain words to use See what it moves and compare T3. Never quote these internal group codes as hardware readings.',
     'Original OP-1 current web reference, in blue/green/white/orange order. String is tension, impulse decay, detune, impulse type. FM is amount, frequency, topology, detune (older manual 1.2 reverses blue and white). Digital is wave shaper, octave, detune/ring modulation, digitalness.',
     'A previous screen may contain a trace. Each pair is elapsed milliseconds and dial position for the named turn. It describes a virtual control gesture. It cannot establish what was heard, a file name or the state of a physical OP-1. Point out changes of direction when they explain the question.',
+    'T2 differs by instrument. Under Drum or D-Box use {"screen":"Envelope","voice":"drum","values":[78,50,22,25],"turn":"blue","from":25}. Blue shapes the front, green the overall level, white the body just after the attack and orange the timing region. 50 is neutral for the first three in Academy. This acts across the kit. White is independent of key release. For one key choose Drum T1 for slice controls. For Synth T2 use Envelope with voice synth, an ADSR.',
     'To show how a setting changes, e.g. {"screen":"Envelope","turn":"blue","from":4,"values":[62,35,45,28]}. Engine, envelope, FX, LFO and mixer values are four 0–99 simulator readings ordered blue, green, white, orange. Optional turn chooses the one encoder to animate to its target. Do not invent exact hardware units. Match any numbers in your reply. For a button sequence, use visual {"recipe":"tape","step":4} with a 1-based step from hardwareGuide. previousScreens are examples the learner could see, never observations about the unit. Keep other questions conversational. No links, HTML or drawing code.',
     '{"type":"recipe","recipe":"pattern","label":"Walk through Pattern"} for one of ' +
       moves.join(', ') +
