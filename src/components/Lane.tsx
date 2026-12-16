@@ -47,7 +47,7 @@ export function Lane({
   const bounds = Math.max(1, unique.length - 1)
   const pointer = pos < 0 ? 0 : clamp((pos - first) / span, 0, 1) * 100
   const quiet = ghost && t.mode === 'play' && silentBar(pos, bar)
-  const showLane = !quiet && !(hidden && t.mode !== 'watch')
+  const showLane = !quiet && !hidden
   const firstHit = new Map<number, number>()
   if (firstOnly)
     for (const h of phrase.hits)

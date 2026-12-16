@@ -82,7 +82,13 @@ export function BandPlayer({
         src={url}
         ref={player}
         preload="metadata"
-        aria-label={withBand ? 'Your recording with song tracks' : 'Your recording alone'}
+        aria-label={
+          withBand
+            ? take.meta.band?.home
+              ? 'Your hook with the bass and beat'
+              : 'Your recording with song tracks'
+            : 'Your recording alone'
+        }
         onPlay={(e) => onPlay(e.currentTarget)}
         onLoadedMetadata={(e) => {
           if (resume.current === undefined || !url || e.currentTarget.currentSrc !== url) return

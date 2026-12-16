@@ -33,6 +33,8 @@ import { playableHands } from '../lib/handPlan'
 import { flatModel } from './flat'
 
 export type Guidance = {
+  palette?: number[]
+  blind?: boolean
   rehearsal?: {
     key: string
     title: string
@@ -77,12 +79,21 @@ export function sceneState(g: Guidance, hands: boolean, t: number, camera: typeo
     style = useVisual.getState()
   const cues: Gesture[] = []
   if (m.shift) pressed.add('shift')
-  if (g.keys || g.allLabels) {
+  if (!g.blind && (g.keys || g.allLabels)) {
     for (let i = 0; i < 24; i++)
       marks.set(i, {
         label: g.keys ? shortcutKeys[i] : shortLabel(i + LOW, voice),
         color: [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23].includes(i) ? '#f7f7f5' : '#24252a',
       })
+  }
+  if (!g.hide && !g.move && g.palette) {
+    for (const note of g.palette) {
+      const i = keyIndex(note)
+      marks.set(i, {
+        label: g.keys ? shortcutKeys[i] : shortLabel(note, voice),
+        color: colorFor(note, voice),
+      })
+    }
   }
   if (!g.hide && g.phrase && !g.move) {
     const fingered = hands ? playableHands(g.phrase).hits : g.phrase.hits
@@ -150,7 +161,7 @@ export function sceneState(g: Guidance, hands: boolean, t: number, camera: typeo
       marks.set(i, { color: '#f7f7f5', ...existing, label: String(bank + 1) })
     }
   }
-  if (style.notes) {
+  if (style.notes && !g.blind) {
     for (let i = 0; i < 24; i++) {
       const note = LOW + i + m.octave * 12
       const name = noteName(note, style.octaves)

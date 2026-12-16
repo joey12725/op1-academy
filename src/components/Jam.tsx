@@ -156,7 +156,14 @@ function JamStage() {
   const [offset, setOffset] = useState(0)
   const triggers = t.options?.triggers
   const audition = t.options?.audition ? t.phrase : undefined
+  const cap = useCapture()
+  const overBeat = jam === 'hands' && t.mode === 'jam' && t.options?.loop && t.options.grid && !cap.busy
   const guided = !audition && jamPhrase && t.mode !== 'jam' && !triggers
+  const jamNotes = useUI((s) => s.jamNotes)
+  const palette =
+    jam === 'hands' && !audition && !triggers
+      ? (jamNotes ?? (t.mode === 'jam' ? jamPhrase?.hits.map((h) => h.note) : undefined))
+      : undefined
   const active = useUI((s) => s.showArrangerKeys ?? false),
     show = (v: boolean) => ui({ showArrangerKeys: v })
   useEffect(() => {
@@ -183,6 +190,8 @@ function JamStage() {
             playing: !!triggers || t.mode === 'watch' || t.mode === 'play',
             targets: t.mode === 'wait' ? t.expected : undefined,
             hide: !audition && !triggers && jamHidden,
+            palette,
+            blind: !audition && !triggers && !!jamHidden,
             mistake: t.options?.mistake,
             ...recipeGuide(recipe, step),
           }}
@@ -257,7 +266,7 @@ function JamStage() {
             score={t.phrase === jamPhrase ? t.score : undefined}
           />
           <div className="row wrap">
-            {t.live ? (
+            {t.live && !overBeat ? (
               <button className="btn ink small" onClick={() => t.stop()}>
                 <Square />
                 Stop
@@ -305,6 +314,7 @@ function JamToolbar() {
   const c = useCapture(),
     intent = useUI((s) => s.jamIntent),
     input = useBook((s) => s.preferences.audioId)
+  const hook = useUI((s) => s.jam === 'hands' && s.jamHook)
   const includeBacking = useDesk((s) => s.includeBacking)
   const w = useUI((s) => s.workshop)
   const lesson = w ? lessonById(w.id) : undefined
@@ -312,7 +322,8 @@ function JamToolbar() {
     stopSpeech()
     engine.start()
     if (c.recording) {
-      void c.finish()
+      if (c.options?.guide === 'Three notes') transport.stop()
+      else void c.finish()
       return
     }
     if (c.preview) {
@@ -341,27 +352,31 @@ function JamToolbar() {
   return (
     <div className="jam-tools between wrap">
       <div className="row wrap">
-        <button
-          className={'btn small ' + (c.recording ? 'danger' : 'ink')}
-          onClick={record}
-          disabled={c.busy && !c.recording}
-        >
-          {c.recording ? (
-            <>
-              <Square />
-              Stop take
-            </>
-          ) : c.preview ? (
-            'Review take'
-          ) : (
-            <>
-              <span className="rec-dot" />
-              Record
-            </>
-          )}
-        </button>
+        {hook && !c.busy && !c.preview ? (
+          <span className="small">Four-bar hook</span>
+        ) : (
+          <button
+            className={'btn small ' + (c.recording ? 'danger' : 'ink')}
+            onClick={record}
+            disabled={c.busy && !c.recording}
+          >
+            {c.recording ? (
+              <>
+                <Square />
+                Stop take
+              </>
+            ) : c.preview ? (
+              'Review take'
+            ) : (
+              <>
+                <span className="rec-dot" />
+                Record
+              </>
+            )}
+          </button>
+        )}
         <RecordingBar />
-        {!c.busy && (
+        {!hook && !c.busy && (
           <label className="check small">
             <input
               type="checkbox"
@@ -393,6 +408,7 @@ function JamToolbar() {
 }
 export function Jam() {
   const trade = useUI((s) => s.trade)
+  const hook = useUI((s) => s.jam === 'hands' && s.jamHook)
   const jam = useUI((s) => s.jam),
     intent = useUI((s) => s.jamIntent)
   const c = useCapture()
@@ -456,7 +472,11 @@ export function Jam() {
                 </button>
               </div>
             </div>
-            <p>{step}</p>
+            <p>
+              {hook
+                ? 'Use three keys to write a hook. Take it back to your lesson and keep the ending you like.'
+                : step}
+            </p>
             {jam !== lab.tool && (
               <button className="text-link" onClick={() => jumpTo(lab.tool)}>
                 Return to {lab.label}
@@ -497,31 +517,37 @@ export function Jam() {
       </div>
       <Coach
         intro={
-          trade
-            ? 'Try keeping the opening and changing the last sound.'
-            : l
-              ? l.idea
-              : jam === 'arrange'
-                ? 'Where do you want the listener to lean in?'
-                : 'What do you feel like making?'
+          hook
+            ? 'Can you hum your idea after the keys go quiet?'
+            : trade
+              ? 'Try keeping the opening and changing the last sound.'
+              : l
+                ? l.idea
+                : jam === 'arrange'
+                  ? 'Where do you want the listener to lean in?'
+                  : 'What do you feel like making?'
         }
         tip={
-          lab
-            ? lab.prompt
-            : jam === 'arrange'
-              ? 'Take one sound away, play something new, then listen for what made the return feel different.'
-              : 'I’ll stay quiet while you play. Record a take if you want me to hear it.'
+          hook
+            ? 'Play the same short rhythm three times. Change only the fourth bar. Send a take when you want a second pair of ears.'
+            : lab
+              ? lab.prompt
+              : jam === 'arrange'
+                ? 'Take one sound away, play something new, then listen for what made the return feel different.'
+                : 'I’ll stay quiet while you play. Record a take if you want me to hear it.'
         }
         recipe={
-          l
-            ? l.recipe
-            : jam === 'sample'
-              ? 'sample'
-              : jam === 'sequence'
-                ? 'endless'
-                : jam === 'arrange'
-                  ? 'edit'
-                  : 'welcome'
+          hook
+            ? 'endless'
+            : l
+              ? l.recipe
+              : jam === 'sample'
+                ? 'sample'
+                : jam === 'sequence'
+                  ? 'endless'
+                  : jam === 'arrange'
+                    ? 'edit'
+                    : 'welcome'
         }
       >
         <label className="field small">

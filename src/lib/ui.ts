@@ -77,6 +77,9 @@ type UI = {
   arrangeLesson?: string
   inspiration?: { move: string; prompt: string; clip: string }
   showArrangerKeys?: boolean
+  jamHook?: boolean
+  jamNotes?: number[]
+  jamDrums?: boolean
   jamHidden?: boolean
   jamIntent?: string
   jamContext?: Record<string, unknown>
@@ -149,6 +152,9 @@ export function navigate(page: Page, patch: Partial<UI> = {}) {
     custom: undefined,
     jamPhrase: undefined,
     jamHidden: false,
+    jamNotes: undefined,
+    jamHook: false,
+    jamDrums: undefined,
     jamContext: undefined,
     offer: undefined,
     arrangeImport: undefined,

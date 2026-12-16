@@ -1179,3 +1179,49 @@ kbd {
 .message-coach .same-key {
   margin-top: 8px;
 }
+.home-bars,
+.hook-keys {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.home-bars strong {
+  margin-right: 8px;
+}
+.home-bars span {
+  flex: 1;
+  background: #edeee9;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 9px 3px;
+  text-align: center;
+}
+.home-bars span small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.home-bars .now {
+  background: #ffcf47;
+  color: #25251f;
+}
+.hook-keys .key-tint {
+  background: #fff;
+  min-width: 28px;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  box-shadow: 0 2px 0 currentColor;
+  text-align: center;
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.home-comparison {
+  padding: 14px;
+  background: #f1f4ec;
+  border-radius: 14px;
+}
+.home-comparison select {
+  max-width: 100%;
+}

@@ -29,6 +29,7 @@ export type Evidence = {
   reflection?: string
 }
 export type Accompaniment = {
+  home?: number
   song?: import('../lessons/band').BandSettings
   backing: 'off' | 'drums' | 'bass' | 'both' | 'chords'
   genre: number

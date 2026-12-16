@@ -21,6 +21,12 @@ There is no deadline, lock or streak. The project order is a suggestion. Return 
 
 **Melody.** A melody is a line of pitches with a rhythm you can recognize. Tap a four-hit rhythm on C, leaving one gap. Put two hits on D or E. Keep the timing exactly the same. Try one version ending on D, then another ending on C. Which sounds like a question? Can you sing your answer with the keyboard hidden? Listen alone, then choose the chord backing. A two-bar phrase now ends over G, where D belongs to the chord and C can keep you waiting for the next downbeat. Try both and name what you hear.
 
+**Three notes, two homes.** Open **Jam → Scales → Make a hook**, or enter from **Make it yours** in the melody lessons. Hum the three notes. Tap a short rhythm on A, then add C and D. Play it in bar 1, repeat it in bars 2 and 3, then land on one key by beat 3 of bar 4. Hold that key.
+
+**Record & save 4 bars** puts your part in My takes on this device. Listen to that same performance over low A and low D, with the same beat. Choose which ending feels more settled. Try a second take over D and keep the rhythm. Can you make the ending feel less settled by changing just one note? On another visit choose **Try different keys** and make a hook before revealing the keys.
+
+With MIDI or virtual key presses, **Build on a grid → Use my first bar** places the pitches from your first played bar on the nearest half beats. You can restore the previous grid. With audio alone, enter your rhythm by ear. Send both bars to Endless and try the first C to hear the entered pitches. See the [original OP-1 sequencer manual](https://teenage.engineering/guides/op-1/original/sequencers) for the hardware controls.
+
 **Sampling.** Record a sentence. Find a consonant that behaves like a kick, a hiss for a hat and a vowel that will hold a pitch. Make a beat in which nobody can hear a word. Bring back one recognizable syllable on a strong beat. On the next visit, use the same idea on a kitchen object.
 
 **A drop.** Make two versions of the return, one after half a beat of silence, one after a longer gap. Keep the entry and listening level fixed. Try a low note that ends before the kick returns. If a silence feels too long, play a tiny pickup leading back in.

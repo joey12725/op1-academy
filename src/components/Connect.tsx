@@ -295,7 +295,7 @@ function MidiSetup() {
               />
               <Toggle
                 title="Send backing notes to hardware"
-                description="Use with a matching sound. For drums under a live synth line, keep the drum backing in the browser."
+                description="Match the OP-1 to the on-screen mode. In Synth only pitched backing goes out. In Drum only drum notes go out. The other part plays here."
                 active={p.backing}
                 change={(backing) => b.configure({ backing })}
               />

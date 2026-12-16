@@ -1,4 +1,5 @@
 import type { TakeMeta } from '../lib/progress'
+import { homeBand } from '../course/homes'
 import { runBand } from './runBand'
 import { songBand, type SongBand } from './band'
 import type { PersonalStudy } from './types'
@@ -8,6 +9,8 @@ import type { PersonalStudy } from './types'
 export function recordedBand(t: TakeMeta, lesson?: PersonalStudy): SongBand | undefined {
   if (t.performance)
     return t.downbeat !== undefined && !t.includesBacking && t.bpm ? runBand(t.performance) : undefined
+  if (t.band?.home && t.downbeat !== undefined && !t.includesBacking && t.bpm)
+    return homeBand([t.band.home], t.band.grid)
   const settings = t.band?.song
   const tracks = lesson?.source.companions
   if (

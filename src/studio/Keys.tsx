@@ -16,7 +16,7 @@ import {
 } from '../lib/music'
 import { currentNames, useNoteNames } from '../instrument/noteNames'
 import { MediaPlayer, useSavedTake } from '../components/Takes'
-import { echoPhrase, firstOccupiedBar } from '../course/invention'
+import { echoPhrase, firstOccupiedBar, echoedPitches } from '../course/invention'
 import {
   genres,
   drums,
@@ -38,7 +38,8 @@ import { useTransport, transport } from '../lib/transport'
 import { stopSpeech } from '../lib/teacher'
 import { feedback, type Score } from '../lib/scoring'
 import { Lane, TimingReport } from '../components/Lane'
-import { playJamPhrase } from './state'
+import { playJamPhrase, scaleGroove, makeHook } from './state'
+import { TwoHomes } from './TwoHomes'
 export function chordPhrase(
   root: number,
   name: string,
@@ -72,8 +73,10 @@ export function chordPhrase(
 }
 const presets = ['Scale', 'Chord', 'Short phrase'] as const
 export function KeysLab() {
+  const hook = useUI((s) => s.jamHook)
   const { noteName } = useNoteNames()
   const [mode, setMode] = useState<(typeof presets)[number]>('Scale')
+  const jamDrums = useUI((s) => s.jamDrums)
   const [root, setRoot] = useState(60),
     [side, setSide] = useState<Side>('R')
   const [scale, setScale] = useState('Major'),
@@ -83,6 +86,7 @@ export function KeysLab() {
     [fragment, setFragment] = useState(0)
   const t = useTransport(),
     v = useVisual()
+  const demonstrating = t.live && t.mode !== 'jam'
   const examples = ['Question & answer', 'Thumb under', 'Swap 3 → 1', 'Two hands']
   const phrase = useMemo<Phrase>(() => {
     if (mode === 'Scale') return scalePhrase(root, scale, side)
@@ -101,28 +105,40 @@ export function KeysLab() {
       ui({ jamPhrase: phrase, jamHidden: false })
       machine.mode('synth', true)
       stopSpeech()
-      t.start({ mode: 'watch', phrase: next, bpm: machine.tempo, mistake: true })
+      t.start({
+        mode: 'watch',
+        phrase: next,
+        bpm: machine.tempo,
+        mistake: true,
+        ...(jamDrums ? scaleGroove() : {}),
+      })
       return
     }
     if (demo) playJamPhrase(phrase)
     else {
-      t.stop()
+      if (t.mode !== 'jam') t.stop()
       machine.mode('synth', true)
       ui({ jamPhrase: phrase, jamHidden: false, recipe: undefined })
     }
   }
   useEffect(() => {
+    if (hook) return
     show()
     return () => {
       if (transport.mode !== 'jam') transport.stop()
     }
-  }, [phrase])
+  }, [phrase, hook])
+  if (hook) return <TwoHomes />
   const keys = mode === 'Scale' ? phrase.hits.slice(0, scales[scale].length) : phrase.hits
   const name = (n: number) => noteName(n, false)
   return (
     <div className="stack">
       <div className="between wrap">
         <div className="segmented">
+          <button onClick={() => makeHook()}>
+            <Music />
+            Make a hook
+          </button>
           {presets.map((type) => (
             <button key={type} className={mode === type ? 'selected' : ''} onClick={() => setMode(type)}>
               {type}
@@ -246,8 +262,8 @@ export function KeysLab() {
               ][fragment]}
       </p>
       <div className="row wrap">
-        <button className="btn small ink" onClick={() => (t.live ? t.stop() : show(true))}>
-          {t.live ? (
+        <button className="btn small ink" onClick={() => (demonstrating ? t.stop() : show(true))}>
+          {demonstrating ? (
             <>
               <Square />
               Stop
@@ -259,6 +275,40 @@ export function KeysLab() {
             </>
           )}
         </button>
+        <button
+          type="button"
+          className={'chip' + (t.mode === 'jam' ? ' on' : '')}
+          aria-pressed={t.mode === 'jam'}
+          disabled={t.live && t.mode !== 'jam'}
+          onClick={() => {
+            if (t.mode === 'jam') {
+              t.stop()
+              return
+            }
+            stopSpeech()
+            ui({ jamDrums: true })
+            t.start({
+              mode: 'jam',
+              bpm: machine.tempo,
+              loop: true,
+              phrase: { kind: 'synth', beats: 32, hits: [] },
+              ...scaleGroove(),
+            })
+          }}
+        >
+          {t.mode === 'jam' ? 'Stop beat' : 'Jam over my beat'}
+        </button>
+        {t.mode !== 'jam' && (
+          <label className="small check">
+            <input
+              type="checkbox"
+              checked={!!jamDrums}
+              disabled={t.live}
+              onChange={(e) => ui({ jamDrums: e.target.checked })}
+            />
+            Drums in demos and practice
+          </label>
+        )}
         <button className="chip" onClick={() => show(true, true)}>
           {mode === 'Chord' && !broken
             ? 'Compare a rolled chord'
@@ -424,6 +474,7 @@ export function EarLab() {
   const [answered, mark] = useState<number>(),
     [played, setPlayed] = useState(false)
   const [result, setResult] = useState<Score>()
+  const [echoed, heardLine] = useState<boolean>()
   const [revealed, reveal] = useState(false)
   const t = useTransport(),
     echo = index >= 6
@@ -439,6 +490,7 @@ export function EarLab() {
     setPlayed(false)
     reveal(false)
     setResult(undefined)
+    heardLine(undefined)
     setOffset(0)
   }
   const play = (show = false) => {
@@ -468,7 +520,9 @@ export function EarLab() {
       count: 4,
       onEnd: (score) => {
         if (score) {
-          record(score.steady >= score.total * 0.8 && score.extra === 0)
+          const copied = echoedPitches(q.phrase, t.played)
+          heardLine(copied)
+          if (t.played.length) record(copied ?? (score.steady >= score.total * 0.8 && score.extra === 0))
           setResult(score)
         }
       },
@@ -578,8 +632,19 @@ export function EarLab() {
           </div>
           {echo && result && !t.live && (
             <>
+              {echoed !== undefined && (
+                <p className="small">
+                  {echoed
+                    ? 'You found the notes in order.'
+                    : 'Hum it again and try the order of the notes slowly.'}
+                </p>
+              )}
               <TimingReport score={result} />
-              <p className="small">{feedback(result, q.phrase, 0, !revealed).text}</p>
+              <p className="small">
+                {echoed && result.steady < result.total
+                  ? 'Keep those pitches. Clap only the rhythm, then put the notes back.'
+                  : feedback(result, q.phrase, 0, !revealed).text}
+              </p>
             </>
           )}
           {echo && t.mode === 'play' && !revealed && <Lane phrase={q.phrase} hidden />}

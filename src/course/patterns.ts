@@ -341,19 +341,39 @@ export const phraseFromTake = (
   take: {
     bpm: number
     kind: 'synth' | 'drum'
-    notes: { note: number; time: number; length: number; velocity: number }[]
+    downbeat?: number
+    latencyMs?: number
+    notes: {
+      note: number
+      time: number
+      length: number
+      velocity: number
+      heldAtStart?: boolean
+      origin?: string
+    }[]
   },
   limit = 16,
 ): Phrase => {
+  // The dry recording starts just before the downbeat. Use the same time
+  // origin as the player's counted take and keep deliberate rests.
   const unit = take.bpm / 60
   const hits = take.notes
-    .filter((n) => n.time * unit < limit && n.note >= LOW && n.note <= LOW + 23)
-    .map((n) => ({
-      note: n.note,
-      beat: n.time * unit,
-      length: clamp(n.length * unit, 0.08, 4),
-      velocity: n.velocity,
-    }))
+    .flatMap((n) => {
+      if (n.heldAtStart || n.note < LOW || n.note > LOW + 23) return []
+      const offset = n.origin === 'seq' ? 0 : (take.latencyMs ?? 0) / 1000
+      const seconds = n.time - (take.downbeat ?? 0) - offset
+      const beat = Math.max(0, seconds) * unit
+      if (seconds < -0.12 || beat >= limit) return []
+      return [
+        {
+          note: n.note,
+          beat,
+          length: Math.min(limit - beat, clamp(n.length * unit, 0.08, 4)),
+          velocity: n.velocity,
+        },
+      ]
+    })
+    .sort((a, b) => a.beat - b.beat)
   return {
     kind: take.kind,
     hits,

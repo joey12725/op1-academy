@@ -1,27 +1,42 @@
-import { useState } from 'react'
+import { makeHook } from '../studio/state'
+import { read, write } from '../lib/storage'
+import { useEffect, useState } from 'react'
 import { ArrowRight, ChevronDown, Drum, Headphones, Music2, Play, Square } from 'lucide-react'
 import type { Lesson } from '../course/course'
-import { firstRhythm, melody, rhythmFromLine, tapRhythm, twoEndings, writePitch } from '../course/invention'
+import {
+  hookGrid,
+  savedIdea,
+  ideaKeys,
+  melody,
+  rhythmFromLine,
+  tapRhythm,
+  twoEndings,
+  writePitch,
+} from '../course/invention'
 import { phraseFromTake } from '../course/patterns'
 import { useCapture } from '../audio/record'
 import { engine } from '../audio/engine'
 import { machine } from '../instrument/machine'
 import { stopSpeech } from '../lib/teacher'
-import { useTransport, transport, type Backing } from '../lib/transport'
-import type { TakeMeta } from '../lib/progress'
+import { useTransport, transport } from '../lib/transport'
+import type { TakeMeta, Accompaniment } from '../lib/progress'
 import { ui } from '../lib/ui'
 import { colorFor, type Phrase } from '../lib/music'
 import { useNoteNames } from '../instrument/noteNames'
 import { MediaPlayer, useSavedTake } from './Takes'
 
-type Accompaniment = { backing: Backing; genre: number; song?: import('../lessons/band').BandSettings }
 function playIdea(phrase: Phrase, band: Accompaniment, bpm = machine.tempo, practice = false) {
   if (transport.live) transport.stop()
   if (!phrase.hits.length) return
   stopSpeech()
   if (machine.running) machine.endSeq()
   if (machine.kind !== phrase.kind) machine.mode(phrase.kind)
-  ui({ timer: true, recipe: undefined, custom: undefined })
+  ui({
+    timer: true,
+    recipe: undefined,
+    custom: undefined,
+    ...(band.home ? { jamPhrase: phrase, jamHidden: false, jamNotes: undefined } : {}),
+  })
   transport.start({ mode: practice ? 'play' : 'watch', count: practice ? 4 : 0, phrase, bpm, ...band })
 }
 
@@ -45,7 +60,7 @@ export function Invention({
   const { take, error } = useSavedTake(audio && !preview ? last : undefined)
   const source = preview?.meta ?? last
   const own = source ? phraseFromTake(source) : undefined
-  const compose = ['p4-1', 'p4-2', 'p4-3', 'p4-5'].includes(lesson.id)
+  const compose = ['p4-1', 'p4-2', 'p4-3', 'p4-4', 'p4-5', 'p4-6'].includes(lesson.id)
   const [show, select] = useState(['p4-1', 'p4-3'].includes(lesson.id))
   return (
     <div className="invention stack">
@@ -97,6 +112,13 @@ export function Invention({
             <ChevronDown />
           </button>
         )}
+        {compose && (
+          <button className="text-link" disabled={c.busy || t.live} onClick={() => makeHook(lesson)}>
+            <Headphones />
+            Three notes, two homes
+            <ArrowRight />
+          </button>
+        )}
         {buildBeat && (
           <button className="text-link" disabled={c.busy || t.live} onClick={buildBeat}>
             <Drum />
@@ -114,6 +136,8 @@ export function Invention({
       {compose && (
         <div hidden={!show}>
           <TwoEndings
+            id={lesson.id}
+            keys={ideaKeys(lesson.id)}
             source={own}
             band={band}
             close={() => {
@@ -127,12 +151,33 @@ export function Invention({
   )
 }
 
-function TwoEndings({ source, band, close }: { source?: Phrase; band: Accompaniment; close: () => void }) {
+export function TwoEndings({
+  source,
+  band,
+  close,
+  keys,
+  id,
+  send,
+}: {
+  source?: Phrase
+  band: Accompaniment
+  close: () => void
+  keys: number[]
+  id: string
+  send?: (phrase: Phrase) => void
+}) {
   const { noteName } = useNoteNames()
-  const [stage, step] = useState(0)
-  const [cells, publish] = useState(firstRhythm)
-  const [ending, choose] = useState(60)
-  const [heard, remember] = useState<number[]>([])
+  const storeKey = 'two-endings.' + id
+  const [draft] = useState(() => savedIdea(read(storeKey, null), keys))
+  const [previous, backup] = useState<typeof draft>()
+  const fromKeys = source && send ? hookGrid(source, keys) : undefined
+  const [stage, step] = useState(draft.stage)
+  const [cells, publish] = useState(draft.cells)
+  const [ending, choose] = useState(draft.ending)
+  const [heard, remember] = useState<number[]>(draft.heard)
+  useEffect(() => {
+    write(storeKey, { cells, stage, ending, heard })
+  }, [storeKey, cells, stage, ending, heard])
   const [message, say] = useState('')
   const t = useTransport(),
     cap = useCapture()
@@ -141,22 +186,37 @@ function TwoEndings({ source, band, close }: { source?: Phrase; band: Accompanim
   const count = cells.filter(Boolean).length
   const playing = t.live && t.beat >= 0 && (tapping || t.mode === 'watch' || t.mode === 'play')
   const first = stage === 3 && playing && t.phrase?.beats === 8 && t.beat < 4
-  const lastPitch = first ? (ending === 60 ? 62 : 60) : ending
+  const root = keys[0],
+    name = (n: number) => noteName(n, false)
+  const rhythm = cells.map((n) => (n ? root : 0))
+  const last = cells.findLastIndex(Boolean)
+  const original = cells[last] ?? root
+  const final = ending ?? original
+  const both = twoEndings(cells, final, original)
   const displayed =
-    stage >= 2 ? cells.map((n, k) => (k === cells.findLastIndex(Boolean) ? lastPitch : n)) : cells
+    stage === 0 ? rhythm : stage >= 2 && !first ? cells.map((n, k) => (k === last ? final : n)) : cells
   const steps = ['Rhythm', 'Pitch', 'Ending', 'Play it']
   const prompt = [
-    'Tap a few notes on C. Leave a gap. Edit the squares or play one bar after four clicks. Each “&” is halfway between beats.',
-    'Tap two of your notes to raise them to D or E. The rhythm stays the same. Sing the new shape.',
-    'Change only the last note. Listen to both. Which feels ready to stop? Choose the ending you like.',
-    'Play your rhythm twice. End the first bar on ' +
-      (ending === 60 ? 'D' : 'C') +
-      ' and the second on ' +
-      noteName(ending, false) +
-      '. Try it with the lights, then record your own version.',
+    'Tap a few notes on ' +
+      name(root) +
+      '. Leave a gap. Edit the squares or play a bar after four clicks. Each “&” is halfway between beats.',
+    'Tap a colored square to cycle through ' +
+      keys.map(name).join(', ') +
+      '. Change two pitches. Sing the new shape.',
+    'Your first bar ends on ' +
+      name(original) +
+      '. Listen to two possible answers. Choose the one you like.',
+    'Keep the first bar. ' +
+      (original === final
+        ? 'Repeat it exactly, then try a different touch.'
+        : final
+          ? 'End the second on ' + name(final) + ' instead of ' + name(original) + '.'
+          : 'Leave the final hit out the second time.') +
+      ' Play it with the lights, then by ear.',
   ][stage]
   const change = (pattern: number[]) => {
     publish(pattern)
+    choose(undefined)
     remember([])
     say('')
   }
@@ -180,7 +240,7 @@ function TwoEndings({ source, band, close }: { source?: Phrase; band: Accompanim
       onTap: (beat) => {
         if (beat >= -0.2 && beat < 4) {
           beats.push(beat)
-          change(tapRhythm(beats))
+          change(tapRhythm(beats, root).map((n, k) => (n ? cells[k] || root : 0)))
         }
       },
       onEnd: () =>
@@ -205,6 +265,46 @@ function TwoEndings({ source, band, close }: { source?: Phrase; band: Accompanim
         </span>
       </div>
       <p className="small">{prompt}</p>
+      {fromKeys && (
+        <div className="row wrap">
+          <button
+            className="chip"
+            disabled={blocked}
+            onClick={() => {
+              backup({ cells, stage, ending, heard })
+              change(fromKeys.cells)
+              step(1)
+              say(
+                'Your bar ' +
+                  fromKeys.bar +
+                  ', rounded to half beats.' +
+                  (fromKeys.omitted
+                    ? ' Left out ' + fromKeys.omitted + ' outside the three keys or sharing a square.'
+                    : '') +
+                  ' Your recording is unchanged.',
+              )
+            }}
+          >
+            Use my first bar
+          </button>
+          {previous && (
+            <button
+              className="text-link"
+              disabled={blocked}
+              onClick={() => {
+                publish(previous.cells)
+                step(previous.stage)
+                choose(previous.ending)
+                remember(previous.heard)
+                backup(undefined)
+                say('')
+              }}
+            >
+              Restore grid
+            </button>
+          )}
+        </div>
+      )}
       {stage >= 2 && band.backing === 'chords' && (
         <p className="small">
           Chords change every two beats. The first bar ends over A minor and the second over G. A C can feel
@@ -220,9 +320,12 @@ function TwoEndings({ source, band, close }: { source?: Phrase; band: Accompanim
             style={note ? { backgroundColor: colorFor(note, 'synth') + '44' } : undefined}
             disabled={blocked || stage > 1 || (stage === 1 && !note)}
             onClick={() => {
-              const next = writePitch(cells, i, stage)
+              const next = writePitch(cells, i, stage, keys)
               change(next)
-              if (next[i]) engine.play('idea', next[i], 0.8, undefined, 0.23, 'chord')
+              if (next[i]) {
+                if (machine.kind !== 'synth') machine.mode('synth', true)
+                engine.play('idea', next[i], 0.8, undefined, 0.23)
+              }
             }}
           >
             <small>{i % 2 ? '&' : i / 2 + 1}</small>
@@ -246,8 +349,12 @@ function TwoEndings({ source, band, close }: { source?: Phrase; band: Accompanim
                     ? 'Count ' + Math.ceil(-t.beat)
                     : 'Tap now · ' + (Math.floor(t.beat) + 1)}
               </button>
-              {!!source?.hits.length && (
-                <button className="chip" disabled={blocked} onClick={() => change(rhythmFromLine(source))}>
+              {!send && !!source?.hits.length && (
+                <button
+                  className="chip"
+                  disabled={blocked}
+                  onClick={() => change(rhythmFromLine(source, root))}
+                >
                   Use my first bar
                 </button>
               )}
@@ -257,13 +364,13 @@ function TwoEndings({ source, band, close }: { source?: Phrase; band: Accompanim
             <button
               className="chip"
               disabled={blocked || !count}
-              onClick={() => playIdea(melody(cells), band)}
+              onClick={() => playIdea(melody(stage === 0 ? rhythm : cells), band)}
             >
               <Play />
               Hear it
             </button>
           ) : stage === 2 ? (
-            [62, 60].map((n) => (
+            [...keys, 0].map((n) => (
               <button
                 key={n}
                 className={'chip' + (heard.length && ending === n ? ' on' : '')}
@@ -272,16 +379,12 @@ function TwoEndings({ source, band, close }: { source?: Phrase; band: Accompanim
                 onClick={() => hear(n)}
               >
                 <Play />
-                End on {noteName(n, false)}
+                {n ? 'End on ' + name(n) : 'Leave a gap'}
               </button>
             ))
           ) : (
             <>
-              <button
-                className="chip"
-                disabled={blocked}
-                onClick={() => playIdea(twoEndings(cells, ending), band)}
-              >
+              <button className="chip" disabled={blocked} onClick={() => playIdea(both, band)}>
                 <Play />
                 Hear both bars
               </button>
@@ -294,13 +397,18 @@ function TwoEndings({ source, band, close }: { source?: Phrase; band: Accompanim
                 <button
                   className="chip"
                   disabled={blocked}
-                  onClick={() => playIdea(twoEndings(cells, ending), band, machine.tempo, true)}
+                  onClick={() => playIdea(both, band, machine.tempo, true)}
                 >
                   Practice my two bars
                 </button>
               )}
+              {send && (
+                <button type="button" className="chip" disabled={blocked} onClick={() => send(both)}>
+                  Send to Endless
+                </button>
+              )}
               <button className="chip" disabled={blocked} onClick={close}>
-                Close &amp; record
+                {send ? 'Back to playing' : 'Close & record'}
               </button>
             </>
           )}
@@ -311,7 +419,6 @@ function TwoEndings({ source, band, close }: { source?: Phrase; band: Accompanim
               className="text-link"
               disabled={blocked}
               onClick={() => {
-                if (stage === 1) change(cells.map((n) => (n ? 60 : 0)))
                 step(stage - 1)
               }}
             >
@@ -333,6 +440,12 @@ function TwoEndings({ source, band, close }: { source?: Phrase; band: Accompanim
           )}
         </div>
       </div>
+      {stage === 3 && (
+        <span className="small">
+          This idea stays here for next time.{' '}
+          {send ? 'Endless uses 16 steps at 1/8.' : 'Use Record take to capture yourself playing it.'}
+        </span>
+      )}
       {count < 2 && !tapping && <span className="micro">Add at least two hits to make a shape.</span>}
     </section>
   )

@@ -273,7 +273,7 @@ function Study({
   const demo = t.mode === 'watch'
   const game = t.mode === 'play' || t.mode === 'wait'
   const faded = t.options?.maxPasses === 4 && t.mode === 'play'
-  const hints = demo || t.mode === 'wait' ? 'full' : prompts(hidden, one, faded, t.passes)
+  const hints = t.mode === 'wait' || (demo && mistake) ? 'full' : prompts(hidden, one, faded, t.passes)
   const quiet = ghost && t.mode === 'play' && silentBar(t.beat, grid.bar)
   const resultAdvice = score ? feedback(score, phrase, tries - 1, lastEar) : undefined
   const response =
@@ -642,6 +642,7 @@ function Study({
     targets: t.mode === 'wait' ? t.expected : undefined,
     mistake: mistake || t.options?.mistake,
     onlyFirst: hints === 'one',
+    blind: hints === 'ear' && stage < 2,
     hide:
       hints === 'ear' || quiet || (hints === 'one' && t.mode === 'play' && t.beat % grid.bar >= grid.pulse),
     ...recipeGuide(recipe, step),

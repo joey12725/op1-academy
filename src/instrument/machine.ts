@@ -66,6 +66,7 @@ import {
 import {
   editSeq,
   loadPhrase,
+  sequenceForPhrase,
   moveBalls,
   newSequences,
   newSeq,
@@ -564,6 +565,8 @@ class Machine {
   mode(kind: Voice, clean = false) {
     if (this.kind !== kind || clean) this.endSeq()
     if (this.kind !== kind) {
+      // Discard any MIDI events already queued for the old sound.
+      if (midi.prefs.backing && midi.output) midi.panic()
       this.lessonSound = undefined
       this.current = kind === 'drum' ? 53 : 60
     }
@@ -664,9 +667,10 @@ class Machine {
   }
   putPhrase(phrase: Phrase) {
     this.mode(phrase.kind, true)
-    this.pickSeq(phrase.beats <= 4 ? 'Pattern' : 'Endless')
+    const { name, division } = sequenceForPhrase(phrase)
+    this.pickSeq(name)
     this.clearSequence()
-    loadPhrase(this.seq, phrase.hits, phrase.beats)
+    loadPhrase(this.seq, phrase.hits, phrase.beats, division)
     this.changed()
   }
   restoreSequence() {

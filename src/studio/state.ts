@@ -110,20 +110,53 @@ useDesk.subscribe((s) => {
     transport.mode === 'jam' &&
     useUI.getState().page === 'jam' &&
     transport.options?.grid &&
+    !transport.options.home &&
     !transport.options.preview
   )
     transport.changeBacking(backingOptions(s))
 })
 export function jumpTo(tool: JamTool) {
-  if (useUI.getState().jam === 'ear') machine.leavePractice()
+  const current = useUI.getState().jam
+  if (current === 'ear') machine.leavePractice()
   if (transport.live && transport.mode !== 'jam') transport.stop()
   if (transport.options?.preview) transport.stop()
-  ui({ jam: tool, offer: undefined, jamPhrase: undefined, jamHidden: false, jamContext: undefined })
+  ui({
+    jam: tool,
+    offer: undefined,
+    jamPhrase: undefined,
+    jamHidden: false,
+    jamContext: undefined,
+    jamNotes: undefined,
+    jamHook: false,
+    jamDrums:
+      tool === 'hands' &&
+      transport.mode === 'jam' &&
+      ['drums', 'both'].includes(transport.options?.backing ?? ''),
+  })
   if (tool === 'hands') machine.mode('synth', true)
+  // Keep the bar clock running across tools. Subtract drops and the
+  // C-rooted bass under scales, then restore the learner's beat on exit.
+  if (transport.mode === 'jam' && transport.options?.loop && transport.options?.grid) {
+    if (tool === 'hands')
+      transport.changeBacking({
+        ...scaleGroove(),
+        backing: useUI.getState().jamDrums ? 'drums' : 'off',
+        home: undefined,
+        ghost: false,
+        click: false,
+        drop: 'off',
+      })
+    else if (current === 'hands')
+      transport.changeBacking({ ...backingOptions(useDesk.getState()), home: undefined })
+  }
   if (tool === 'sequence') machine.pickSeq(machine.seq.name)
   if (tool === 'tape') machine.tap('tape')
   if (tool === 'synth') machine.mode(machine.kind)
   if (tool === 'ear') machine.mode(machine.kind, true)
+}
+export function scaleGroove() {
+  const s = useDesk.getState()
+  return { grid: audibleGrid(s), genre: s.genre, ownKit: s.ownKit, backing: 'drums' as const }
 }
 export function playJamPhrase(phrase: Phrase, mode: 'watch' | 'play' | 'wait' = 'watch', hidden = false) {
   if (!phrase.hits.length) return
@@ -136,6 +169,9 @@ export function playJamPhrase(phrase: Phrase, mode: 'watch' | 'play' | 'wait' = 
     bpm: machine.tempo,
     count: mode === 'play' ? 4 : 0,
     click: mode === 'play',
+    ...(mode !== 'wait' && useUI.getState().jam === 'hands' && useUI.getState().jamDrums
+      ? scaleGroove()
+      : {}),
   })
 }
 /** A lesson may move to the actual instrument editor. Keep the teacher conversation, clock
@@ -157,6 +193,28 @@ export function openLessonTool(lesson: Lesson, variant = 0) {
     machine.emit()
   }
   if (focus.sequence) machine.pickSeq(focus.sequence)
+}
+export function makeHook(lesson?: Lesson) {
+  if (lesson) {
+    navigate('jam', {
+      jam: 'hands',
+      jamHook: true,
+      timer: true,
+      resume: undefined,
+      jamIntent: undefined,
+      workshop: { id: lesson.id, variant: 0, creating: true },
+    })
+  } else {
+    ui({
+      jam: 'hands',
+      jamHook: true,
+      jamNotes: undefined,
+      jamPhrase: undefined,
+      jamHidden: true,
+      recipe: undefined,
+    })
+  }
+  machine.mode('synth', true)
 }
 export function buildLessonBeat(lesson: Lesson, variant: number) {
   navigate('jam', {

@@ -50,6 +50,7 @@ const meta = z.object({
   downbeat: z.number().min(-400).max(400).optional(),
   band: z
     .object({
+      home: z.int().min(36).max(59).optional(),
       backing: z.enum(['off', 'drums', 'bass', 'both', 'chords']),
       genre: z.int().min(0).max(500),
       chordOffset: z.number().min(0).max(4096).optional(),

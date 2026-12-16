@@ -475,14 +475,25 @@ export function moveBalls(
   s.balls = s.balls.filter((b) => Math.hypot(b.x, b.y) < 1.35)
   return angle + spin * dt
 }
+// Keep hand entry short. Eighth-note melodies need just eight Shift
+// gestures per bar on Endless. Use finer steps only where they matter.
+export function sequenceForPhrase(phrase: Phrase) {
+  const name: 'Endless' | 'Pattern' = phrase.kind === 'synth' || phrase.beats > 4 ? 'Endless' : 'Pattern'
+  const eighths =
+    phrase.kind === 'synth' &&
+    Number.isInteger(phrase.beats * 2) &&
+    phrase.hits.every((h) => Math.abs(h.beat * 2 - Math.round(h.beat * 2)) < 0.0001)
+  return { name, division: eighths ? 2 : 4 }
+}
 export function loadPhrase(
   s: SeqState,
   hits: { beat: number; note: number; length: number }[],
   beats: number,
+  division = 4,
 ) {
   if (s.name === 'Endless') {
-    s.rate = 2
-    s.steps[0] = Array.from({ length: Math.min(128, Math.ceil(beats * 4)) }, emptyStep)
+    s.rate = division === 2 ? 4 : 2
+    s.steps[0] = Array.from({ length: Math.min(128, Math.ceil(beats * division)) }, emptyStep)
   }
   const g = seqBank(s)
   g.forEach((t) => {
@@ -490,15 +501,15 @@ export function loadPhrase(
     t.length = 1
     delete t.gates
   })
-  s.size = Math.min(g.length, Math.max(1, Math.ceil(beats * 4)))
+  s.size = Math.min(g.length, Math.max(1, Math.ceil(beats * division)))
   for (const h of hits) {
-    const i = Math.round(h.beat * 4)
+    const i = Math.min(s.size - 1, Math.round(h.beat * division))
     if (g[i] && inRange(h.note) && !g[i].notes.includes(h.note)) {
       const step = g[i]
       step.notes.push(h.note)
       // Imported voices can overlap. A held key must not delay the following step.
       step.gates ??= {}
-      step.gates[h.note] = Math.max(0.04, h.length * 4)
+      step.gates[h.note] = Math.max(0.04, h.length * division)
     }
   }
   s.cursor = 0

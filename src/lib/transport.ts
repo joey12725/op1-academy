@@ -11,6 +11,7 @@ import { forNextPass, passClock } from './practice'
 import { assess, type Score } from './scoring'
 import { clamp, mod, type Hit, type Phrase, type Played, type Voice } from './music'
 import { harmony } from '../course/harmony'
+import { homeBand } from '../course/homes'
 import { bassHits, gridPhrase, makeGrid, type BeatGrid } from '../course/patterns'
 export type Backing = 'off' | 'drums' | 'bass' | 'both' | 'chords'
 export type RunMode = 'idle' | 'watch' | 'wait' | 'play' | 'jam' | 'calibrate' | 'replay'
@@ -35,6 +36,7 @@ export type SessionOptions = {
   click?: boolean
   backing?: Backing
   song?: BandSettings
+  home?: number
   through?: import('../lessons/band').SongBand
   genre?: number
   grid?: BeatGrid
@@ -173,17 +175,18 @@ export class Transport {
       if (i < 0 || o.click) {
         result.push({ beat: i, note: 0, length: 0.03, role: 'click' })
       }
-    if (o.through || o.song) {
+    if (o.through || o.song || o.home) {
       const record = o.song ? personalPath.find((p) => p.id === o.song!.lesson)?.personal : undefined
       const band =
         o.through ??
+        (o.home ? homeBand([o.home], o.grid) : undefined) ??
         (record?.source.companions && songBand(record.target, record.source.companions, o.song))
       if (band) {
         for (const voice of band.voices) void engine.preparePatch(voice.patch)
         for (const h of bandEvents(band, duration)) result.push({ ...h, role: 'companion' })
       }
     }
-    for (let bar = 0; !o.through && !o.song && meter.common && bar < duration; bar += 4) {
+    for (let bar = 0; !o.through && !o.song && !o.home && meter.common && bar < duration; bar += 4) {
       if (['drums', 'both'].includes(o.backing ?? '')) {
         for (const h of gridPhrase(grid).hits)
           if (bar + h.beat < duration) result.push({ ...h, beat: bar + h.beat, role: 'drums' })
@@ -193,9 +196,9 @@ export class Transport {
           if (bar + h.beat < duration) result.push({ ...h, beat: bar + h.beat, role: 'bass' })
       }
     }
-    if (!o.through && !o.song && o.backing === 'chords')
+    if (!o.through && !o.song && !o.home && o.backing === 'chords')
       for (const h of harmony(duration, o.chordOffset)) result.push({ ...h, role: 'chord' })
-    if (o.drop && o.drop !== 'off') {
+    if (!o.home && !o.song && !o.through && o.drop && o.drop !== 'off') {
       const gap = o.drop === 'half' ? 0.5 : 2
       for (let i = result.length - 1; i >= 0; i--)
         if (result[i].beat >= 16 - gap && result[i].beat < 16 && result[i].role !== 'click')
@@ -229,7 +232,7 @@ export class Transport {
   // Replace only events beyond the audio scheduling horizon. The beat never resets when a pad is edited.
   changeBacking(
     update: Partial<
-      Pick<SessionOptions, 'backing' | 'ownKit' | 'genre' | 'grid' | 'click' | 'ghost' | 'drop'>
+      Pick<SessionOptions, 'backing' | 'ownKit' | 'genre' | 'grid' | 'click' | 'ghost' | 'drop' | 'home'>
     >,
   ) {
     if (!this.options || this.mode !== 'jam') return
@@ -295,7 +298,9 @@ export class Transport {
         !o.triggers &&
         !o.preview &&
         !!midi.output &&
-        (n.role === 'target' ? midi.prefs.demos : midi.prefs.backing)
+        // One OP-1 channel can play the currently selected sound. A kit
+        // sent during a synth exercise would come out as low synth notes.
+        (n.role === 'target' ? midi.prefs.demos : midi.prefs.backing && machine.kind === voice)
       if (o.midiPass && n.role === 'target') {
         if (!midi.sendNote(n.note, n.velocity ?? 0.8, at - engine.time, n.length * unit, voice)) {
           this.stop()
