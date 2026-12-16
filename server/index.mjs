@@ -1,4 +1,4 @@
-import { findMidi, readMidi, youtubeTitle, findScores, readScore } from './catalog.mjs'
+import { linkedScore, findMidi, readMidi, youtubeTitle, findScores, readScore } from './catalog.mjs'
 import { emulatorAsset, emulatorStatus, installEmulator } from './emulator.mjs'
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
@@ -237,6 +237,7 @@ export function createApp({ dev = false, providers = { teach, speak, transcribe 
       if (path === '/api/find-scores') return json(res, await findScores(await data(req), abort.signal))
       if (path === '/api/score-file')
         return end(res, 200, await readScore(await data(req), abort.signal), 'application/octet-stream')
+      if (path === '/api/linked-score') return json(res, await linkedScore(await data(req), abort.signal))
       if (path === '/api/find-midi') return json(res, await findMidi(await data(req), abort.signal))
       if (path === '/api/midi-file')
         return end(res, 200, await readMidi(await data(req), abort.signal), 'audio/midi')

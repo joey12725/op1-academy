@@ -133,7 +133,7 @@ export class Engine {
         : [this.masterBus.output]
   }
   get listeningBus() {
-    this.start()
+    this.listen()
     return this.master
   }
   get stream() {
@@ -155,16 +155,31 @@ export class Engine {
     for (const v of this.meter) x += v * v
     return Math.sqrt(x / this.meter.length)
   }
-  start() {
+  // Auditioning an excerpt only needs speakers and a meter. Attach Tape,
+  // recording destinations and mixer worklets when the instrument is used.
+  // Keep one audio clock across the handoff, including on mobile browsers.
+  listen() {
     if (!this.context) {
       const c = (this.context = new AudioContext({ latencyHint: 'interactive' }))
-      this.output = c.createMediaStreamDestination()
-      this.direct = c.createMediaStreamDestination()
-      this.full = c.createMediaStreamDestination()
-      this.master = gain(c, c.destination, 0.65)
+      this.master = gain(c, c.destination, this.mix.volume / 100)
       this.fft = c.createAnalyser()
       this.fft.fftSize = 256
       this.master.connect(this.fft)
+    }
+    if (this.context.state !== 'running')
+      void this.context
+        .resume()
+        .catch(() =>
+          this.onError?.('Could not start audio. Check the browser output device, then press a key.'),
+        )
+    return this.context
+  }
+  start() {
+    const c = this.listen()
+    if (!this.masterBus) {
+      this.output = c.createMediaStreamDestination()
+      this.direct = c.createMediaStreamDestination()
+      this.full = c.createMediaStreamDestination()
       this.masterBus = new MasterBus(c, this.mix.master)
       this.playback = this.masterBus.input
       const out = this.masterBus.output
@@ -191,13 +206,7 @@ export class Engine {
         this.onError?.('Tape needs AudioWorklet on localhost or HTTPS. Playing keys is still available.')
       })
     }
-    if (this.context.state !== 'running')
-      void this.context
-        .resume()
-        .catch(() =>
-          this.onError?.('Could not start audio. Check the browser output device, then press a key.'),
-        )
-    return this.context
+    return c
   }
   private async attachTape(c: AudioContext) {
     await c.audioWorklet.addModule(worklet)
@@ -320,7 +329,7 @@ export class Engine {
   }
   private setEffect(p: Patch) {
     const key = JSON.stringify([p.fxOn, p.effect, p.fx])
-    if (!this.context || this.fxKey === key) return
+    if (!this.context || !this.masterBus || this.fxKey === key) return
     this.fxKey = key
     if (p.fxOn && this.fx?.type === p.effect) {
       this.fx.change(p.fx)
@@ -337,6 +346,7 @@ export class Engine {
     if (!c) return
     const ramp = (p: AudioParam, n: number) => p.setTargetAtTime(n, c.currentTime, 0.016)
     ramp(this.master.gain, m.volume / 100)
+    if (!this.masterBus) return
     this.masterBus.set(m.master)
     this.eq.forEach((n, i) => ramp(n.gain, ((m.eq[i] - 50) * 0.3 * m.eq[3]) / 99))
     const key = JSON.stringify([m.fxOn, m.effect, m.fx])
@@ -407,7 +417,7 @@ export class Engine {
     this.followControl()
   }
   async preparePatch(patch: Patch) {
-    this.start()
+    this.listen()
     if (starterKey(patch)) {
       await prepareStarter(patch).catch(() => {})
       return !!starterSample(patch)
@@ -425,7 +435,7 @@ export class Engine {
     }
   }
   private createSample(id: string, data: { mono: Float32Array; rate: number }) {
-    const buf = this.start().createBuffer(1, data.mono.length, data.rate)
+    const buf = this.listen().createBuffer(1, data.mono.length, data.rate)
     buf.getChannelData(0).set(data.mono)
     this.sampleBuffers.set(id, buf)
     // Saved kit data remains in IndexedDB. Evict old decoded copies only.

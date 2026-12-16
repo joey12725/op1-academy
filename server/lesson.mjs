@@ -274,6 +274,11 @@ export function lessonPrompt(req, extracts = []) {
     frames.length
       ? 'These are separate stills with times in seconds relative to the clip. Only describe clear visible evidence. Do not infer timing, identity or invisible controls. State uncertainty when obscured.'
       : 'You have no images. Do not claim to have seen anything or accessed a video.',
+    ...(['midi', 'score'].includes(req.source.kind) && (audio || frames.length)
+      ? [
+          'The target notes come from a separately selected score. The learner supplied a different performance as a reference for sound and technique. It may have different notes, key, timing or instrumentation. Build the playing lesson on the score. Use audible or visible traits for the patch and the suggested physical moves. Explain how to compare one detail. Never say this score transcribes or matches that clip without evidence.',
+        ]
+      : []),
     req.target
       ? 'The locked target is final. Preserve every event and its timing. Beat 0 means beat one. Notes are physical F3 to E5 (MIDI 53–76). For synth, sound = key + 12 times octave. For Academy drums 53 kick, 55 snare, 58 clap, 61 closed hat, 63 open hat. Real kits vary. Do not generate new notes.'
       : audio

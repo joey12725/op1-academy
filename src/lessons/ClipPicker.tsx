@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { AudioLines, CircleStop, ExternalLink, Film, MonitorPlay, Video } from 'lucide-react'
+import { FileMusic, AudioLines, CircleStop, ExternalLink, Film, MonitorPlay, Video } from 'lucide-react'
 import { useBook } from '../lib/progress'
 import { api, useTutor } from '../lib/teacher'
 import { captureError, getTake, type Take } from '../audio/record'
 import { SourcePicker, Level, fileTypes } from '../components/Attach'
 import { ClipEditor } from '../components/Excerpt'
 import { timeText, noteName } from '../lib/music'
-import { type RequestSeed, readTime, youtubeLink, videoURL } from './request'
+import { type RequestSeed, scoreFromVideo, readTime, youtubeLink, videoURL } from './request'
 import {
   inspectClip,
   startRecording,
@@ -540,7 +540,11 @@ export function ClipPicker({
   seed,
   role,
   onChange,
+  request,
+  searchSong,
 }: {
+  request: string
+  searchSong: (seed: RequestSeed) => void
   seed: RequestSeed
   role: PartRole
   onChange: Transfer['onChange']
@@ -556,18 +560,29 @@ export function ClipPicker({
   const [problem, report] = useState('')
   const last = useRef<AbortController>(undefined)
   useEffect(() => () => last.current?.abort(), [])
-  const lookup = async () => {
+  const [finding, waitForTitle] = useState(false)
+  const lookup = async (forSong = false) => {
     if (!video) return
     const ctrl = new AbortController()
     last.current?.abort()
     last.current = ctrl
     report('')
-    display(true)
+    if (forSong) waitForTitle(true)
+    else display(true)
+    let found = title.trim()
     try {
-      const info = await api<{ title: string }>('video-title', { video: video.id }, ctrl.signal)
-      if (!ctrl.signal.aborted) rename(info.title?.slice(0, 190) ?? '')
+      if (!found) {
+        const info = await api<{ title: string }>('video-title', { video: video.id }, ctrl.signal)
+        found = info.title?.slice(0, 190) ?? ''
+      }
+      if (!ctrl.signal.aborted) rename(found)
     } catch {
       if (!ctrl.signal.aborted) report('The title was unavailable. Add your own title or use a local clip.')
+    } finally {
+      if (!ctrl.signal.aborted) {
+        waitForTitle(false)
+        if (forSong) searchSong(scoreFromVideo(found, request, role, video.id, at ?? 0))
+      }
     }
   }
   const valid = !link.trim() || (!!video && at !== undefined && at <= 360000)
@@ -601,6 +616,7 @@ export function ClipPicker({
             value={link}
             onChange={(e) => {
               last.current?.abort()
+              waitForTitle(false)
               setLink(e.target.value)
               display(false)
               rename('')
@@ -632,10 +648,21 @@ export function ClipPicker({
             <a href={videoURL(video.id, at)} rel="noreferrer" target="_blank" className="chip">
               Open at {timeText(at ?? 0)} <ExternalLink />
             </a>
-            <button type="button" className="chip" onClick={() => (show ? display(false) : lookup())}>
+            <button
+              type="button"
+              className="chip"
+              disabled={finding}
+              onClick={() => (show ? display(false) : lookup())}
+            >
               <Video />
               {show ? 'Close player' : 'Preview on YouTube'}
             </button>
+            {!media && (
+              <button className="chip" type="button" disabled={finding} onClick={() => void lookup(true)}>
+                <FileMusic />
+                {finding ? 'Reading video title…' : 'Find MIDI by title'}
+              </button>
+            )}
           </div>
           {show && (
             <iframe
@@ -653,8 +680,8 @@ export function ClipPicker({
           )}
           {problem && <p className="small">{problem}</p>}
           <p className="small">
-            Preview here to choose a moment. To share it, open the video in a separate tab, then choose
-            Record a tab here, or import a file. Set YouTube time to the first sound you selected.
+            Choose a moment and look for a score by title. To study the actual performance, share a clip you
+            have permission to use. Set YouTube time to the first sound you selected.
           </p>
         </>
       )}

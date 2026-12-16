@@ -11,6 +11,7 @@ export type RequestSeed = {
   artist?: string
   link?: string
   videoTitle?: string
+  bookmark?: LessonSource['bookmark']
   source?: LessonSource
   take?: Take
   savedBars?: { record: import('./types').PersonalStudy; track: number }
@@ -69,8 +70,28 @@ const cleanTitle = (s: string) =>
     .trim()
     .replace(/^[“"']|[”"'.?!]+$/g, '')
     .trim()
+export function catalogLink(text: string) {
+  for (const [raw] of text.matchAll(/https?:\/\/[^\s<>"']+/gi)) {
+    try {
+      const url = new URL(raw.replace(/[.,!?\]]+$/, ''))
+      if (url.username || url.password || url.port) continue
+      const host = url.hostname.replace(/^www\./, '')
+      const path = url.pathname.replace(/\/$/, '').slice(1)
+      if (host === 'onlinesequencer.net' && /^[1-9]\d{0,8}$/.test(path) && +path <= 100000000)
+        return {
+          address: 'https://onlinesequencer.net/' + path,
+          ref: { kind: 'score' as const, id: +path },
+        }
+      if (host === 'bitmidi.com' && /^[a-z0-9][a-z0-9_()-]{0,230}-(?:mid|midi|kar)$/i.test(path))
+        return { address: 'https://bitmidi.com/' + path, ref: { kind: 'bitmidi' as const, page: path } }
+    } catch {
+      continue
+    }
+  }
+}
 export function lessonRequest(text: string, explicit = false): RequestSeed | undefined {
-  const link = youtubeLink(text)
+  const link = youtubeLink(text),
+    score = catalogLink(text)
   const q = removeLinks(text)
   const role = roleFrom(q)
   const seed = { role, question: q }
@@ -84,6 +105,16 @@ export function lessonRequest(text: string, explicit = false): RequestSeed | und
     )
   const music = /\b(?:midi (?:of|to|for)|track by|tune by|a cover of|the song|song called)\b/i.test(q)
   if (
+    score &&
+    (explicit || !q || lesson || play || /\b(teach|learn|play|study|use|break down|practice)\b/i.test(q))
+  )
+    return {
+      ...seed,
+      tab: 'song',
+      title: score.address,
+      bookmark: link ? { video: link.id, at: link.at } : undefined,
+    }
+  if (
     link &&
     (explicit || !q || lesson || play || /\b(teach|learn|play|recreate|break down|practice)\b/i.test(q))
   )
@@ -91,7 +122,7 @@ export function lessonRequest(text: string, explicit = false): RequestSeed | und
   let what = cleanTitle(
     play?.[1] ??
       q.replace(
-        /^.*?\b(?:lesson(?:\s+based)?\s+(?:on|for|in|from|about)(?:\s+(?:how to )?(?:playing|play))?|teach me|learn to play|learn|play)\s+/i,
+        /^.*?\b(?:lesson(?:\s+based)?\s+(?:on|for|in|from|about)(?:\s+(?:how to )?(?:playing|play))?|teach me|show me|learn to play|learn|play)\s+/i,
         '',
       ),
   )
@@ -111,7 +142,12 @@ export function lessonRequest(text: string, explicit = false): RequestSeed | und
   const split = what.match(/^(.+?)\s+by\s+(?!ear\b|hand\b|myself\b|changing\b|playing\b|adding\b)(.+)$/i)
   const dash = what.match(/^(.+?)\s+[-—–]\s+(.+)$/)
   const quote = q.match(/[“"]([^”"]{2,100})[”"]/)
-  const asked = lesson || play || /\b(?:learn|teach me|practice|find (?:the |a )?midi)\b/i.test(q)
+  const asked =
+    lesson ||
+    play ||
+    /\b(?:learn|teach me|practice|find (?:the |a )?midi|show me (?:the )?(?:melody|riff|drums?|chords?|bass ?line) (?:from|in|of|for))\b/i.test(
+      q,
+    )
   const likely = askSong(what, !!play || /^[\p{Lu}\d]/u.test(what))
   if ((asked || explicit) && (music || quote || split || dash || likely) && what) {
     const title = cleanTitle(quote?.[1] ?? split?.[1] ?? dash?.[2] ?? what).slice(0, 140)
@@ -129,4 +165,35 @@ function askSong(name: string, play: boolean) {
       name,
     )
   )
+}
+// A search suggestion, never music evidence. Strip only common video
+// descriptors. Keep e.g. artist credits and parenthesized song subtitles.
+export function scoreFromVideo(
+  title: string,
+  request: string,
+  role: PartRole,
+  video: string | undefined,
+  at: number,
+): RequestSeed {
+  const explicit = lessonRequest(removeLinks(request))
+  const cleaned = title
+    .replace(
+      /\s*[[(](?=[^\])]*(?:official|video|remaster(?:ed)?|lyric|live at|audio|4K|HD|visuali[sz]er))[^\])]*[\])]/gi,
+      ' ',
+    )
+    .replace(/\s+\|\s+.*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const split = cleaned.match(/^(.{1,100}?)\s+[-–—]\s+(.+)$/)
+  const named = explicit?.tab === 'song' && !!explicit.artist
+  return {
+    tab: 'song',
+    role,
+    question: removeLinks(request),
+    artist: (named ? explicit.artist : (split?.[1] ?? ''))?.slice(0, 100),
+    title: (named ? explicit.title : (split?.[2] ?? (cleaned || explicit?.title || '')))?.slice(0, 140),
+    link: video ? videoURL(video, at) : undefined,
+    videoTitle: title.slice(0, 190),
+    bookmark: video ? { video, at } : undefined,
+  }
 }

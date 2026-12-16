@@ -111,7 +111,7 @@ export function decodeSamples(file: ArrayBuffer, info: AiffHeader, offset: numbe
 // Read uncompressed PCM directly, including our own WAV takes. This
 // preserves the original frame clock and doesn't depend on a platform
 // decoder for large Album imports. Defer other encodings to the browser.
-export function decodePcmWave(file: ArrayBuffer) {
+function pcmLayout(file: ArrayBuffer) {
   const v = new DataView(file)
   const tag = (i: number) => String.fromCharCode(...new Uint8Array(file, i, 4))
   if (v.byteLength < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return
@@ -146,15 +146,34 @@ export function decodePcmWave(file: ArrayBuffer) {
   )
     throw Error('Unsupported PCM layout in this WAV.')
   const frames = bytes / stride
-  return {
-    mono: decodeSamples(
-      file,
-      { channels, rate, frames, offset, bits, stride, little: true },
-      offset,
-      frames,
-    ),
-    rate,
+  return { channels, rate, frames, offset, bits, stride, little: true }
+}
+export function decodePcmWave(file: ArrayBuffer) {
+  const info = pcmLayout(file)
+  if (!info) return
+  return { mono: decodeSamples(file, info, info.offset, info.frames), rate: info.rate }
+}
+
+// Listening, A/B comparisons and a take used as a backing loop need all
+// channels. Leave resampling to the real-time AudioBufferSourceNode.
+export async function playbackBuffer(c: BaseAudioContext, file: ArrayBuffer) {
+  const info = pcmLayout(file)
+  if (!info) return c.decodeAudioData(file)
+  const { frames, channels, rate, bits, stride, offset } = info
+  const out = c.createBuffer(channels, frames, rate)
+  const v = new DataView(file)
+  for (let ch = 0; ch < channels; ch++) {
+    const samples = out.getChannelData(ch)
+    for (let i = 0, at = offset + (ch * bits) / 8; i < frames; i++, at += stride) {
+      samples[i] =
+        bits === 16
+          ? v.getInt16(at, true) / 32768
+          : bits === 32
+            ? v.getInt32(at, true) / 2147483648
+            : ((v.getInt8(at + 2) << 16) | v.getUint16(at, true)) / 8388608
+    }
   }
+  return out
 }
 export async function decode(c: BaseAudioContext, file: Blob) {
   const data = await file.arrayBuffer()

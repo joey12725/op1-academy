@@ -1,3 +1,4 @@
+import { playbackBuffer } from '../audio/files'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -121,7 +122,7 @@ export function Trade({ source }: { source: TradeSource }) {
       const c = engine.start()
       void take.audio
         .arrayBuffer()
-        .then((b) => c.decodeAudioData(b))
+        .then((b) => playbackBuffer(c, b))
         .then((v) => {
           if (live.current) decoded(v)
         })

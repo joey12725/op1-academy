@@ -35,7 +35,7 @@ Have a loop on the original OP-1? In **Jam → Arrange**, choose **Open OP-1 fol
 
 ## Bring a song or a video
 
-Type **“Teach me the drums from Take On Me by a-ha”** in Astra chat, paste a timestamped YouTube link, or choose **Course → Create a lesson**. Pick a part and a few bars from a community arrangement, describe an idea, or share a short clip you have permission to use. For a video, record the tab with audio or import a file so Astra can hear it and see the moments you choose. A URL alone opens a preview.
+Type **“Teach me the drums from Take On Me by a-ha”** in Astra chat, paste a timestamped YouTube link, or choose **Course → Create a lesson**. Pick a part and a few bars from a community arrangement, describe an idea, or share a short clip you have permission to use. For a video, record the tab with audio or import a file so Astra can hear it and see the moments you choose. **Find MIDI by title** can use a YouTube title to look for a score. To learn from both sources, choose **Keep excerpt & use MIDI for notes**. A URL alone supplies a bookmark.
 
 If the song has separate parts, switch between **Everyone**, **Just my part** and **Without me** as it plays. Fill the gap, record your own answer, then send your take and up to three supporting parts to Arrange. You can pull out a part for one section and hear the difference on virtual Tape.
 

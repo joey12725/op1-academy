@@ -178,6 +178,7 @@ export function ChooseBand({
   )
 }
 
+export type PracticeMix = Pick<BandSettings, 'level' | 'parts'> & { muted?: boolean }
 export function PlayBand({
   parts,
   settings,
@@ -185,11 +186,11 @@ export function PlayBand({
   disabled,
 }: {
   parts: Companion[]
-  settings: BandSettings
-  set: (s: BandSettings) => void
+  settings: PracticeMix
+  set: (s: PracticeMix) => void
   disabled: boolean
 }) {
-  const on = !!settings.parts.length && settings.level > 0
+  const on = !settings.muted && !!settings.parts.length
   return (
     <div className="band-practice">
       <div className="row wrap">
@@ -199,7 +200,11 @@ export function PlayBand({
           disabled={disabled}
           aria-pressed={on}
           onClick={() =>
-            set({ ...settings, level: settings.level || 0.58, parts: on ? [] : parts.map((p) => p.part) })
+            set({
+              ...settings,
+              muted: on,
+              parts: settings.parts.length ? settings.parts : parts.map((p) => p.part),
+            })
           }
         >
           <Volume2 />
@@ -223,6 +228,7 @@ export function PlayBand({
                 onClick={() =>
                   set({
                     ...settings,
+                    muted: false,
                     parts: checked
                       ? settings.parts.filter((i) => i !== p.part)
                       : [...settings.parts, p.part],

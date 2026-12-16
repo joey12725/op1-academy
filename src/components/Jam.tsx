@@ -1,3 +1,4 @@
+import { playbackBuffer } from '../audio/files'
 import { useEffect, useRef, useState } from 'react'
 import {
   AudioLines,
@@ -89,7 +90,7 @@ function ResumeLoop() {
       stopSpeech()
       setLoading(true)
       const c = engine.start()
-      const buffer = await c.decodeAudioData(await take.audio.arrayBuffer())
+      const buffer = await playbackBuffer(c, await take.audio.arrayBuffer())
       if (current !== ticket.current) return
       ref.current = engine.playBuffer(buffer, { loop: true, volume: volume / 100, backing: true })
       setPlaying(true)

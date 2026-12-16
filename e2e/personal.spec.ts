@@ -498,8 +498,16 @@ test('@portable hear a song in context, take out the lead and keep three other i
   await expect(btn(p, 'Song tracks on')).toBeVisible()
   await p.getByText('Band level & parts').click()
   await p.getByLabel('Band level', { exact: true }).fill('35')
+  const bass = p.locator('.band-practice').getByRole('button', { name: /Bounce/ })
+  await bass.click()
+  await expect(bass).toHaveAttribute('aria-pressed', 'false')
+  await btn(p, 'Song tracks on').click()
   await noOverflow(p, 'Play with the band')
   await stage(p, 2)
+  await btn(p, 'Song tracks off').click()
+  await p.getByText('Band level & parts').click()
+  await expect(bass).toHaveAttribute('aria-pressed', 'false')
+  await expect(p.getByLabel('Band level', { exact: true })).toHaveValue('35')
   await expect(p.getByLabel('Record the backing too')).not.toBeChecked()
   await expect(p.getByLabel('Recording length')).toHaveValue('2')
   await noOverflow(p, 'Make a variation')
@@ -568,4 +576,115 @@ test('the missing part is played by the student and becomes track one of a four-
   await expect(p.locator('.section-labels')).toContainText('T4 Chords')
   await btn(p, 'Open Tape').click()
   await expect(p.locator('.take-region')).toHaveCount(11)
+})
+test('@portable find score parts from a YouTube title, keeping the listening bookmark independent of the MIDI clock', async ({
+  ready: p,
+}) => {
+  const sent: Record<string, unknown>[] = []
+  await p.route('**/api/video-title', (route) => {
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ json: { title: 'Surprise - Glass Train (Official Video)' } })
+  })
+  await p.route('**/api/find-midi', (route) => {
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({
+      json: {
+        matches: [{ name: 'Glass Train · bass and drums', id: 2, page: 'glass-train', match: 'title' }],
+      },
+    })
+  })
+  await p.route('**/api/midi-file', (r) =>
+    r.fulfill({ body: Buffer.from(ensembleFile()), contentType: 'audio/midi' }),
+  )
+  await ask(p, 'Make a lesson about the drums in https://youtu.be/abc12345678?t=1m14s')
+  const d = sheet(p)
+  await click(p, 'Find MIDI by title')
+  await expect(d.getByLabel('Song title')).toHaveValue('Glass Train')
+  await expect(d.getByPlaceholder('Artist or composer')).toHaveValue('Surprise')
+  expect(sent).toEqual([{ video: 'abc12345678' }])
+  await expect(d.locator('iframe')).toHaveCount(0)
+  await click(p, 'Find arrangements')
+  await d.getByRole('button', { name: /Glass Train · bass/ }).click()
+  expect(sent[1]).toEqual({ title: 'Glass Train', artist: 'Surprise' })
+  await expect(choose(p, 'Drums')).toHaveAttribute('aria-pressed', 'true')
+  await expect(d.getByLabel('Start bar')).toHaveValue('1')
+  await click(p, 'Save locally without AI')
+  await expect(d.getByRole('link', { name: 'Open on YouTube' })).toHaveAttribute(
+    'href',
+    /abc12345678&t=74s$/,
+  )
+  await expect(d.getByRole('link', { name: 'Source', exact: true })).toHaveAttribute(
+    'href',
+    'https://bitmidi.com/glass-train',
+  )
+  await click(p, 'Start lesson')
+  await p.reload()
+  await btn(p, 'Find the keys').click()
+  await btn(p, 'Listen & edit').click()
+  await expect(d.getByRole('link', { name: 'Open on YouTube' })).toHaveAttribute(
+    'href',
+    /abc12345678&t=74s$/,
+  )
+  await expect(d.locator('iframe')).toHaveCount(0)
+  expect(sent.length).toBe(2)
+})
+test('an explicit score link opens after confirmation without a separate catalog search', async ({
+  ready: p,
+}) => {
+  const sent: Record<string, unknown>[] = []
+  await p.route('**/api/linked-score', (r) => {
+    sent.push(r.request().postDataJSON())
+    return r.fulfill({ json: { name: 'Porch Light', page: 'porch-light-mid', match: 'title', id: 12 } })
+  })
+  await p.route('**/api/midi-file', (r) => {
+    sent.push(r.request().postDataJSON())
+    return r.fulfill({ body: Buffer.from(ensembleFile()), contentType: 'audio/midi' })
+  })
+  await ask(p, 'Teach me the bass in https://bitmidi.com/porch-light-mid?ref=test')
+  expect(sent).toEqual([])
+  await click(p, 'Open this score')
+  await expect(sheet(p).getByLabel('Instrument part')).toHaveValue('2')
+  expect(sent).toEqual([{ kind: 'bitmidi', page: 'porch-light-mid' }, { number: 12 }])
+  await click(p, 'Save locally without AI')
+  await expect(sheet(p)).toContainText('Porch Light')
+  await expect(sheet(p).getByRole('link', { name: 'Source' })).toHaveAttribute(
+    'href',
+    'https://bitmidi.com/porch-light-mid',
+  )
+})
+test('@portable combine a reviewed sound with exact score notes and keep the two sources distinct', async ({
+  ready: p,
+}) => {
+  const calls = await teacher(p)
+  const d = sheet(p)
+  await ask(p, 'Make me a melody lesson from this clip https://youtu.be/abc12345678?t=42')
+  await d.getByLabel('Video or audio file').setInputFiles({
+    name: 'tone.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from(await wave([soloLine()], 24000).arrayBuffer()),
+  })
+  await expect(d).toContainText('Possible solo line')
+  await click(p, 'Keep excerpt & use MIDI for notes')
+  await expect(d).toContainText('Sound reference')
+  await click(p, 'Hear excerpt')
+  await d
+    .getByLabel('MIDI or score file')
+    .setInputFiles({ name: 'Porch.mid', mimeType: 'audio/midi', buffer: Buffer.from(ensembleFile()) })
+  await expect(choose(p, 'Hear OP-1 study')).toBeVisible()
+  await expect(d.locator('.my-summary')).toContainText('8 selected notes · selected audio')
+  expect(calls).toEqual([])
+  await click(p, 'Create & save with Astra')
+  await expect(d).toContainText('MIDI arrangement · Heard audio')
+  await expect(choose(p, 'Hear clip')).toBeVisible()
+  await expect(choose(p, 'Hear score part')).toBeVisible()
+  await expect(choose(p, 'Hear OP-1 study')).toBeVisible()
+  await expect(d.getByRole('link', { name: 'Open on YouTube' })).toHaveAttribute('href', /t=42s$/)
+  expect(calls).toHaveLength(1)
+  const req = calls[0]
+  expect(req.audio).toMatch(/^data:audio\/wav;base64,/)
+  expect((req.target as typeof invented.phrase).hits.map((h) => h.note)).toEqual([
+    53, 60, 65, 76, 72, 67, 60, 65,
+  ])
+  expect(req).not.toHaveProperty('observations')
+  expect(JSON.stringify(req)).not.toMatch(/abc12345678|companions|Bounce|Pocket|Double/)
 })

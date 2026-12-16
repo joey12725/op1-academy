@@ -29,7 +29,7 @@ import { navigate, notify, panel, study, ui, useUI, startTrade } from '../lib/ui
 import { useTutor, ask, stopSpeech } from '../lib/teacher'
 import { download } from '../lib/storage'
 import { timeText, type Phrase } from '../lib/music'
-import { wave, saveMidi } from '../audio/files'
+import { playbackBuffer, wave, saveMidi } from '../audio/files'
 import { engine } from '../audio/engine'
 import { machine } from '../instrument/machine'
 import { transport, useTransport } from '../lib/transport'
@@ -53,7 +53,7 @@ function fileName(name: string) {
 }
 export async function downloadTake(t: Take) {
   try {
-    const audio = await engine.start().decodeAudioData(await t.audio.arrayBuffer())
+    const audio = await playbackBuffer(engine.start(), await t.audio.arrayBuffer())
     download(
       wave(
         Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i)),

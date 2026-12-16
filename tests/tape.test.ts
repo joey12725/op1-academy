@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { Tape, tapeRange, extractTrack, cutRegion, insertRegion, segmentAt } from '../src/audio/tape'
-import { decodeAIFF, decodePcmWave, saveMidi, wave } from '../src/audio/files'
+import { pcmHeader, playbackBuffer, decodeAIFF, decodePcmWave, saveMidi, wave } from '../src/audio/files'
 
 const input = (n: number) => Float32Array.from({ length: n }, (_, i) => Math.sin(i * 0.43) * 0.44)
 function render(t: Tape, n: number, data?: Float32Array, rate = t.rate) {
@@ -435,4 +435,29 @@ it('reads local WAV takes on their original sample clock with stereo downmix and
   view.setUint16(20, 1, true)
   view.setUint16(32, 0, true)
   expect(() => decodePcmWave(bytes)).toThrow(/layout/)
+})
+it('keeps the wave channels separate for listening and never sends local PCM through the platform decoder', async () => {
+  const make = (channels: number, frames: number, sampleRate: number) => {
+    const rows = Array.from({ length: channels }, () => new Float32Array(frames))
+    return { getChannelData: (n: number) => rows[n], sampleRate }
+  }
+  const c = { createBuffer: make } as unknown as BaseAudioContext
+  const left = Float32Array.of(0.7, 0),
+    right = Float32Array.of(0, -0.4)
+  const first = await playbackBuffer(c, await wave([left, right], 24000).arrayBuffer())
+  expect(first.sampleRate).toBe(24000)
+  expect(first.getChannelData(0)[0]).toBeCloseTo(0.7, 4)
+  expect(first.getChannelData(0)[1]).toBe(0)
+  expect(first.getChannelData(1)[1]).toBeCloseTo(-0.4, 4)
+  for (const bits of [24, 32]) {
+    const bytes = bits / 8
+    const file = new Uint8Array(44 + 2 * bytes)
+    file.set(new Uint8Array(pcmHeader(2 * bytes, 1, 48000)))
+    file[32] = bytes
+    file[34] = bits
+    file[44 + bytes - 1] = 0xc0
+    file[file.length - 1] = 0x40
+    const b = await playbackBuffer(c, file.buffer)
+    expect(Array.from(b.getChannelData(0))).toEqual([-0.5, 0.5])
+  }
 })

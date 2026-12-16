@@ -1,6 +1,5 @@
 import { ShapeSong } from '../lessons/ShapeSong'
-import { PlayBand } from '../lessons/SongParts'
-import type { BandSettings } from '../lessons/band'
+import { PlayBand, type PracticeMix } from '../lessons/SongParts'
 import { pulseGrid, silentBar } from '../lib/meter'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import {
@@ -95,8 +94,8 @@ export function Practice() {
     )
   if (recall === id) return <Revisit lesson={lesson} />
   return (
-    <Study
-      key={lesson.id + '-' + stage + '-' + warm + '-' + (lesson.personal?.savedAt ?? '')}
+    <SessionMix
+      key={lesson.id + '-' + (lesson.personal?.savedAt ?? '')}
       lesson={lesson}
       stage={stage}
       warm={warm}
@@ -104,7 +103,28 @@ export function Practice() {
   )
 }
 
-function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm: number }) {
+type StageProps = { lesson: Lesson; stage: number; warm: number }
+
+function SessionMix(props: StageProps) {
+  // Keep the learner's balance when going from the demo to a recording.
+  // Each stage still gets fresh transport, count-in and assessment state.
+  const [songMix, setSongMix] = useState<PracticeMix>(() => ({
+    level: 0.58,
+    parts: props.lesson.personal?.source.companions?.map((p) => p.part) ?? [],
+  }))
+  return <Study key={props.stage + '-' + props.warm} {...props} songMix={songMix} setSongMix={setSongMix} />
+}
+
+function Study({
+  lesson: l,
+  stage,
+  warm,
+  songMix,
+  setSongMix,
+}: StageProps & {
+  songMix: PracticeMix
+  setSongMix: (mix: PracticeMix) => void
+}) {
   const { recipe, step, custom, trade } = useUI()
   const personal = l.personal
   const unchecked = !!(personal && needsEarCheck(personal) && !personal.matchedAt)
@@ -119,18 +139,17 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
   const grid = pulseGrid(l.phrase.meter)
   const companions = personal?.source.companions
   const [range, setRange] = useState(-1)
-  const [songMix, setSongMix] = useState<BandSettings>(() => ({
-    lesson: l.id,
-    level: 0.58,
-    parts: companions?.map((p) => p.part) ?? [],
-  }))
+  const fromScore = personal?.source.kind === 'midi' || personal?.source.kind === 'score'
   const songControls = !!companions && !custom && (stage === 1 || stage === 2)
   const song = useMemo(
-    () => (songControls && songMix.parts.length ? { ...songMix, offset: Math.max(0, range) } : undefined),
-    [songMix, songControls, range],
+    () =>
+      songControls && !songMix.muted && songMix.parts.length
+        ? { lesson: l.id, parts: songMix.parts, level: songMix.level, offset: Math.max(0, range) }
+        : undefined,
+    [songMix, songControls, range, l.id],
   )
   const [backing, setBacking] = useState<Backing>(
-    !grid.common || !!companions
+    !grid.common || !!companions || fromScore
       ? 'off'
       : l.id === 'p3-8' && stage >= 1
         ? 'chords'
@@ -143,7 +162,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
   const [loop, setLoop] = useState(
     () => stage === 1 && getBook().preferences.autoFade && (!getBook().preferences.audioId || !!midi.input),
   )
-  const [includeBacking, setInclude] = useState(!companions)
+  const [includeBacking, setInclude] = useState(!companions && !fromScore)
   const [lastEar, setLastEar] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [one, setOne] = useState(false)
@@ -159,7 +178,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
   const [recordPass, setRecordPass] = useState(false)
   const [onlyAudio, setOnlyAudio] = useState(false)
   const [standard, setStandard] = useState(true)
-  const songBars = companions ? Math.max(1, Math.round(l.phrase.beats / grid.bar)) : 0
+  const songBars = companions || fromScore ? Math.max(1, Math.round(l.phrase.beats / grid.bar)) : 0
   const [bars, setBars] = useState(songBars || (l.project === 5 ? 0 : 4))
   const [genre, setGenre] = useState(l.genre)
   useEffect(() => {

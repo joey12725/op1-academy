@@ -77,6 +77,11 @@ export const sourceSchema = z.object({
     .optional(),
   kind: z.enum(['request', 'song', 'midi', 'score', 'clip', 'youtube']),
   title: line(220),
+  // An independently chosen comparison point on YouTube. Its playhead
+  // has no relationship to bar numbers or time in a community score.
+  bookmark: z
+    .object({ video: z.string().regex(/^[\w-]{11}$/), at: z.number().min(0).max(360000) })
+    .optional(),
   artist: line(140).optional(),
   video: z
     .string()
@@ -188,8 +193,13 @@ export type PersonalStudy = z.infer<typeof personalSchema>
 export function evidence(s: StudyWork) {
   const src = s.source
   if (src.keyed) return 'Your key presses' + (src.audio ? ' · heard audio' : '')
-  if (src.kind === 'midi') return 'MIDI arrangement'
-  if (src.kind === 'score') return 'Community score'
+  if (src.kind === 'midi' || src.kind === 'score') {
+    return (
+      (src.kind === 'midi' ? 'MIDI arrangement' : 'Community score') +
+      (src.audio ? ' · Heard audio' : '') +
+      (src.frames?.length ? ' · ' + src.frames.length + ' stills' : '')
+    )
+  }
   if (src.audio && src.frames?.length) return 'Heard audio · ' + src.frames.length + ' video frames'
   if (src.audio) return 'Heard audio'
   if (src.frames?.length) return 'Frames only · no audio'

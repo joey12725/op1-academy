@@ -5,7 +5,7 @@ import { parseScore } from '../src/lessons/score'
 import { adapt, arrangePart, positionText, schoolPatch, registerFor } from '../src/lessons/passage'
 import { playableHands } from '../src/lib/handPlan'
 import { inspectLine, heardPart } from '../src/lessons/hearing'
-import { lessonRequest, roleFrom, youtubeLink } from '../src/lessons/request'
+import { catalogLink, lessonRequest, roleFrom, youtubeLink, scoreFromVideo } from '../src/lessons/request'
 import { simplifyPassage, checkedEdit, updateTarget } from '../src/lessons/edit'
 import { makeLocal } from '../src/lessons/local'
 import { type LessonSource, personalSchema } from '../src/lessons/types'
@@ -255,4 +255,48 @@ test('a 3/4 sequencer view starts a new pattern after twelve steps and metadata 
   expect(noteScreen(t, 1)?.hits?.[0].step).toBe(5)
   expect(sameMusic(work, { ...work, target: { ...work.target, bpm: 78, patch: 11 } })).toBe(true)
   expect(sameMusic(work, { ...work, target: t })).toBe(false)
+})
+test('a title search separates the YouTube listening point from the score and respects an artist named in chat', () => {
+  expect(
+    scoreFromVideo(
+      'Surprise – Glass Train (Official Music Video) [HD]',
+      'Help me play this video',
+      'Drums',
+      'abc12345678',
+      74,
+    ),
+  ).toMatchObject({
+    tab: 'song',
+    artist: 'Surprise',
+    title: 'Glass Train',
+    bookmark: { video: 'abc12345678', at: 74 },
+    role: 'Drums',
+  })
+  expect(
+    scoreFromVideo(
+      'Instrument test | Old channel',
+      'Teach me Glass Train by Surprise https://youtu.be/abc12345678',
+      'Bass',
+      'abc12345678',
+      13,
+    ),
+  ).toMatchObject({ artist: 'Surprise', title: 'Glass Train' })
+  expect(scoreFromVideo('A Quiet Place (In My Mind)', '', 'Chords', 'abc12345678', 0).title).toBe(
+    'A Quiet Place (In My Mind)',
+  )
+})
+test('score link prompts recognize only catalog pages, remove tracking and preserve the requested role', () => {
+  expect(lessonRequest('Teach me the bass in https://onlinesequencer.net/113?feature=x')).toMatchObject({
+    tab: 'song',
+    role: 'Bass',
+    title: 'https://onlinesequencer.net/113',
+  })
+  expect(catalogLink('https://bitmidi.com/porch-light-mid#x')?.ref).toEqual({
+    kind: 'bitmidi',
+    page: 'porch-light-mid',
+  })
+  expect(catalogLink('https://onlinesequencer.net.other.invalid/113')).toBeUndefined()
+  expect(catalogLink('https://bitmidi.com/uploads/3.mid')).toBeUndefined()
+  expect(lessonRequest('Show me the melody of Clocks')).toMatchObject({ tab: 'song', title: 'Clocks' })
+  expect(lessonRequest('Show me the melody of that riff')).toBeUndefined()
 })

@@ -19,6 +19,7 @@ import { useTutor } from '../lib/teacher'
 import { useBook } from '../lib/progress'
 import { study, ui, navigate } from '../lib/ui'
 import { label, clamp } from '../lib/music'
+import { VideoMoment } from './VideoMoment'
 import { HearBand } from './SongParts'
 import { useListen } from './listen'
 import { author } from './author'
@@ -346,6 +347,7 @@ export function Review({
           </a>
         )}
       </div>
+      {s.source.bookmark && <VideoMoment mark={s.source.bookmark} />}
       <p className="small">
         {plan.outline.adaptation} {plan.source.changes.join(' ')}
       </p>

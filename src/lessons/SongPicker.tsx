@@ -19,7 +19,7 @@ import { parseScore } from './score'
 import { publicLink, type LessonSource } from './types'
 import type { Prepared } from './author'
 import { Comparison, Timeline } from './common'
-import type { RequestSeed } from './request'
+import { catalogLink, type RequestSeed } from './request'
 import { useListen } from './listen'
 
 type Match = {
@@ -376,7 +376,7 @@ export function SongPicker({
   setRole: (r: PartRole) => void
   onChange: Update
 }) {
-  const [title, name] = useState(seed.title?.slice(0, 140) ?? ''),
+  const [title, name] = useState(seed.title?.slice(0, 280) ?? ''),
     [artist, by] = useState(seed.artist?.slice(0, 100) ?? '')
   const [selected, select] = useState<Selected | undefined>(() =>
       seed.savedBars ? savedSong(seed.savedBars.record, seed.savedBars.track) : undefined,
@@ -389,11 +389,13 @@ export function SongPicker({
   const file = useRef<HTMLInputElement>(null)
   const [textOnly, skip] = useState(false)
   const active = seed.source?.catalog
+  const direct = catalogLink(title)
+  const titleIsURL = /https?:\/\//i.test(title)
   useEffect(() => () => current.current?.abort(), [])
   useEffect(() => {
     if (!selected)
       onChange(
-        textOnly && title.trim()
+        textOnly && title.trim() && !titleIsURL
           ? {
               source: {
                 kind: 'song',
@@ -420,8 +422,10 @@ export function SongPicker({
       if (!c.signal.aborted) status('')
     }
   }
-  const load = (m: Match) =>
-    start('Opening ' + m.name + '…', async (signal) => {
+  const load = (item?: Match) =>
+    start(item ? 'Opening ' + item.name + '…' : 'Opening the score…', async (signal) => {
+      if (!item && !direct) return
+      const m = item ?? (await api<Match>('linked-score', direct!.ref, signal))
       const song = await arrangement(m, signal)
       signal.throwIfAborted()
       const type = m.catalog === 'score' ? 'score' : 'midi'
@@ -452,7 +456,10 @@ export function SongPicker({
         song,
         source: {
           kind: score ? 'score' : 'midi',
-          title: (title.trim() || f.name.replace(/\.[^.]+$/, '') || 'My music').slice(0, 220),
+          title: ((!titleIsURL && title.trim()) || f.name.replace(/\.[^.]+$/, '') || 'My music').slice(
+            0,
+            220,
+          ),
           artist: artist.trim() || undefined,
           changes: [],
         },
@@ -532,14 +539,22 @@ export function SongPicker({
         className="my-search"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!pending && title.trim()) void search()
+          if (!pending && title.trim()) {
+            if (direct) void load()
+            else if (titleIsURL)
+              report(
+                'Use an Online Sequencer or BitMidi score link. YouTube links go under Video or audio.',
+              )
+            else if (title.trim().length > 140) report('Use a song title up to 140 characters.')
+            else void search()
+          }
         }}
       >
         <label>
           Song title
           <input
-            placeholder="Song or piece"
-            maxLength={140}
+            placeholder="Title or score link"
+            maxLength={280}
             value={title}
             onChange={(e) => {
               reset()
@@ -561,7 +576,7 @@ export function SongPicker({
         </label>
         <button className="btn" type="submit" disabled={!title.trim() || !!pending}>
           <Search />
-          Find arrangements
+          {direct ? 'Open this score' : 'Find arrangements'}
         </button>
       </form>
       <div className="row wrap">
@@ -622,7 +637,7 @@ export function SongPicker({
           Also search Online Sequencer
         </button>
       )}
-      {!!title.trim() && (
+      {!!title.trim() && !titleIsURL && title.trim().length <= 140 && (
         <label className="my-check">
           <input type="checkbox" checked={textOnly} onChange={(e) => skip(e.target.checked)} />
           Use the title as inspiration for an original exercise

@@ -16,7 +16,16 @@ import { SongPicker } from './SongPicker'
 import { saveStudy, previewReference } from './shelf'
 import { partRoles } from './midi'
 import { openWorkshop, myLessons } from './launch'
-import { removeLinks, roleFrom, lessonRequest, youtubeLink, type RequestSeed } from './request'
+import { useListen } from './listen'
+import {
+  removeLinks,
+  roleFrom,
+  scoreFromVideo,
+  lessonRequest,
+  youtubeLink,
+  type RequestSeed,
+} from './request'
+import { VideoMoment } from './VideoMoment'
 import { makeLocal } from './local'
 import { type Prepared, type Focus, author, explore } from './author'
 
@@ -38,6 +47,19 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
     if (!fixed) choose(next.role)
   }
   const [selection, prepare] = useState<Prepared>()
+  const [reference, attach] = useState<Prepared>()
+  const listener = useListen()
+  const pair = () => {
+    if (!selection?.preview) return
+    window.dispatchEvent(new Event('stop-players'))
+    const s = selection.source
+    const hint = s.title === 'My excerpt' ? '' : s.title
+    const next = scoreFromVideo(hint, description, role, s.video, s.start ?? 0)
+    // Keep only the exact reviewed media, with the chosen exclusions. A
+    // pitch estimate or notes from the clip can't replace the score.
+    attach({ ...selection, target: undefined, observations: undefined })
+    switchTo(next)
+  }
   const [busy, status] = useState(''),
     [error, report] = useState('')
   const [angles, show] = useState<Focus[]>([])
@@ -45,12 +67,32 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
   const context = useRef(threadKey())
   const config = useTutor((s) => s.config)
   const question = removeLinks(description)
-  const prepared: Prepared | undefined =
+  const mark = origin.bookmark ?? origin.source?.bookmark
+  const selected: Prepared | undefined =
     tab === 'describe'
       ? question
         ? { source: { kind: 'request', title: question.slice(0, 140), changes: [] } }
         : undefined
-      : selection
+      : tab === 'song' && mark && selection
+        ? { ...selection, source: { ...selection.source, bookmark: mark } }
+        : selection
+  const prepared: Prepared | undefined =
+    tab === 'song' && reference && selected?.target
+      ? {
+          ...selected,
+          source: {
+            ...selected.source,
+            changes: [
+              ...selected.source.changes,
+              'Notes from the score. The separate excerpt is a sound reference.',
+            ],
+          },
+          preview: reference.preview,
+          audio: reference.audio,
+          frames: reference.frames,
+          keep: reference.keep,
+        }
+      : selected
   useEffect(() => () => active.current?.abort(), [])
   const clear = () => {
     active.current?.abort()
@@ -117,6 +159,8 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
               aria-pressed={tab === k}
               onClick={() => {
                 if (tab === k) return
+                listener.stop()
+                attach(undefined)
                 if (k === 'video' && pasted) {
                   switchTo({ ...origin, role, tab: 'video', link: pasted.address, question })
                   return
@@ -186,6 +230,49 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
             </button>
           ))}
         </div>
+        {tab === 'song' && reference?.preview && (
+          <section className="my-moment">
+            <div className="between wrap">
+              <b>Sound reference · {((reference.preview.size - 44) / 48000).toFixed(1)} s</b>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => listener.play('reference', reference.preview!)}
+              >
+                <Headphones />
+                {listener.playing === 'reference' ? 'Stop reference' : 'Hear excerpt'}
+              </button>
+              <button
+                className="mini-link"
+                type="button"
+                onClick={() => {
+                  listener.stop()
+                  attach(undefined)
+                }}
+              >
+                Remove excerpt
+              </button>
+            </div>
+            <p className="small">
+              Choose the same passage in the score. Its notes will guide your keys.{' '}
+              {reference.audio ? 'Astra can listen for a similar OP-1 sound.' : 'The audio stays here.'}{' '}
+              {reference.frames?.length ? reference.frames.length + ' selected stills.' : ''}
+            </p>
+            {listener.problem && <small role="alert">{listener.problem}</small>}
+          </section>
+        )}
+        {tab === 'song' && mark && (
+          <VideoMoment
+            mark={mark}
+            remove={() =>
+              setOrigin({
+                ...origin,
+                bookmark: undefined,
+                source: origin.source ? { ...origin.source, bookmark: undefined } : undefined,
+              })
+            }
+          />
+        )}
         {tab === 'song' && (
           <SongPicker
             seed={origin}
@@ -197,7 +284,20 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
             onChange={prepare}
           />
         )}
-        {tab === 'video' && <ClipPicker seed={origin} role={role} onChange={prepare} />}
+        {tab === 'video' && (
+          <ClipPicker
+            seed={origin}
+            role={role}
+            onChange={prepare}
+            request={description}
+            searchSong={switchTo}
+          />
+        )}
+        {tab === 'video' && selection?.preview && (
+          <button className="chip" type="button" onClick={pair}>
+            <FileMusic /> Keep excerpt & use MIDI for notes
+          </button>
+        )}
         {tab === 'video' && !!hearing && config?.teacher && (
           <div className="my-explore my-stack">
             <button className="mini-link" type="button" onClick={() => generate('listen')}>

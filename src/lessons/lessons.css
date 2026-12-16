@@ -951,3 +951,15 @@ details[open] > summary.band-title::after {
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
+.my-moment {
+  display: grid;
+  gap: 8px;
+  background: #f3f6f6;
+  border-radius: 12px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.my-moment iframe {
+  min-width: 0;
+  min-height: 200px;
+}

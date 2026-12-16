@@ -1,3 +1,4 @@
+import { playbackBuffer } from '../audio/files'
 import { useEffect, useRef, useState } from 'react'
 import { engine } from '../audio/engine'
 import { sound, gain, type Sound } from '../audio/sound'
@@ -49,8 +50,8 @@ async function monitor(
   done: () => void,
   region?: LessonSource['region'],
 ) {
-  const c = engine.start()
-  const buffer = media instanceof Blob ? await c.decodeAudioData(await media.arrayBuffer()) : undefined
+  const c = engine.listen()
+  const buffer = media instanceof Blob ? await playbackBuffer(c, await media.arrayBuffer()) : undefined
   if (!(media instanceof Blob))
     await Promise.all([
       engine.preparePatch(media.patch),

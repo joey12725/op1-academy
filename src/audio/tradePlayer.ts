@@ -1,3 +1,4 @@
+import { playbackBuffer } from './files'
 import { engine } from './engine'
 import { capture, type Take } from './record'
 import { midi } from '../lib/midi'
@@ -70,7 +71,7 @@ export async function playTrade({
     }
   }
   if (action === 'full' && recorded) {
-    const buffer = await engine.start().decodeAudioData(await recorded.audio.arrayBuffer())
+    const buffer = await playbackBuffer(engine.start(), await recorded.audio.arrayBuffer())
     const from = Math.max(0, recorded.meta.downbeat ?? 0)
     clips.push({
       buffer,

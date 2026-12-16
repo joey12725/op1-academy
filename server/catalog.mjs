@@ -229,3 +229,56 @@ export async function readScore(input, signal, request = fetch) {
     throw new PublicError(422, 'No public score data was available for this arrangement.')
   return file
 }
+// Resolve just the identifier. Numeric scores can still open when their
+// HTML title isn't available. Never follow a download URL from markup.
+export async function linkedScore(input, signal, request = fetch) {
+  const ref = z
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('score'), id }).strict(),
+      z
+        .object({
+          kind: z.literal('bitmidi'),
+          page: z.string().regex(/^[a-z0-9][a-z0-9_()-]{0,230}-(?:mid|midi|kar)$/i),
+        })
+        .strict(),
+    ])
+    .parse(input)
+  const score = ref.kind === 'score'
+  const url = score ? new URL('/' + ref.id, scoreOrigin) : new URL('/' + ref.page, midiOrigin)
+  let body
+  try {
+    body = await read(url, 1300000, signal, request)
+  } catch (err) {
+    if (!score || signal?.aborted) throw err
+  }
+  let reading = false,
+    title = '',
+    number = 0
+  if (body) {
+    const parser = new Parser({
+      onopentag(name, attrs) {
+        if (name === 'title' && !title) reading = true
+        if (name === 'a' && !score && !number) {
+          const hit = attrs.href?.match(/^\/uploads\/(\d{1,9})\.mid$/)
+          if (hit && id.safeParse(+hit[1]).success) number = Number(hit[1])
+        }
+      },
+      ontext(s) {
+        if (reading && title.length < 270) title += s
+      },
+      onclosetag(name) {
+        if (name === 'title') reading = false
+      },
+    })
+    parser.end(body.toString('utf8'))
+  }
+  const name = printable(
+    title
+      .replace(/\s*[-–—]\s*(?:Online Sequencer|Free MIDI\s*[-–—]\s*BitMidi).*$/i, '')
+      .replace(/\.(?:midi?|kar)$/i, ''),
+  )
+  if (score)
+    return { catalog: 'score', name: name || 'Online Sequencer ' + ref.id, id: ref.id, match: 'title' }
+  if (!number) throw new PublicError(422, 'This page did not list a MIDI file. Try searching by title.')
+  return { id: number, name: name || ref.page, page: ref.page, match: 'title' }
+}

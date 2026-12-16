@@ -1,3 +1,4 @@
+import { playbackBuffer } from '../audio/files'
 import { useEffect, useRef, useState } from 'react'
 import { PairReview } from './PairReview'
 import { AudioLines, Headphones, Play, Shuffle, Square, Star } from 'lucide-react'
@@ -17,7 +18,7 @@ async function load(pair: Pair) {
     pair.map(async (t) => {
       const audio = await getTake(t.id)
       if (!audio) throw new Error('Missing take')
-      return c.decodeAudioData(await audio.arrayBuffer())
+      return playbackBuffer(c, await audio.arrayBuffer())
     }),
   )
   const levels = clips.map((clip) => {

@@ -1,6 +1,14 @@
 import { test, expect } from 'vitest'
 import { authorLesson, validateLesson, lessonPrompt, readLesson } from '../server/lesson.mjs'
-import { readMidi, readScore, findMidi, findScores, rankMidi, youtubeTitle } from '../server/catalog.mjs'
+import {
+  linkedScore,
+  readMidi,
+  readScore,
+  findMidi,
+  findScores,
+  rankMidi,
+  youtubeTitle,
+} from '../server/catalog.mjs'
 import { invented, scoreFile, soloLine } from './music-example'
 import { wave } from '../src/audio/files'
 const question = 'Can you teach this part?'
@@ -157,4 +165,39 @@ test('community arrangements and video titles never provide fetch destinations o
     return Response.json({ title: ' Tiny jam ', html: 'player', author_name: 'Producer' })
   })
   expect(title).toEqual({ title: 'Tiny jam', artist: 'Producer' })
+})
+test('open a score by canonical ID or catalog page with no arbitrary URL or markup returned', async () => {
+  const calls = []
+  const fetcher = async (url) => {
+    calls.push(url.href)
+    return new Response(
+      url.hostname === 'bitmidi.com'
+        ? '<title>Porch Light.mid — Free MIDI — BitMidi</title><a href="https://elsewhere.invalid/3.mid">Download</a><a href="/uploads/557.mid">Music</a>'
+        : '<title>Porch Light - Online Sequencer</title>',
+    )
+  }
+  for (const item of [
+    { kind: 'bitmidi', page: '../other-mid' },
+    { kind: 'score', id: '3' },
+    { kind: 'score', id: 44, url: 'extra' },
+    { kind: 'unknown', page: 'fake-mid' },
+  ])
+    await expect(linkedScore(item, undefined, fetcher)).rejects.toThrow()
+  expect(calls).toHaveLength(0)
+  expect(await linkedScore({ kind: 'bitmidi', page: 'porch-light-mid' }, undefined, fetcher)).toMatchObject(
+    { name: 'Porch Light', id: 557, page: 'porch-light-mid' },
+  )
+  expect(await linkedScore({ kind: 'score', id: 54 }, undefined, fetcher)).toMatchObject({
+    name: 'Porch Light',
+    id: 54,
+    catalog: 'score',
+  })
+  expect(calls).toEqual(['https://bitmidi.com/porch-light-mid', 'https://onlinesequencer.net/54'])
+  await expect(
+    linkedScore(
+      { kind: 'bitmidi', page: 'missing-mid' },
+      undefined,
+      async () => new Response('<a href="https://example.org/uploads/42.mid">elsewhere</a>'),
+    ),
+  ).rejects.toThrow()
 })
