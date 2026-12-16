@@ -81,11 +81,9 @@ import {
 } from './workshop'
 import { loadWorking, saveWorking, protectWorking } from './resume'
 import { lessonById } from '../course/course'
-type Entry = { id: string; name: string; date: number }
+import { readList, keyFor, saveProject, deleteProject } from './projects'
 
 const fallback = () => blank(demoSource())
-const keyFor = (id: string) => 'arrangement:' + id
-const readList = () => read<Entry[]>('arrangementIndex', [])
 async function takeStem(meta: TakeMeta) {
   const blob = await getTake(meta.id)
   if (!blob) throw new Error('The recording is unavailable in this browser.')
@@ -599,11 +597,7 @@ export function Arrangement() {
     try {
       const id = !copy && s.id.startsWith('project:') ? s.id : 'project:' + crypto.randomUUID()
       const toSave = { ...draft, source: { ...s, id, origin: sourceKey(s) } }
-      const index = [{ id, date: Date.now(), name: s.name }, ...readList().filter((v) => v.id !== id)]
-      await mediaStore(keyFor(id), toSave)
-      if (!write('arrangementIndex', index))
-        throw new Error('Storage is full. Download a WAV before leaving.')
-      setProjects(index)
+      setProjects(await saveProject(toSave))
       setDraft(toSave)
       notify('Saved sketch and its source audio in this browser.')
     } catch (e) {
@@ -613,11 +607,12 @@ export function Arrangement() {
     }
   }
   const remove = async () => {
-    const index = projects.filter((v) => v.id !== s.id)
-    await mediaStore(keyFor(s.id), null)
-    write('arrangementIndex', index)
-    setProjects(index)
-    commit(fallback())
+    try {
+      setProjects(await deleteProject(s.id))
+      commit(fallback())
+    } catch (e) {
+      warn(captureError(e))
+    }
   }
   const addPart = (stem: Stem) => {
     if (tracks >= 4) {

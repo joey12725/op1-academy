@@ -115,6 +115,12 @@ For a full OP-1 sampler file, **Jam → Sample** reads the recorded pitch, level
 
 AIFF export is experimental. Audition any file on your computer first. Keep your original files and use an unused destination when testing a transfer on hardware. Academy never mounts or writes to your OP-1's disk.
 
+### Move an editable arrangement to another computer
+
+Open **My takes → Back up or restore**. Under **Editable arrangements**, choose **Open sketch only** or **Open and saved sketches**. Leave the filters clear to include all recorded performances. Download the ZIP. This option is off by default because it includes the complete source layers, even audio outside a trimmed loop. Each different layer is saved once as a mono float WAV.
+
+On the other computer, choose **Open backup**. Check the listed sketches, then **Add to my library**. Open a restored sketch there or find it in **Jam → Arrange → Open a loop or sketch**. The original timing, mutes, section moves, comparison, cue sheet, fullness, anticipation and feedback travel together. Restoring leaves the working draft alone and keeps local edits when the same backup is added again. The original instrument, virtual Tape, installed sample patches, private lesson excerpts and provider settings have separate storage.
+
 ## Bring a loop from Disk
 
 1. Copy your hardware files using the steps above. Open **Jam → Arrange → Open OP-1 folder**. The same picker is in Jam’s Tape and Sample tools and the chat audio importer.

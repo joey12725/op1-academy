@@ -1,3 +1,5 @@
+import { projectSchema, layerPath, packSketches, unpackSketches, type ProjectSource } from './sketchBackup'
+import { mergeProjects, refreshProjects, type Entry, type Recovered } from '../studio/projects'
 import { validHookStem } from '../audio/hookStem'
 import { Zip, ZipPassThrough, Unzip } from 'fflate'
 import { z } from './schema'
@@ -137,6 +139,7 @@ const plan = z.object({
 const schema = z.object({
   format: z.literal('OP1 Academy 1'),
   savedAt: date,
+  sketches: z.array(projectSchema).max(2000).optional(),
   lessons: z
     .array(personalSchema.omit({ audioRef: true }))
     .max(10000)
@@ -169,7 +172,7 @@ const schema = z.object({
     .max(20000),
 })
 type Manifest = z.infer<typeof schema>
-export type Backup = { book: Manifest; audio: Map<string, Blob> }
+export type Backup = { book: Manifest; audio: Map<string, Blob>; projects?: Recovered[] }
 type Report = (message: string) => void
 const hash = async (data: ArrayBuffer) =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), (v) =>
@@ -182,7 +185,12 @@ const number = (n: number) => String(n + 1).padStart(5, '0')
 
 /** An ordinary, uncompressed ZIP. No settings, device labels, chat, camera
  * frames, API credentials or ephemeral capture buffers are part of the file. */
-export async function packageTakes(takes: TakeMeta[], report: Report = () => {}, read = readClip) {
+export async function packageTakes(
+  takes: TakeMeta[],
+  report: Report = () => {},
+  read = readClip,
+  projects?: AsyncIterable<ProjectSource> | ProjectSource[],
+) {
   const { history, drafts, lessonId, practices, activity, ear, piece, pieces } = getBook()
   const ids = new Set(takes.map((t) => t.id))
   const manifest: Manifest = {
@@ -246,6 +254,7 @@ export async function packageTakes(takes: TakeMeta[], report: Report = () => {},
     }
     manifest.recordings.push({ meta: meta.parse(record), file, sha256: await hash(bytes), drums })
   }
+  if (projects) manifest.sketches = await packSketches(projects, add, report)
   const json = new TextEncoder().encode(JSON.stringify(schema.parse(manifest))).buffer
   if (json.byteLength > 40 * MB) throw tooLarge()
   add('academy.json', json)
@@ -265,9 +274,10 @@ async function extract(blob: Blob) {
     if (
       file.compression !== 0 ||
       names.has(name) ||
-      names.size >= 40002 ||
+      names.size >= 48002 ||
       (!audioPath.test(name) &&
         !drumPath.test(name) &&
+        !layerPath.test(name) &&
         name !== 'academy.json' &&
         name !== 'academy.sha256')
     )
@@ -328,19 +338,22 @@ export async function inspectBackup(blob: Blob, report: Report = () => {}): Prom
         files.delete(item.drums.file)
       }
     }
+    const projects = book.sketches ? await unpackSketches(book.sketches, files, report) : undefined
     if (files.size !== 2) throw invalid()
-    return { book, audio }
+    return { book, audio, projects }
   } catch (error) {
     throw blob.size > sizeLimit ? tooLarge() : invalid()
   }
 }
-export async function restoreBackup({ book, audio }: Backup) {
+export async function restoreBackup({ book, audio, projects }: Backup, imported: Entry[] = []) {
+  const staged: Entry[] = []
   const journal = book.journal
   let added = 0
   const encoded = new Map<string, Awaited<ReturnType<typeof packClip>>>()
   for (const [id, clip] of audio) encoded.set(id, await packClip(clip))
   await commitTakes((saved, store) => {
     if (book.lessons?.length) mergeStudies(store, book.lessons)
+    if (projects?.length) mergeProjects(store, projects, staged)
     const ids = new Set(saved.map((v) => v.id))
     const keepers = new Set(saved.filter((v) => v.keeper).map((v) => v.lesson))
     const combined = [...saved]
@@ -363,6 +376,10 @@ export async function restoreBackup({ book, audio }: Backup) {
     return combined.sort((a, b) => b.date - a.date)
   })
   if (book.lessons?.length) await afterMerge()
+  if (projects?.length) {
+    await refreshProjects()
+    imported.push(...staged)
+  }
   setBook((current) => ({
     piece: current.piece ?? journal.piece,
     pieces: [

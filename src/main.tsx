@@ -8,6 +8,7 @@ import './components/responsive.css'
 import './studio/labs.css'
 import { App } from './App'
 import { restoreLibrary } from './instrument/factory'
+import { refreshProjects } from './studio/projects'
 import { restoreLessons } from './lessons/shelf'
 import { restoreTakes } from './lib/progress'
 import { notify } from './lib/ui'
@@ -25,6 +26,11 @@ async function start() {
     await restoreLessons()
   } catch {
     notify('Some personal lessons could not be opened. Check site storage or restore a backup.')
+  }
+  try {
+    await refreshProjects()
+  } catch {
+    notify('Could not open the sketch library. Check site storage or restore a backup.')
   }
   try {
     await restoreTakes()

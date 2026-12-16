@@ -97,7 +97,7 @@ There are 18 core sessions and 36 deeper lessons. **Make an independent piece** 
 - **Studio** — Explore 11 synth engines, two drum engine types, seven effects, seven LFO types and six sequencers. Record to four virtual Tape tracks, mix, resample, export and compare takes.
 - **Practice** — Work on timing, scales, chords, ear training and 12 groove templates. Find keys without a time limit, then keep playing through misses and silent bars. Watch the prompts fade.
 - **Library** — Search hardware notes, play guided button combinations or try a creator workshop. A YouTube link or Takeout playlist CSV can become a personal practice prompt.
-- **My takes** — Keep and name recordings, compare two takes without seeing their names, and export a backup with your progress. Download favorites before changing browsers, computers or ports.
+- **My takes** — Keep and name recordings, compare two takes without seeing their names, and export a backup with your progress. To [move editable arrangements](docs/hardware.md#move-an-editable-arrangement-to-another-computer), opt in to sketches and their full source audio when you export. Download favorites before changing browsers, computers or ports.
 
 ![Arrange a loop and rehearse a return in the studio](docs/images/shape.webp)
 

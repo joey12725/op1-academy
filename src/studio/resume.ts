@@ -1,5 +1,6 @@
 import { mediaStore, read, write } from '../lib/storage'
 import type { Sketch } from './workshop'
+import { readList as listed, saveProject, keyFor, refreshProjects } from './projects'
 type Draft = Omit<Sketch, 'source'> & { source: Omit<Sketch['source'], 'stems'>; media: string }
 type Stems = Sketch['source']['stems']
 const slot = 'arrange:active'
@@ -43,8 +44,6 @@ export async function loadWorking() {
   last = stems
   return { ...plan, source: { ...source, stems } }
 }
-type Entry = { id: string; name: string; date: number }
-const listed = () => read<Entry[]>('arrangementIndex', [])
 function pendingSketch() {
   const prev = read<Draft | null>(slot, null)
   if (!prev) return
@@ -100,12 +99,23 @@ export async function protectWorking() {
   }
   const id = 'project:' + crypto.randomUUID()
   const copy = { ...item, source: { ...item.source, id, origin: sourceKey(item.source) } }
-  const key = 'arrangement:' + id
-  await mediaStore(key, copy)
-  if (!write('arrangementIndex', [{ id, date: Date.now(), name: item.source.name }, ...listed()])) {
-    await mediaStore(key, null)
-    throw Error('Could not keep the current sketch. Free some storage or save it from Arrange first.')
-  }
+  await saveProject(copy)
   write('arrange:preserved', { id, stamp })
   return id
+}
+export async function* sketchesForBackup(currentOnly = false) {
+  await pending
+  if (pendingSketch()) {
+    const current = await loadWorking()
+    if (!current)
+      throw Error('The open sketch is missing its source audio. Restore it or back up takes only.')
+    yield { item: current, working: true }
+  }
+  if (currentOnly) return
+  const entries = await refreshProjects()
+  for (const row of entries) {
+    const item = await mediaStore<Sketch>(keyFor(row.id))
+    if (!item) throw Error('Could not read “' + row.name + '”. Back up takes only or check site storage.')
+    yield { item, working: false }
+  }
 }
