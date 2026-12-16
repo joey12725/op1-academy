@@ -89,6 +89,13 @@ const join = z.object({
   repeated: z.boolean(),
 })
 export const sourceSchema = z.object({
+  focus: z
+    .object({
+      role: z.enum(['Melody', 'Bass', 'Drums', 'Chords', 'Sound', 'Arrangement']),
+      idea: line(520),
+      basis: z.enum(['heard', 'seen', 'both']),
+    })
+    .optional(),
   scorePlan: scorePlan.optional(),
   join: join.optional(),
   companions: z

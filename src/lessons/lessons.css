@@ -46,6 +46,7 @@ dialog.display-sheet.lesson-sheet {
   width: 790px;
   max-width: calc(100vw - 28px);
   max-height: min(94dvh, 1080px);
+  scroll-padding-block: 88px 124px;
   border-radius: 24px;
   text-align: left;
   overscroll-behavior: contain;
@@ -1079,4 +1080,118 @@ details[open] > summary.band-title::after {
   .song-road > div {
     font-size: 10px;
   }
+}
+.my-focus-note,
+.my-moment {
+  background: var(--paper, #fff);
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid #dce3e1;
+}
+.my-focus-note strong,
+.my-moment strong {
+  font-size: 17px;
+}
+.my-focus-note p {
+  margin: 6px 0;
+}
+.moment-stills {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
+}
+.moment-stills img {
+  width: 100%;
+  border-radius: 7px;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  align-self: center;
+}
+.moment-stills img.current {
+  outline-color: var(--orange, #ea4a12);
+}
+.my-moment progress {
+  width: 100%;
+  height: 8px;
+  accent-color: #dc4500;
+}
+.saved-stills figure {
+  margin: 0;
+}
+.saved-stills figcaption {
+  font-size: 0.74rem;
+  color: #485655;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.my-lens {
+  background: #f5f6f4;
+  border-radius: 14px;
+  padding: 11px 15px;
+}
+.my-lens summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.my-lens summary svg {
+  width: 16px;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.my-lens[open] > summary {
+  margin-bottom: 10px;
+}
+.frame-canvas {
+  overflow: hidden;
+  border-radius: 8px;
+  position: relative;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  margin: auto;
+  max-width: 100%;
+  width: fit-content;
+}
+.frame-canvas :is(img, video) {
+  max-height: min(38vh, 320px);
+  max-width: 100%;
+  display: block;
+  pointer-events: none;
+  width: auto;
+}
+.lens-crop {
+  border: 2px solid #fbfbf9;
+  box-shadow:
+    0 0 0 1px #0078ff,
+    0 0 0 9999px #01101aad;
+  pointer-events: none;
+  position: absolute;
+}
+.lens-control {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 65px;
+  align-items: center;
+  gap: 5px;
+}
+.lens-control b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-size: 13px;
+}
+.my-lens input[type='range'] {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  accent-color: #226ec0;
+}
+.lens-adjust {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+  padding-block: 10px;
+}
+.lens-adjust label {
+  display: grid;
+  font-size: 12px;
+  font-weight: 600;
 }

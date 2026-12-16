@@ -48,8 +48,8 @@ export function liveStills(track: MediaStreamTrack, c: AudioContext) {
           // to anchor them to the recording clock, even when frame one was late.
           offset = Math.min(offset, c.currentTime - start - seconds)
           if (seconds < 0 || seconds - (frames.at(-1)?.seconds ?? -1) < 0.155) continue
-          if (c.currentTime - start > 25.25 || frames.length >= 160 || total > 14 * 1024 * 1024) break
-          const scale = Math.min(1, 768 / value.displayWidth, 576 / value.displayHeight)
+          if (c.currentTime - start > 25.25 || frames.length >= 160 || total > 32 * 1024 * 1024) break
+          const scale = Math.min(1, 1280 / value.displayWidth, 960 / value.displayHeight)
           canvas.width = Math.max(1, Math.round(value.displayWidth * scale))
           canvas.height = Math.max(1, Math.round(value.displayHeight * scale))
           ctx.drawImage(value, 0, 0, canvas.width, canvas.height)
@@ -73,10 +73,19 @@ export function liveStills(track: MediaStreamTrack, c: AudioContext) {
   return { stop }
 }
 
-export function pickStills(frames: CameraFrame[], range: ReviewRange, attacks: number[]) {
+export function pickStills(frames: CameraFrame[], range: ReviewRange, attacks: number[], close = false) {
   const length = range.end - range.start
   const allowed = frames.filter((f) => f.seconds >= range.start && f.seconds < range.end)
-  const count = Math.min(10, Math.ceil(length * 2), allowed.length)
+  if (close && allowed.length <= 10)
+    return allowed.map((f) => ({
+      url: f.url,
+      seconds: Math.round((f.seconds - range.start) * 1000) / 1000,
+    }))
+  const count = Math.min(
+    10,
+    Math.max(close ? Math.min(8, allowed.length) : 1, Math.ceil(length * 2)),
+    allowed.length,
+  )
   const selected: CameraFrame[] = []
   for (let i = 0; i < count; i++) {
     const start = (i * length) / count,

@@ -28,7 +28,8 @@ import { getBook, useBook } from '../lib/progress'
 import { useUI, ui, panel, showRecipe, notify, navigate } from '../lib/ui'
 import { stopSpeech, quietForMusic } from '../lib/teacher'
 import { download } from '../lib/storage'
-import { jumpTo } from './state'
+import { jumpTo, backToLesson } from './state'
+import { lessonById } from '../course/course'
 import { DisplayActions } from '../components/ScreenLoop'
 import { DiskButton } from '../components/Op1Disk'
 import { ClipEditor, type DecodedClip } from '../components/Excerpt'
@@ -358,6 +359,8 @@ export function Sampler() {
   const m = useMachine(),
     cap = useCapture()
   const diskSample = useUI((s) => s.diskSample)
+  const workshop = useUI((s) => s.workshop)
+  const study = workshop ? lessonById(workshop.id).personal : undefined
   const [kind, setKind] = useState(diskSample?.kind ?? m.kind)
   useEffect(() => {
     if (diskSample?.kind) setKind(diskSample.kind)
@@ -370,7 +373,13 @@ export function Sampler() {
         : getBook().preferences.audioId || 'default',
   )
   const [editing, editPatch] = useState<Patch>()
-  const [slot, setSlot] = useState(m.patch.source ? m.settings.slot[m.kind] : 7)
+  const [slot, setSlot] = useState(() => {
+    if (study) {
+      const free = m.settings.bank[kind].findLastIndex((p) => !p.source)
+      if (free >= 0) return free
+    }
+    return m.patch.source ? m.settings.slot[m.kind] : 7
+  })
   const [issue, setIssue] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -634,6 +643,8 @@ export function Sampler() {
           <p className="small">
             Choose Drum or Synth and a destination above. Longer clips open in the trimmer. A full drum
             patch can restore its slice positions.
+            {study &&
+              ' A copy stays on this device in the chosen slot, even if you remove the lesson reference.'}
           </p>
           <div className="row wrap">
             <button
@@ -926,6 +937,28 @@ export function Sampler() {
       )}
       {!crop && !diskSample && m.kind === kind && buffer && (m.patch.source || editing === m.patch) && (
         <>
+          {study &&
+            m.patch.source &&
+            (study.target.kind === kind ? (
+              <button
+                className="btn primary"
+                disabled={busy || locked}
+                onClick={() => {
+                  off()
+                  const patch = structuredClone(m.patch)
+                  if (kind === 'synth') patch.studyOctave = study.target.octave
+                  backToLesson(2)
+                  machine.prepareStudy(study.id + '-' + study.savedAt, kind, patch, true)
+                }}
+              >
+                Use this sound in my take <ArrowRight />
+              </button>
+            ) : (
+              <p className="micro">
+                Choose the {study.target.kind === 'synth' ? 'Synth' : 'Drum'} sampler to play this lesson
+                with your own sound.
+              </p>
+            ))}
           <SampleEditor buf={buffer} />
           <DisplayActions sampler />
           <div className="row wrap">

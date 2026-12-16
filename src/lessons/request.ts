@@ -54,7 +54,8 @@ export function roleFrom(text: string): PartRole {
   const primary = (words: string): PartRole | undefined => {
     if (/\b(?:melody|lead line|lead part|hook)\b/i.test(words)) return 'Melody'
     if (/\b(?:bass(?:line|lines)?|sub.?bass)\b/i.test(words)) return 'Bass'
-    if (/\b(?:drum(?:s|ming)?|percussion|kick|backbeat|snare|hi.?hats?)\b/i.test(words)) return 'Drums'
+    if (/\b(?:drum(?:s|ming)?|percussion|percussive|kits?|kick|backbeat|snare|hi.?hats?)\b/i.test(words))
+      return 'Drums'
     if (/\b(?:chords?|harmony|voicings?)\b/i.test(words)) return 'Chords'
     if (/\b(?:sections?|drops?|arrange(?:ment)?|build.?up|transitions?|energy curves?)\b/i.test(words))
       return 'Arrangement'

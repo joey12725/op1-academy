@@ -14,10 +14,13 @@ export type Prepared = {
   frames?: CameraFrame[]
   observations?: Heard[]
   // Session-only comparison media. Kept separately if the student opts in.
+  narrow?: (idea: Focus, signal: AbortSignal) => Promise<import('./media').ExcerptData>
+  confirm?: (idea: Focus, preview: import('./media').ExcerptData) => void
+  keepPictures?: boolean
   preview?: Blob
   keep?: boolean
 }
-export type Focus = { role: PartRole; idea: string }
+export type Focus = NonNullable<LessonSource['focus']> & { from: number; to: number }
 type Reply = {
   outline: Outline
   screens: ScreenSpec[]
@@ -25,6 +28,11 @@ type Reply = {
   alternate?: number
   region?: LessonSource['region']
   phrase?: { bpm: number; beats: number; hits: { note: number; length: number; beat: number }[] }
+}
+function previewSeconds(prepared: Prepared) {
+  // Previews are local 24 kHz mono PCM16 excerpts.
+  if (!prepared.preview || !(prepared.audio || prepared.frames?.length)) return
+  return Math.min(30, (prepared.preview.size - 44) / 48000)
 }
 export type Plan = { question: string; role: PartRole; prepared: Prepared; prior?: StudyWork }
 async function send<T>({ question, role, prepared, prior }: Plan, signal: AbortSignal, listen = false) {
@@ -41,6 +49,8 @@ async function send<T>({ question, role, prepared, prior }: Plan, signal: AbortS
     source: {
       kind: source.kind,
       title: source.title,
+      focus: prior ? undefined : source.focus,
+      duration: previewSeconds(prepared),
       artist: source.artist,
       part: source.part,
       bar: source.bar,

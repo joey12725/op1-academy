@@ -300,3 +300,13 @@ test('score link prompts recognize only catalog pages, remove tracking and prese
   expect(lessonRequest('Show me the melody of Clocks')).toMatchObject({ tab: 'song', title: 'Clocks' })
   expect(lessonRequest('Show me the melody of that riff')).toBeUndefined()
 })
+test('zooming into a one-second gesture uses more distinct local views without leaving the selection', () => {
+  const shots = Array.from({ length: 36 }, (_, i) => ({ seconds: i / 6, url: 'frame-' + i }))
+  const range = { start: 1, end: 2 }
+  const close = pickStills(shots, range, [], true)
+  expect(close).toHaveLength(6)
+  expect(close.map((f) => f.url)).toEqual(shots.slice(6, 12).map((f) => f.url))
+  expect(
+    close.every((f, i) => f.seconds >= 0 && f.seconds < 1 && (!i || f.seconds > close[i - 1].seconds)),
+  ).toBe(true)
+})

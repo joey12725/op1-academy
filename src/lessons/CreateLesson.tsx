@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { ask, useTutor, tutor, threadKey, postLesson } from '../lib/teacher'
 import { panel } from '../lib/ui'
+import { FocusChoice } from './FocusChoice'
 import { ClipPicker } from './ClipPicker'
 import { SongPicker } from './SongPicker'
 import { saveStudy, previewReference } from './shelf'
@@ -63,6 +64,8 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
   const [busy, status] = useState(''),
     [error, report] = useState('')
   const [angles, show] = useState<Focus[]>([])
+  const [checking, setChecking] = useState(false)
+  const focusSource = useRef<Prepared>(undefined)
   const active = useRef<AbortController>(undefined)
   const context = useRef(threadKey())
   const config = useTutor((s) => s.config)
@@ -91,6 +94,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
           audio: reference.audio,
           frames: reference.frames,
           keep: reference.keep,
+          keepPictures: reference.keepPictures,
         }
       : selected
   useEffect(() => () => active.current?.abort(), [])
@@ -110,14 +114,23 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
       if (mode === 'listen') {
         status(prepared.audio ? 'Listening for parts you could try…' : 'Looking for one visible move…')
         const result = await explore(request, c.signal)
-        if (!c.signal.aborted) show(result.focuses)
+        if (!c.signal.aborted) {
+          focusSource.current = prepared
+          show(result.focuses)
+        }
         return
       }
       status(mode === 'create' ? 'Astra is building your lesson…' : 'Putting the part on the OP-1…')
       const work = mode === 'local' ? makeLocal(request) : await author(request, c.signal)
       c.signal.throwIfAborted()
       status('Saving your lesson…')
-      const study = await saveStudy(work, undefined, prepared.keep ? prepared.preview : undefined)
+      const study = await saveStudy(
+        work,
+        undefined,
+        prepared.keep ? prepared.preview : undefined,
+        false,
+        prepared.keepPictures ? prepared.frames : undefined,
+      )
       if (c.signal.aborted) return
       if (!study.audioRef) previewReference(study.family, prepared.preview)
       if (fromChat) {
@@ -134,7 +147,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
   }
   const hearing = prepared?.audio || prepared?.frames?.length
   const onlyText = !prepared?.target && !hearing
-  const sendable = !pasted && !!prepared && (!onlyText || !!question || tab === 'song')
+  const sendable = !checking && !pasted && !!prepared && (!onlyText || !!question || tab === 'song')
   const media = prepared?.target
   const text =
     tab === 'describe'
@@ -294,34 +307,32 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
           />
         )}
         {tab === 'video' && selection?.preview && (
-          <button className="chip" type="button" onClick={pair}>
+          <button className="chip" type="button" disabled={checking} onClick={pair}>
             <FileMusic /> Keep excerpt & use MIDI for notes
           </button>
         )}
         {tab === 'video' && !!hearing && config?.teacher && (
           <div className="my-explore my-stack">
-            <button className="mini-link" type="button" onClick={() => generate('listen')}>
+            <button
+              className="mini-link"
+              disabled={checking}
+              type="button"
+              onClick={() => generate('listen')}
+            >
               <Headphones />
               Send excerpt to Astra for focus ideas
             </button>
-            {!!angles.length && (
-              <div className="my-results">
-                {angles.map((s, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => {
-                      choose(s.role)
-                      write((description.trim() + ' ' + s.idea).trim().slice(0, 2200))
-                      show([])
-                    }}
-                  >
-                    <b>{s.role}</b>
-                    <span>{s.idea}</span>
-                    <ArrowRight />
-                  </button>
-                ))}
-              </div>
+            {!!angles.length && prepared && focusSource.current === prepared && (
+              <FocusChoice
+                input={prepared}
+                choices={angles}
+                open={setChecking}
+                choose={(f) => {
+                  choose(f.role)
+                  lockRole(true)
+                  show([])
+                }}
+              />
             )}
           </div>
         )}
@@ -417,6 +428,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
               <button
                 type="button"
                 className={config?.teacher ? 'chip' : 'btn primary'}
+                disabled={checking}
                 onClick={() => generate('local')}
               >
                 <Boxes />

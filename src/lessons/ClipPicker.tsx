@@ -4,6 +4,8 @@ import { useBook } from '../lib/progress'
 import { api, useTutor } from '../lib/teacher'
 import { captureError, getTake, type Take } from '../audio/record'
 import { SourcePicker, Level, fileTypes } from '../components/Attach'
+import { FrameLens } from './FrameLens'
+import type { FrameCrop, ReviewRange } from '../audio/signal'
 import { ClipEditor } from '../components/Excerpt'
 import { timeText, noteName } from '../lib/music'
 import { type RequestSeed, scoreFromVideo, readTime, youtubeLink, videoURL } from './request'
@@ -16,7 +18,7 @@ import {
   type ExcerptData,
 } from './media'
 import type { PartRole } from './midi'
-import type { Prepared } from './author'
+import type { Prepared, Focus } from './author'
 import { recordedPart } from './performance'
 import { heardPart } from './hearing'
 import { adapt } from './passage'
@@ -44,11 +46,37 @@ function ClipReview({
 }: Transfer & { media: LocalMedia; reset: () => void }) {
   const seconds = media.audio.mono.length / media.audio.rate
   const [range, trim] = useState({ start: 0, end: Math.min(6, seconds) })
+  const [crop, frame] = useState<FrameCrop>()
+  const omit = useRef<number[] | 'all'>([])
   const [selection, set] = useState<ExcerptData>()
+  const [moment, confirmMoment] = useState<{
+    focus: Focus
+    selection: ExcerptData
+    previous: typeof range
+    muted: number[]
+  }>()
+  const notice = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (moment) notice.current?.scrollIntoView({ block: 'start' })
+  }, [moment])
+  const [keepPictures, retain] = useState(false)
   const [muted, exclude] = useState<number[]>([])
   const [keep, remember] = useState(false)
+  const updateRange = (next?: ReviewRange) => {
+    if (!next) return
+    if (muted.length) omit.current = 'all'
+    onChange(undefined)
+    confirmMoment(undefined)
+    trim(next)
+  }
+  const updateCrop = (next?: FrameCrop) => {
+    omit.current = muted.length ? (moment ? 'all' : muted) : []
+    onChange(undefined)
+    confirmMoment(undefined)
+    frame(next)
+  }
   const [useAudio, include] = useState(true),
-    [useKeys, playLine] = useState(true)
+    [useKeys, playLine] = useState<boolean>()
   const [tempo, tune] = useState(96)
   const [start, downbeat] = useState<number>()
   const zero = start ?? selection?.hearing.tones[0]?.seconds ?? 0
@@ -60,14 +88,18 @@ function ClipReview({
     set(undefined)
     onChange(undefined)
     exclude([])
+    retain(false)
+    playLine(undefined)
     downbeat(undefined)
     report('')
     player.stop()
     const timer = setTimeout(() => {
-      void inspectClip(media, range, c.signal)
+      void (moment ? Promise.resolve(moment.selection) : inspectClip(media, range, c.signal, false, crop))
         .then((data) => {
           if (c.signal.aborted) return
           set(data)
+          exclude(omit.current === 'all' ? data.frames.map((_, i) => i) : omit.current)
+          omit.current = []
           tune(data.hearing.bpm)
         })
         .catch((e) => {
@@ -78,7 +110,7 @@ function ClipReview({
       clearTimeout(timer)
       c.abort()
     }
-  }, [media, range, onChange])
+  }, [media, range, onChange, moment, crop])
   const permitted = !!config?.audio && useAudio && !!selection && !selection.silent
   const keyPart = useMemo(() => {
     if (!media.take?.notes.length) return
@@ -105,7 +137,8 @@ function ClipReview({
     }
   }, [selection, role, range, tempo, zero, played])
   const estimate = typeof line === 'string' ? undefined : line
-  const locked = useKeys ? (played ?? estimate) : undefined
+  const fromKeys = useKeys ?? (!!played || !permitted)
+  const locked = fromKeys ? (played ?? estimate) : undefined
   useEffect(() => {
     if (!selection || !valid) {
       onChange(undefined)
@@ -118,13 +151,44 @@ function ClipReview({
         : []),
     ]
     const duration = range.end - range.start
+    const selected = moment?.focus
+    const focus =
+      selected &&
+      selected.role === role &&
+      (selected.basis === 'seen' || permitted) &&
+      (selected.basis === 'heard' || frames.length)
+        ? { role: selected.role, basis: selected.basis, idea: selected.idea }
+        : undefined
+    const inside = (f: Focus) => ({
+      start: range.start + f.from,
+      end: Math.min(range.end, range.start + f.to),
+    })
     onChange({
+      keepPictures: keep && keepPictures && !!frames.length,
+      narrow: async (idea, signal) => {
+        // After an exclusion, only already approved images may be included
+        // in a narrower range. Never repopulate frames that were removed.
+        const subset = muted.length
+          ? {
+              ...media,
+              video: undefined,
+              liveFrames: frames.map((f) => ({ ...f, seconds: range.start + f.seconds })),
+            }
+          : media
+        return inspectClip(subset, inside(idea), signal, true, muted.length ? undefined : crop)
+      },
+      confirm: (idea, excerpt) => {
+        onChange(undefined)
+        confirmMoment({ focus: idea, selection: excerpt, previous: range, muted })
+        trim(inside(idea))
+      },
       source: {
         title: title.trim() || 'My excerpt',
+        focus,
         kind: video ? 'youtube' : 'clip',
         video,
-        start: video ? at : range.start,
-        end: video ? at + duration : range.end,
+        start: (video ? at : 0) + range.start,
+        end: (video ? at : 0) + range.end,
         changes,
         region: locked
           ? (played?.region ?? (zero < duration ? { from: zero, to: duration } : undefined))
@@ -143,6 +207,9 @@ function ClipReview({
     permitted,
     muted,
     keep,
+    keepPictures,
+    moment,
+    crop,
     locked,
     played,
     range,
@@ -164,15 +231,41 @@ function ClipReview({
           Choose another clip
         </button>
       </div>
-      <ClipEditor
-        data={media.audio}
-        seconds={seconds}
-        range={range}
-        change={(next) => {
-          if (next) trim(next)
-        }}
-        limit={30}
-      />
+      {moment && (
+        <div ref={notice} className="my-focus-note">
+          <strong>{moment.focus.role} · Your chosen moment</strong>
+          <p>{moment.focus.idea}</p>
+          <button
+            className="mini-link"
+            type="button"
+            onClick={() => {
+              onChange(undefined)
+              omit.current = moment.muted
+              trim(moment.previous)
+              confirmMoment(undefined)
+            }}
+          >
+            Back to the wider selection
+          </button>
+        </div>
+      )}
+      {video && (
+        <p className="small">
+          Selected music starts at <strong>{timeText(at + range.start)}</strong> on YouTube, counting from
+          the time above.
+        </p>
+      )}
+      {(!!media.liveFrames?.length || media.video) && (
+        <FrameLens
+          media={media}
+          range={range}
+          seconds={seconds}
+          crop={crop}
+          frame={updateCrop}
+          trim={updateRange}
+        />
+      )}
+      <ClipEditor data={media.audio} seconds={seconds} range={range} change={updateRange} limit={30} />
       {error && <p role="alert">{error}</p>}
       {!selection && !error && <p role="status">Checking the clip on this device…</p>}
       {selection && (
@@ -234,6 +327,12 @@ function ClipReview({
             <input type="checkbox" checked={keep} onChange={(e) => remember(e.target.checked)} />
             Keep this audio excerpt on this device for comparison
           </label>
+          {keep && frames.length > muted.length && (
+            <label className="my-check">
+              <input type="checkbox" checked={keepPictures} onChange={(e) => retain(e.target.checked)} />
+              Also keep up to three selected stills with this lesson
+            </label>
+          )}
           {typeof line === 'string' && <p className="my-caution">Local note estimate · {line}</p>}
           {typeof keyPart === 'string' && <p className="my-caution">{keyPart}</p>}
           {played && (
@@ -265,7 +364,7 @@ function ClipReview({
                 fraction={player.playing === 'keys' ? player.fraction : undefined}
               />
               <label className="my-check">
-                <input type="checkbox" checked={useKeys} onChange={(e) => playLine(e.target.checked)} />
+                <input type="checkbox" checked={fromKeys} onChange={(e) => playLine(e.target.checked)} />
                 Use my recorded notes and timing
               </label>
               <p className="small">{played.changes.join(' ')}</p>
@@ -328,12 +427,13 @@ function ClipReview({
                 fraction={player.playing === 'estimate' ? player.fraction : undefined}
               />
               <label className="my-check">
-                <input type="checkbox" checked={useKeys} onChange={(e) => playLine(e.target.checked)} />
+                <input type="checkbox" checked={fromKeys} onChange={(e) => playLine(e.target.checked)} />
                 Use these notes. I can adjust them after saving.
               </label>
               <p className="small">
-                A local estimate on a sixteenth-note grid. Turn it off to let Astra work from the recording,
-                especially with chords, a noisy sample or a full mix.
+                {fromKeys
+                  ? 'The local estimate sets the keys and rhythm. You can edit them after saving.'
+                  : 'Astra can work from the sound. Choose these notes to use the local estimate instead.'}
               </p>
             </div>
           )}
@@ -680,8 +780,8 @@ export function ClipPicker({
           )}
           {problem && <p className="small">{problem}</p>}
           <p className="small">
-            Choose a moment and look for a score by title. To study the actual performance, share a clip you
-            have permission to use. Set YouTube time to the first sound you selected.
+            Look for the score by title or share a clip you have permission to use. Set YouTube time to the
+            start of your recording. Trimming moves the bookmark with the music.
           </p>
         </>
       )}

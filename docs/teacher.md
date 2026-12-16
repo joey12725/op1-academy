@@ -21,7 +21,7 @@ For **Sign in with ChatGPT**, choose **Continue with ChatGPT**. The flow opens O
 
 In chat, type a lesson request, paste a YouTube link or use **Create lesson**. [Personal lessons](personal-lessons.md) covers song search, the local alternative, excerpt review, revisions and resuming practice. The app opens a workshop before sending anything to the lesson writer. **Find arrangements** sends the search to public catalogs. The YouTube player and title lookup contact YouTube.
 
-Astra can build a study from text, a selected passage of notes, or a reviewed excerpt. Audio and frame support depend on your connection. When you request focus ideas and then create the lesson, each request sends the selected evidence separately. The saved lesson contains the playable part, annotated setup, exercises and source details. Keeping reference audio after a reload is optional. Earlier versions and finished takes remain available.
+Astra can build a study from text, a selected passage of notes, or a reviewed excerpt. Audio and frame support depend on your connection. When you request focus ideas and then create the lesson, each request sends the selected evidence separately. The saved lesson contains the playable part, annotated setup, exercises and source details. Keeping reference audio after a reload is optional. You can also save up to three selected stills with that excerpt and remove them separately. Earlier versions and finished takes remain available.
 
 ## Ask a musical question
 

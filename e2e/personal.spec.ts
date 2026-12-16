@@ -25,7 +25,12 @@ async function teacher(p: Page, audio = true) {
     return r.fulfill({
       json:
         input.action === 'listen'
-          ? { focuses: [{ role: 'Bass', idea: 'Catch the last two low notes.' }] }
+          ? {
+              focuses: [
+                { role: 'Melody', idea: 'Catch the last two low notes.', from: 3, to: 4, basis: 'heard' },
+                { role: 'Drums', idea: 'One second, two attacks.', from: 1, to: 2, basis: 'both' },
+              ],
+            }
           : {
               ...invented,
               ...(input.target ? { phrase: undefined } : {}),
@@ -178,6 +183,8 @@ test('@portable time-linked video lesson reviews an excerpt locally before the e
     buffer: Buffer.from(await wave([soloLine()], 24000).arrayBuffer()),
   })
   await expect(d).toContainText('Possible solo line')
+  await expect(d.getByLabel(/Use these notes/)).not.toBeChecked()
+  await d.getByLabel(/Use these notes/).check()
   await d.getByLabel('Keep this audio excerpt', { exact: false }).check()
   expect(calls).toHaveLength(0)
   await click(p, 'Create & save with Astra')
@@ -296,39 +303,7 @@ test('a captured music tab stops after review and only selected media goes to th
   test.setTimeout(48000)
   const calls = await teacher(p)
   const d = sheet(p)
-  await p.evaluate(() => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 480
-    canvas.height = 240
-    const c = canvas.getContext('2d')!
-    const context = new AudioContext()
-    const dest = context.createMediaStreamDestination()
-    const osc = context.createOscillator()
-    osc.frequency.value = 440
-    osc.connect(dest)
-    const s = new MediaStream([...canvas.captureStream(15).getTracks(), ...dest.stream.getTracks()])
-    Object.assign(window, { testStream: s })
-    Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {
-      configurable: true,
-      value: async () => {
-        await context.resume()
-        osc.start()
-        const start = performance.now()
-        const update = setInterval(() => {
-          if (!s.active) {
-            clearInterval(update)
-            void context.close()
-            return
-          }
-          c.fillStyle = '#202124'
-          c.fillRect(0, 0, 480, 240)
-          c.fillStyle = '#fe772b'
-          c.fillRect(((performance.now() - start) / 15) % 430, 100, 50, 50)
-        }, 36)
-        return s
-      },
-    })
-  })
+  await mockMusicTab(p)
   await ask(p, 'Teach me this sound https://youtu.be/abcd1234def?t=39')
   await click(p, 'Record a tab')
   await expect(choose(p, 'Stop & review')).toBeVisible()
@@ -917,4 +892,211 @@ test('@portable put song tracks back under the recorded part and share only the 
   expect(JSON.stringify(calls[0])).not.toContain('companions')
   await expect(btn(p, 'Save take')).toBeVisible()
   await expect(p.locator('.take-player audio').first()).toHaveAccessibleName('Your recording alone')
+})
+test('@portable choosing the last two sounds really trims the recording, keys and YouTube bookmark', async ({
+  ready: p,
+}) => {
+  const calls = await teacher(p)
+  await ask(p, 'Teach me the end of this melody https://youtu.be/abc12345678?t=80')
+  const d = sheet(p)
+  await d.getByLabel('Video or audio file').setInputFiles({
+    name: 'bell.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from(await wave([soloLine()], 24000).arrayBuffer()),
+  })
+  await expect(d).toContainText('Possible solo line')
+  await d.getByLabel('Keep this audio excerpt', { exact: false }).check()
+  await click(p, 'Send excerpt to Astra for focus ideas')
+  await d.getByRole('button', { name: /Catch the last two/ }).click()
+  await expect(d.getByText('Is this the moment?')).toBeVisible()
+  await expect(choose(p, 'Create & save with Astra')).toBeDisabled()
+  expect(calls).toHaveLength(1)
+  expect(calls[0].target).toBeUndefined()
+  await click(p, 'Try another')
+  await d.getByRole('button', { name: /Catch the last two/ }).click()
+  await click(p, 'Use this moment')
+  await expect(d).toContainText('2 notes')
+  await expect(d.getByLabel('Excerpt start in seconds')).toHaveValue('3')
+  await d.getByLabel(/Use these notes/).check()
+  await click(p, 'Create & save with Astra')
+  await expect(choose(p, 'Start lesson')).toBeVisible()
+  await expect(d).toContainText('Your chosen moment')
+  expect(calls).toHaveLength(2)
+  expect(calls[1].question).toBe(calls[0].question)
+  expect(calls[1].source).toMatchObject({
+    focus: { idea: 'Catch the last two low notes.', basis: 'heard' },
+    duration: 1,
+  })
+  expect(calls[1].target).toMatchObject({ hits: [{ note: 62 }, { note: 60 }] })
+  expect(Buffer.from(String(calls[1].audio).split(',')[1], 'base64').length).toBe(48044)
+  await click(p, 'Hear both in order')
+  await click(p, 'Stop comparison')
+  await expect(choose(p, 'Sounds close')).toBeDisabled()
+  await click(p, 'Hear both in order')
+  await expect(choose(p, 'Sounds close')).toBeEnabled({ timeout: 9000 })
+  await expect(d.getByRole('link', { name: /Video bookmark/ })).toHaveAttribute('href', /t=83s?$/)
+  await click(p, 'Start lesson')
+  await p.reload()
+  await btn(p, 'Find the keys').click()
+  await btn(p, 'Listen & edit').click()
+  await expect(d).toContainText('Catch the last two low notes.')
+  await expect(choose(p, 'Hear clip')).toBeVisible()
+})
+
+async function mockMusicTab(p: Page) {
+  await p.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 480
+    canvas.height = 240
+    const c = canvas.getContext('2d')!
+    const context = new AudioContext()
+    const dest = context.createMediaStreamDestination()
+    const osc = context.createOscillator()
+    osc.frequency.value = 440
+    osc.connect(dest)
+    const s = new MediaStream([...canvas.captureStream(15).getTracks(), ...dest.stream.getTracks()])
+    Object.assign(window, { testStream: s, shareCount: 0 })
+    Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {
+      configurable: true,
+      value: async () => {
+        Reflect.set(window, 'shareCount', Reflect.get(window, 'shareCount') + 1)
+        await context.resume()
+        osc.start()
+        const start = performance.now()
+        const update = setInterval(() => {
+          if (!s.active) {
+            clearInterval(update)
+            void context.close()
+            return
+          }
+          c.fillStyle = '#202124'
+          c.fillRect(0, 0, 480, 240)
+          c.fillStyle = '#fe772b'
+          c.fillRect(((performance.now() - start) / 15) % 430, 100, 50, 50)
+        }, 36)
+        return s
+      },
+    })
+  })
+}
+test('crop one capture, check a gesture in more detail and reopen just three private stills', async ({
+  ready: p,
+}) => {
+  test.setTimeout(56000)
+  const calls = await teacher(p)
+  await mockMusicTab(p)
+  await ask(p, 'Teach me this sound https://youtu.be/abcd1234def?t=39')
+  const d = sheet(p)
+  await click(p, 'Record a tab')
+  await expect(choose(p, 'Stop & review')).toBeVisible()
+  await p.waitForTimeout(3800)
+  await click(p, 'Stop & review')
+  await d.locator('.my-lens summary').first().click()
+  await d.getByLabel('Scrub local recording').fill('0.40')
+  await click(p, 'Start here')
+  const frames = d.locator('.my-frames button')
+  await expect(frames.nth(1)).toBeVisible()
+  const full = await frames.first().locator('img').getAttribute('src')
+  await click(p, 'Crop to center')
+  await expect(frames.first().locator('img')).not.toHaveAttribute('src', full!)
+  await expect
+    .poll(() =>
+      frames
+        .first()
+        .locator('img')
+        .evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
+    .toBe(288)
+  expect(calls).toHaveLength(0)
+  await click(p, 'Send excerpt to Astra for focus ideas')
+  await d.getByRole('button', { name: /One second, two attacks/ }).click()
+  const stills = d.locator('.my-moment img')
+  await expect(stills.nth(3)).toBeVisible({ timeout: 7000 })
+  await expect(stills.first()).toHaveAttribute('alt', /Still at/)
+  const cropWidth = await stills.first().evaluate((img: HTMLImageElement) => img.naturalWidth)
+  expect(cropWidth).toBe(288)
+  await click(p, 'Use this moment')
+  await d.getByLabel(/Keep this audio/).check()
+  await d.getByLabel(/Also keep up to/).check()
+  await frames.last().click()
+  const hidden = await frames.last().locator('img').getAttribute('src')
+  expect(calls).toHaveLength(1)
+  expect(await p.evaluate(() => Reflect.get(window, 'shareCount'))).toBe(1)
+  await click(p, 'Create & save with Astra')
+  await expect(d.locator('.saved-stills img')).toHaveCount(3)
+  expect(calls).toHaveLength(2)
+  expect(JSON.stringify(calls[1])).not.toContain(full)
+  expect(JSON.stringify(calls[1])).not.toContain(hidden)
+  expect(calls[1].role).toBe('Drums')
+  expect((calls[1].frames as { seconds: number }[]).every((f) => f.seconds >= 0 && f.seconds <= 1)).toBe(
+    true,
+  )
+  await click(p, 'Start lesson')
+  await p.reload()
+  await stage(p, 1)
+  await btn(p, 'Listen & edit').click()
+  await expect(d.locator('.saved-stills img')).toHaveCount(3)
+  await click(p, 'Remove stills from all versions')
+  await expect(d.locator('.saved-stills img')).toHaveCount(0)
+  await expect(choose(p, 'Hear clip')).toBeVisible()
+  expect(calls).toHaveLength(2)
+})
+test('@portable a sampling lesson carries the chosen sound into a recorded take', async ({ ready: p }) => {
+  await teacher(p)
+  const requests: unknown[] = []
+  await p.route('**/api/lesson', (r) => {
+    requests.push(r.request().postDataJSON())
+    return r.fulfill({
+      json: {
+        ...invented,
+        outline: {
+          ...invented.outline,
+          recipe: 'melodicSample',
+          skill: 'Trim a bell',
+          tryIt: 'Trim down to a single hit.',
+        },
+      },
+    })
+  })
+  await ask(p, 'Make a sound lesson from a bell sample https://youtu.be/abc12345678')
+  const d = sheet(p)
+  await click(p, 'Sound')
+  await d.getByLabel('Reference title').fill('Bell from the hall')
+  await d.getByLabel('Video or audio file').setInputFiles({
+    name: 'bell.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from(await wave([soloLine()], 24000).arrayBuffer()),
+  })
+  await expect(d).toContainText('Possible solo line')
+  await d.getByLabel('Keep this audio excerpt', { exact: false }).check()
+  await click(p, 'Create & save with Astra')
+  await expect(choose(p, 'Use excerpt in Sampler')).toBeVisible()
+  await click(p, 'Start lesson')
+  await p.reload()
+  await stage(p, 1)
+  await expect(p.locator('.section-brief')).toContainText('Trim a bell')
+  await btn(p, 'Use excerpt in Sampler').click()
+  await expect(p.locator('.sampler')).toContainText('Bell from the hall')
+  await expect(p.locator('.sample-editor')).toHaveCount(0)
+  await btn(p, 'Use in Synth slot 8').click()
+  await expect(p.locator('.sample-editor')).toContainText('Synth sampler')
+  await btn(p, 'Use this sound in my take').click()
+  await expect(p.locator('.personal-study')).toContainText('Bell from the hall')
+  await expect(p.getByLabel('Recording length')).toBeVisible()
+  await btn(p, 'Song speed · 95').click()
+  await p
+    .locator('.practice-controls')
+    .getByRole('button', { name: /Record (A|take)/i })
+    .first()
+    .click()
+  await expect(p.locator('.recording-bar')).toContainText('Recording', { timeout: 11000 })
+  for (const key of ['z', 'x', 'b', 'v']) await instrumentKey(p, key)
+  await btn(p, 'Stop').first().click()
+  await expect(p.getByLabel('Name this take')).toBeVisible({ timeout: 10000 })
+  await p.getByLabel('Name this take').fill('Bell bounce')
+  await btn(p, 'Save take').click()
+  await expect(p.locator('.personal-study')).toContainText('Bell from the hall')
+  await btn(p, 'Reset sound').click()
+  await expect(p.locator('.personal-study')).not.toContainText('Bell from the hall')
+  expect(requests).toHaveLength(1)
 })

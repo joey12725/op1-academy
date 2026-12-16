@@ -51,16 +51,26 @@ export const dataURL = (blob: Blob): Promise<string> =>
     reader.readAsDataURL(blob)
   })
 export type CameraFrame = { seconds: number; url: string }
-export function still(video: HTMLVideoElement, seconds: number): CameraFrame {
+export type FrameCrop = { x: number; y: number; width: number; height: number }
+export function cropStill(input: CanvasImageSource, width: number, height: number, crop?: FrameCrop) {
   const cnv = document.createElement('canvas'),
     c = cnv.getContext('2d')!
+  const area = crop ?? { x: 0, y: 0, width: 1, height: 1 }
+  const w = width * area.width,
+    h = height * area.height
+  const ratio = Math.min(1, 768 / w, 576 / h)
+  cnv.width = Math.max(1, Math.round(w * ratio))
+  cnv.height = Math.max(1, Math.round(h * ratio))
+  c.drawImage(input, width * area.x, height * area.y, w, h, 0, 0, cnv.width, cnv.height)
+  return cnv.toDataURL('image/jpeg', 0.8)
+}
+export function still(video: HTMLVideoElement, seconds: number, crop?: FrameCrop): CameraFrame {
   if (!video.videoWidth || !video.videoHeight || video.readyState < 2 || video.seeking)
     throw new Error('Wait for the replay to load and pause where you want to look.')
-  const ratio = Math.min(1, 768 / video.videoWidth, 576 / video.videoHeight)
-  cnv.width = Math.round(video.videoWidth * ratio)
-  cnv.height = Math.round(video.videoHeight * ratio)
-  c.drawImage(video, 0, 0, cnv.width, cnv.height)
-  return { seconds: Math.round(seconds * 1000) / 1000, url: cnv.toDataURL('image/jpeg', 0.76) }
+  return {
+    seconds: Math.round(seconds * 1000) / 1000,
+    url: cropStill(video, video.videoWidth, video.videoHeight, crop),
+  }
 }
 /** Short, evenly spaced views around one gesture. Keep the paused instant
  * in the selection near either end. Timestamps are relative to the excerpt. */
@@ -81,6 +91,7 @@ export async function extractFrames(
   signal?: AbortSignal,
   focus?: number,
   motion = false,
+  crop?: FrameCrop,
 ) {
   const video = document.createElement('video')
   const once = (name: string) =>
@@ -136,7 +147,7 @@ export async function extractFrames(
       video.currentTime = offset + stamp
       await waited
       signal?.throwIfAborted()
-      frames.push(still(video, stamp))
+      frames.push(still(video, stamp, crop))
     }
     return frames
   } finally {

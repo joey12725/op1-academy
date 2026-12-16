@@ -44,6 +44,17 @@ const sound = (tab: number, label: string, prompt: string): StudyTool => ({
 const tape = (prompt: string): StudyTool => ({ tool: 'tape', label: 'Tape', prompt })
 const tools: Partial<Record<RecipeId, StudyTool>> = {
   pitch: hands,
+  radio: {
+    tool: 'sample',
+    label: 'Radio kit',
+    prompt: 'Tune the practice radio. Capture a few seconds and give two different noises their own keys.',
+  },
+  layerSample: {
+    tool: 'sample',
+    label: 'Layer a sample',
+    prompt:
+      'Play a copy of two Tape parts together. Record them with Resample and try the blend on a lower key.',
+  },
   resample: {
     tool: 'sample',
     label: 'Resample',

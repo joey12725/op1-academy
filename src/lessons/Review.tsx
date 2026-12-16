@@ -37,6 +37,8 @@ import { checkedEdit, selectSound, simplifyPassage, updateTarget } from './edit'
 import {
   saveStudy,
   referenceFor,
+  picturesFor,
+  forgetPictures,
   restoreVersion,
   useShelf,
   updateStudy,
@@ -47,6 +49,7 @@ import {
   practiceLesson,
 } from './shelf'
 import { myLessons, openWorkshop } from './launch'
+import { SampleLink } from './SampleStudy'
 import { Timeline, Comparison, TapTempo, SoundOptions } from './common'
 import { Panel } from './Panel'
 
@@ -217,6 +220,20 @@ export function Review({
   const [title, rename] = useState(s.outline.title)
   const [clip, load] = useState(temporary)
   const hadReference = useRef(s.audioRef)
+  const [stills, showStills] = useState<import('../audio/signal').CameraFrame[]>([])
+  useEffect(() => {
+    let live = true
+    showStills([])
+    if (s.audioRef)
+      void picturesFor(s)
+        .then((items) => {
+          if (live) showStills(items)
+        })
+        .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [s.audioRef])
   const teacher = useTutor((s) => s.config?.teacher)
   const player = useListen()
   const controller = useRef<AbortController>(undefined)
@@ -349,6 +366,36 @@ export function Review({
         )}
       </div>
       {s.source.bookmark && <VideoMoment mark={s.source.bookmark} />}
+      {s.source.focus && (
+        <p className="small">
+          <strong>Your chosen moment · </strong>
+          {s.source.focus.idea}
+        </p>
+      )}
+      {!!stills.length && (
+        <div className="my-stack">
+          <div className="moment-stills saved-stills">
+            {stills.map((f, i) => (
+              <figure key={i}>
+                <img src={f.url} alt={'Reference at ' + f.seconds.toFixed(2) + ' seconds'} />
+                <figcaption>{f.seconds.toFixed(2)} s</figcaption>
+              </figure>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="mini-link"
+            onClick={() =>
+              run('Removing…', async () => {
+                await forgetPictures(s)
+                showStills([])
+              })
+            }
+          >
+            Remove stills from all versions
+          </button>
+        </div>
+      )}
       <p className="small">
         {plan.outline.adaptation} {plan.source.changes.join(' ')}
       </p>
@@ -383,6 +430,14 @@ export function Review({
         <HearBand player={player} target={working} parts={s.source.companions} warm />
       )}
       <Comparison value={working} source={s.source} player={player} clip={clip} />
+      {clip && !s.archived && (
+        <div className="row wrap">
+          <SampleLink record={s} clip={clip} blocked={changes || !!pending} />
+          <span className="micro">
+            {changes ? 'Save your edits first.' : 'Choose a slot and trim one sound from this recording.'}
+          </span>
+        </div>
+      )}
       <div className="row wrap my-tune">
         <button
           type="button"
@@ -444,9 +499,17 @@ export function Review({
           <span>
             {s.matchedAt
               ? 'You marked this version as close by ear.'
-              : clip
-                ? 'Hear both versions. Does the line rise and fall in the same places? Does it leave the same gaps?'
-                : 'Hear the study and compare it with your own reference. This is an adaptation.'}
+              : !compared
+                ? clip
+                  ? player.heard.includes('clip')
+                    ? 'Play the OP-1 study through to the end to compare.'
+                    : player.heard.includes('target')
+                      ? 'Play the clip through to the end to compare.'
+                      : 'Play both versions through to the end, separately or with “Hear both in order”.'
+                  : 'Hear the study and compare it with your own reference. This is an adaptation.'
+                : working.kind === 'drum'
+                  ? 'Are the strong hits and the gaps in the same places?'
+                  : 'Does the line rise and fall in the same places? Does it leave the same gaps?'}
           </span>
           <button
             type="button"
@@ -584,7 +647,9 @@ export function Review({
                 })
               }
             >
-              Remove saved audio from all versions
+              {stills.length
+                ? 'Remove audio and stills from all versions'
+                : 'Remove saved audio from all versions'}
             </button>
           )}
           <button

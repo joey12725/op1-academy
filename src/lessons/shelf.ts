@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { CameraFrame } from '../audio/signal'
 import { personalPath, type Lesson } from '../course/course'
 import { playableHands } from '../lib/handPlan'
 import { mediaStore, updateMediaIndex, packClip } from '../lib/storage'
@@ -94,13 +95,36 @@ export function sameMusic(a: StudyWork, b: StudyWork) {
   ]
   return JSON.stringify(events(a.target)) === JSON.stringify(events(b.target))
 }
-export async function saveStudy(work: StudyWork, previous?: PersonalStudy, reference?: Blob, copy = false) {
+export function selectedPictures(frames: CameraFrame[]) {
+  if (frames.length <= 3) return frames
+  return [frames[0], frames[Math.floor(frames.length / 2)], frames[frames.length - 1]]
+}
+export async function picturesFor(record: PersonalStudy) {
+  return record.audioRef
+    ? ((await mediaStore<CameraFrame[]>('reference:pictures:' + record.audioRef)) ?? [])
+    : []
+}
+export async function forgetPictures(record: PersonalStudy) {
+  await change((rows, store) => {
+    for (const row of rows)
+      if (row.family === record.family && row.audioRef) store.delete('reference:pictures:' + row.audioRef)
+    return rows
+  })
+}
+export async function saveStudy(
+  work: StudyWork,
+  previous?: PersonalStudy,
+  reference?: Blob,
+  copy = false,
+  pictures?: CameraFrame[],
+) {
   const inPlace = previous && !copy && sameMusic(previous, work)
   const id = inPlace ? previous!.id : 'my-' + crypto.randomUUID()
   const family = copy ? id : (previous?.family ?? id)
   const media = reference ?? (copy && previous?.audioRef ? await referenceFor(previous) : undefined)
   const audioRef = media ? crypto.randomUUID() : copy ? undefined : previous?.audioRef
   const clip = media ? await packClip(media) : undefined
+  const images = pictures ?? (copy && previous?.audioRef ? await picturesFor(previous) : [])
   const current = personalSchema.parse({
     ...work,
     schema: 1,
@@ -126,7 +150,10 @@ export async function saveStudy(work: StudyWork, previous?: PersonalStudy, refer
         : undefined,
   })
   await change((rows, store) => {
-    if (clip) store.put(clip, 'reference:' + audioRef)
+    if (clip) {
+      store.put(clip, 'reference:' + audioRef)
+      if (images.length) store.put(selectedPictures(images), 'reference:pictures:' + audioRef)
+    }
     if (inPlace) {
       const existing = rows.find((r) => r.id === id)
       if (!existing || existing.savedAt !== previous?.savedAt)
@@ -194,8 +221,10 @@ export async function forgetReference(record: PersonalStudy) {
   await change((rows, store) => {
     const keys = new Set(rows.filter((r) => r.family === record.family).map((r) => r.audioRef))
     for (const id of keys)
-      if (id && !rows.some((r) => r.family !== record.family && r.audioRef === id))
+      if (id && !rows.some((r) => r.family !== record.family && r.audioRef === id)) {
         store.delete('reference:' + id)
+        store.delete('reference:pictures:' + id)
+      }
     return rows.map((r) => (r.family === record.family ? { ...r, audioRef: undefined } : r))
   })
 }

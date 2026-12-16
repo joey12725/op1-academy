@@ -201,3 +201,42 @@ test('open a score by canonical ID or catalog page with no arbitrary URL or mark
     ),
   ).rejects.toThrow()
 })
+test('time-stamped observations are supported by actual selected audio and stills', async () => {
+  const audio = await audioURL()
+  const frame = { ...image, seconds: 3.2 }
+  const listen = validateLesson({ ...ask, audio, action: 'listen', frames: [frame] })
+  const hit = { role: 'Bass', idea: 'Two low notes before a rest.', from: 3, to: 4, basis: 'both' }
+  const read = (req, item) => readLesson(JSON.stringify({ focuses: [item] }), req)
+  expect(read(listen, hit)).toEqual({ focuses: [hit] })
+  expect(() => read({ ...listen, frames: [] }, hit)).toThrow(/clear moment/)
+  expect(() => read({ ...listen, frames: [] }, { ...hit, basis: 'seen' })).toThrow(/clear moment/)
+  expect(() => read({ ...listen, audio: undefined }, hit)).toThrow(/clear moment/)
+  expect(() => read(listen, { ...hit, from: 3.5 })).toThrow(/clear moment/)
+  expect(() => read(listen, { ...hit, to: 4.3 })).toThrow(/clear moment/)
+  expect(() => read(listen, { ...hit, from: 4 })).toThrow(/clear moment/)
+  expect(() => read(listen, { ...hit, idea: 'https://untrusted.invalid/' })).toThrow(/clear moment/)
+  expect(read({ ...listen, frames: [] }, { ...hit, basis: 'heard' }).focuses).toHaveLength(1)
+  expect(
+    read(
+      { ...listen, audio: undefined, source: { ...listen.source, duration: 4 } },
+      { ...hit, basis: 'seen' },
+    ).focuses,
+  ).toHaveLength(1)
+  expect(() => validateLesson({ ...ask, frames: [frame], source: { ...ask.source, duration: 2 } })).toThrow(
+    /inside/,
+  )
+})
+test('a provider may return a longer musical observation or a malformed neighbor alongside a useful choice', async () => {
+  const audio = await audioURL()
+  const req = validateLesson({ ...ask, audio, action: 'listen' })
+  const hit = {
+    role: 'Melody',
+    idea: 'The notes climb and fall in a steady rhythm. '.repeat(6).trim(),
+    from: 1,
+    to: 3,
+    basis: 'heard',
+  }
+  expect(readLesson(JSON.stringify({ focuses: [hit, { role: 'Bass', idea: 'Unlocated' }] }), req)).toEqual({
+    focuses: [hit],
+  })
+})

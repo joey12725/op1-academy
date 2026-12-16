@@ -40,6 +40,7 @@ export function StudyLink({ record: s, stage }: { record: PersonalStudy; stage: 
   const [middle, setMiddle] = useState(midi.middleKeys)
 
   const m = useMachine()
+  const shown = m.isLessonSound && m.patch.source ? m.patch : p
   const speed = studyTempo(s)
   const live = useTransport().live
   const busy = useCapture().busy
@@ -49,7 +50,7 @@ export function StudyLink({ record: s, stage }: { record: PersonalStudy; stage: 
     <div className="personal-study">
       <div className="between wrap">
         <span>
-          <b>{p.name}</b> · {p.engine} · {t.meter ? t.meter + ' · ' : ''}
+          <b>{shown.name}</b> · {shown.engine} · {t.meter ? t.meter + ' · ' : ''}
           {evidence(s)}
         </span>
         <div className="row wrap">

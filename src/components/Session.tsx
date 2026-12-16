@@ -76,6 +76,7 @@ import { TakePreview, TakeList, RecordingBar } from './Takes'
 
 import { useShelf } from '../lessons/shelf'
 import { myLessons, reviewStudy } from '../lessons/launch'
+import { SampleStudy } from '../lessons/SampleStudy'
 import { ListenFirst, PersonalCreative } from '../lessons/Creative'
 import { StudyLink } from '../lessons/StudyLink'
 import { schoolPatch } from '../lessons/passage'
@@ -138,7 +139,8 @@ function Study({
   const { recipe, step, custom, trade } = useUI()
   const personal = l.personal
   const unchecked = !!(personal && needsEarCheck(personal) && !personal.matchedAt)
-  const creative = personal?.role === 'Sound' || personal?.role === 'Arrangement'
+  const sampling = !!personal && l.project === 1
+  const creative = sampling || personal?.role === 'Sound' || personal?.role === 'Arrangement'
   const [found, showKeys] = useState(false)
   const firstListen = !!personal && stage === 0 && warm === 0 && !found && !custom && !recipe
   const preset = personal ? schoolPatch(personal.target) : undefined
@@ -705,7 +707,11 @@ function Study({
               onHands={setHands}
               onHelp={() => panel('controls')}
             />
-            <PersonalCreative record={personal} notes={() => playByHand(true)} />
+            {sampling ? (
+              <SampleStudy record={personal} notes={() => playByHand(true)} />
+            ) : (
+              <PersonalCreative record={personal} notes={() => playByHand(true)} />
+            )}
           </div>
         ) : practical ? (
           <section className="card stack section-brief practical">

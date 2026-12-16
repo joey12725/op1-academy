@@ -234,6 +234,24 @@ export function Comparison({
         <AudioChoice id="target" player={player} play={() => player.play('target', playable(value))}>
           Hear OP-1 study
         </AudioChoice>
+        {clip && (
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={player.pair}
+            onClick={() => player.compare(clip, playable(value), source.region)}
+          >
+            {player.pair ? (
+              <>
+                <Square /> Stop comparison
+              </>
+            ) : (
+              <>
+                <Play /> Hear both in order
+              </>
+            )}
+          </button>
+        )}
         <span className="small">
           {value.bpm} BPM · {timeText((value.beats * 60) / value.bpm)}
         </span>

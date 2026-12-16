@@ -1,7 +1,14 @@
 import { liveStills, pickStills } from './tabFrames'
 import { decode, wave } from '../audio/files'
 import { engine } from '../audio/engine'
-import { analyze, extractFrames, type CameraFrame, type ReviewRange } from '../audio/signal'
+import {
+  analyze,
+  extractFrames,
+  cropStill,
+  type FrameCrop,
+  type CameraFrame,
+  type ReviewRange,
+} from '../audio/signal'
 import { openInput, makeRecorder, stopTracks } from '../audio/record'
 import { pcmRecorder } from '../audio/pcm'
 import { inspectLine, type Hearing } from './hearing'
@@ -44,6 +51,8 @@ export async function inspectClip(
   media: LocalMedia,
   range: ReviewRange,
   signal: AbortSignal,
+  close = false,
+  crop?: FrameCrop,
 ): Promise<ExcerptData> {
   const { rate, mono } = media.audio
   const data = mono.subarray(Math.ceil(range.start * rate), Math.floor(range.end * rate))
@@ -67,9 +76,30 @@ export async function inspectClip(
   const silent = stats.peakDb < -63
   let issue: string | undefined
   const frames = media.liveFrames
-    ? pickStills(media.liveFrames, range, attacks)
+    ? await Promise.all(
+        pickStills(media.liveFrames, range, attacks, close).map(async (frame) => {
+          const image = new Image()
+          image.src = frame.url
+          await image.decode()
+          signal.throwIfAborted()
+          if (!crop && image.naturalWidth <= 768 && image.naturalHeight <= 576) return frame
+          return {
+            seconds: frame.seconds,
+            url: cropStill(image, image.naturalWidth, image.naturalHeight, crop),
+          }
+        }),
+      )
     : media.video
-      ? await extractFrames(media.video, pcm.length / 24000, attacks, range.start, signal).catch(() => {
+      ? await extractFrames(
+          media.video,
+          pcm.length / 24000,
+          attacks,
+          range.start,
+          signal,
+          close && pcm.length / 24000 < 2.5 ? pcm.length / 48000 : undefined,
+          false,
+          crop,
+        ).catch(() => {
           issue = 'The video frames could not be read. You can use the audio, or import another video.'
           return []
         })

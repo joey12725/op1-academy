@@ -49,6 +49,7 @@ async function monitor(
   progress: (fraction: number) => void,
   done: () => void,
   region?: LessonSource['region'],
+  repeats = 1,
 ) {
   const c = engine.listen()
   const buffer = media instanceof Blob ? await playbackBuffer(c, await media.arrayBuffer()) : undefined
@@ -84,7 +85,11 @@ async function monitor(
     }
     notes.sort((a, b) => a.at - b.at)
   }
-  const cycles = part?.band ? Math.min(4, Math.max(1, Math.floor(40 / length))) : 1
+  const cycles = part?.band
+    ? Math.min(4, Math.max(1, Math.floor(40 / length)))
+    : buffer
+      ? Math.max(1, Math.min(4, repeats))
+      : 1
   let pass = 0,
     lastMix = mix.current
   const at = c.currentTime + 0.025
@@ -94,7 +99,12 @@ async function monitor(
   if (src && buffer) {
     src.buffer = buffer
     src.connect(bus)
-    src.start(at, offset, length)
+    if (cycles > 1) {
+      src.loop = true
+      src.loopStart = offset
+      src.loopEnd = offset + length
+    }
+    src.start(at, offset, length * cycles)
   }
   const tick = () => {
     const now = c.currentTime
@@ -159,6 +169,8 @@ export function useListen() {
   const [problem, report] = useState('')
   const [heard, mark] = useState<string[]>([])
   const current = useRef<AbortController>(undefined)
+  const wait = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const [pair, paired] = useState(false)
   const mix = useRef<SongMix>('everyone')
   const [mixMode, updateMix] = useState<SongMix>('everyone')
   const setMix = (mode: SongMix) => {
@@ -166,6 +178,8 @@ export function useListen() {
     updateMix(mode)
   }
   const stop = () => {
+    clearTimeout(wait.current)
+    paired(false)
     current.current?.abort()
     current.current = undefined
     set('')
@@ -185,9 +199,7 @@ export function useListen() {
       document.removeEventListener('visibilitychange', hide)
     }
   }, [])
-  const play = (id: string, media: Hear, region?: LessonSource['region']) => {
-    window.dispatchEvent(new Event('stop-players'))
-    if (id === playing) return
+  const start = (id: string, media: Hear, region?: LessonSource['region'], repeats = 1, next?: Preview) => {
     const controller = new AbortController()
     current.current = controller
     quietForMusic('lesson listening', true)
@@ -199,17 +211,45 @@ export function useListen() {
       controller.signal,
       progress,
       () => {
+        if (controller.signal.aborted) return
         mark((list) => (list.includes(id) ? list : [...list, id]))
-        stop()
+        if (!next) return stop()
+        controller.abort()
+        progress(0)
+        set('pause')
+        wait.current = setTimeout(() => start('target', next), 280)
       },
       region,
+      repeats,
     ).catch(() => {
       if (controller.signal.aborted) return
       stop()
       report('Could not play this sound. Check the audio output or choose another file.')
     })
   }
-  return { play, stop, playing, fraction, problem, heard, mixMode, setMix, clear: () => mark([]) }
+  const play = (id: string, media: Hear, region?: LessonSource['region'], repeats = 1) => {
+    window.dispatchEvent(new Event('stop-players'))
+    if (id !== playing) start(id, media, region, repeats)
+  }
+  const compare = (clip: Blob, target: Preview, region?: LessonSource['region']) => {
+    window.dispatchEvent(new Event('stop-players'))
+    if (pair) return
+    paired(true)
+    start('clip', clip, region, 1, target)
+  }
+  return {
+    play,
+    compare,
+    pair,
+    stop,
+    playing,
+    fraction,
+    problem,
+    heard,
+    mixMode,
+    setMix,
+    clear: () => mark([]),
+  }
 }
 export type Listener = ReturnType<typeof useListen>
 // Render one real source at a time. No inferred stems or arbitrary source files.
