@@ -10,7 +10,25 @@ This guide is for the mini-USB OP-1 with an orange encoder. Use the [original ma
 4. At the normal octave, use **Set lowest key** and play the leftmost white key. In the drum mapping, select **Kick** and tap the key that actually makes your low thud. Repeat for **Snare** and your sharp sound. Kits differ, and you can remap all 24 keys.
 5. To audition Academy's notes on the instrument, select the OP-1 output, choose a matching sound on the hardware and try **Send test note**. Then enable **Send demos to hardware**. **Stop all notes** clears held notes. Leave simulator monitoring off if you're already hearing the physical instrument.
 
-**What you get so far** is note input, timing and optional note playback. Notes alone don't reveal the active physical sound, encoder positions, edits or Tape recording.
+In normal playing mode, MIDI carries note and timing information. Notes alone don't reveal the active physical sound, encoder positions, edits or Tape recording.
+
+### Use the OP-1 to drive the simulator
+
+Try this in Jam when you want to practise the actual button positions on the original instrument. In CTRL mode the OP-1 is a controller keyboard. You hear Academy’s synthesis, and edits affect the **virtual** instrument. Start on an empty virtual track.
+
+1. Enable MIDI and open **OP-1 buttons and live MIDI**. Leave live output off.
+2. On the **physical OP-1**, press **Shift + COM**, then **T2**. Hold Shift. Turn blue to **REL**, green to the channel you’re listening to, and white to **CC** for the arrows.
+3. Turn blue one click in each direction. Look for **CC 1** with value **1** clockwise and **127** counterclockwise. Turn the other three encoders to see CC 2–4. The left and right arrows should send **41** and **42**.
+4. Choose **Relative** in Academy and close the panel. Leave the **virtual** OP-1 in a playing mode. On the real instrument try Drum, Shift + Sequencer, blue, Sequencer and a white key. Look for the virtual list, then watch and listen for the pattern. In ABS mode the simulator uses the first incoming value as a starting point.
+5. To go back, open **CTRL input** in the header, choose **Off** for the controller route, then press **Shift + COM** and **T1** on the real instrument.
+
+A remote Mic press opens input selection. Use the browser to allow recording. The browser also requires on-screen confirmation for erasing the entire virtual tape. In CTRL input, CC 64 is the blue encoder press. In regular MIDI input it’s the sustain pedal.
+
+### Play an external instrument from Academy
+
+Select a MIDI output and enable **Send live virtual keys and controls**. A key you play in the browser or a running virtual sequencer can play that output. Incoming key presses are excluded from live note forwarding. In **virtual** Shift + COM → T2, the knobs send CCs and the keys send raw notes on the selected channel. A receiver may interpret those CCs differently. Leave this off for ordinary practice. You can preview CTRL without sending anything. Use **Shift + COM** to leave it.
+
+The two optional routes are mutually exclusive. They reset on disconnect and are never saved. These functions follow the [original connectivity guide](https://teenage.engineering/guides/op-1/original/song-rendering-and-connectivity), [controller settings drawing on page 30](https://teenage.engineering/_img/54b7f9bf8681400300255cab_original.pdf#page=30), [original encoder MIDI log](https://discourse.zynthian.org/t/support-for-teenage-engineering-op-1/12201) and [reported original CTRL key numbers](https://github.com/pcppcp/op1r). No firmware modification is required. The mappings have been exercised with simulated ports. Verify with your unit before recording.
 
 ## Record the actual sound
 

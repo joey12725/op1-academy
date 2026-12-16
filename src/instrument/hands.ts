@@ -184,7 +184,26 @@ async function loadRig(style: Visuals['style']) {
   return { group, pose, tint, wrist, dispose, style }
 }
 
-export function makeHand(hand: Hand) {
+/** Two index fingers on neighbouring OP-1 keys are only one key width
+ * apart. Separate the palm heels and curl the unused thumbs underneath.
+ * Blend by the closest pair of weighted targets to avoid an abrupt splay
+ * when a new cue first enters the hand's lookahead. */
+export function closeGrip(cues: Gesture[]) {
+  let close = 0
+  for (const l of cues) {
+    const a = byId.get(l.key)
+    if (l.hand !== 'L' || !a || l.angle !== undefined) continue
+    for (const r of cues) {
+      const b = byId.get(r.key)
+      if (r.hand !== 'R' || !b || r.angle !== undefined) continue
+      const gap = Math.hypot(a.x - b.x, (a.y - b.y) * 0.73)
+      const p = clamp((3.5 - gap) / 2.5)
+      close = Math.max(close, p * p * (3 - 2 * p) * clamp(Math.min(l.weight, r.weight) * 1.8))
+    }
+  }
+  return close
+}
+export function makeHand(hand: Hand, invalidate: () => void = () => {}) {
   const parent = new T.Group(),
     mirror = hand === 'L' ? 1 : -1
   const tags = names.map((_, i) => {
@@ -228,6 +247,7 @@ export function makeHand(hand: Hand) {
   sleeve.rotation.x = Math.PI / 2
   sleeve.renderOrder = 6
   parent.add(sleeve)
+  let spacing = 0
   let visible = false,
     disposed = false,
     loading = '',
@@ -249,6 +269,7 @@ export function makeHand(hand: Hand) {
         rig = model
         parent.add(rig.group)
         failed = false
+        invalidate()
       })
       .catch(() => {
         if (loading === style) failed = true
@@ -275,11 +296,14 @@ export function makeHand(hand: Hand) {
       const error = own.some((g) => g.error)
       const pair = cues.some((g) => g.hand !== hand)
       const control = own.some((g) => !g.key.startsWith('n'))
+      const grip = pair ? closeGrip(cues) : 0
+      spacing += (grip - spacing) * (visible ? 1 - Math.exp(-dt * 20) : 1)
       const pinch = own.find((g) => g.angle !== undefined)
       const motion = own[0].motion,
         tuck = motion?.tuck ?? 0
       const yaw =
         (pair ? 0.27 : control ? 0.07 : 0) +
+        0.136 * spacing +
         0.065 * (motion?.rotation ?? 0) +
         (pinch?.angle ?? 0) * mirror * 0.21
       const shiftX = (px: number, depth: number) =>
@@ -339,7 +363,7 @@ export function makeHand(hand: Hand) {
       const center = v(
         x / w,
         (error ? 2.73 : 1.91) + 0.095 * (1 - pressure) + 0.17 * tuck + 0.32 * (motion?.arc ?? 0),
-        z / w,
+        z / w - 0.28 * spacing,
       )
       for (const { g, goal, i } of targets)
         if (g.touch > 0) {
@@ -369,10 +393,13 @@ export function makeHand(hand: Hand) {
           .filter((t) => t.i === i)
           .sort((a, b) => b.g.weight - a.g.weight || b.g.touch - a.g.touch)[0]
         const { g, goal } = target ?? {}
-        const across = i === 0 ? (pair ? 0.026 : thumbUnder ? 0.045 : 0.051) - tuck * 0.039 : restingX[i]
+        const across =
+          i === 0
+            ? (pair ? 0.026 - 0.011 * spacing : thumbUnder ? 0.045 : 0.051) - tuck * 0.039
+            : restingX[i]
         const restDepth =
           i === 0
-            ? (pair ? 0.099 : 0.108) + tuck * 0.005
+            ? (pair ? 0.099 - 0.006 * spacing : 0.108) + tuck * 0.005
             : pinch
               ? 0.129 - (i - 1) * 0.004
               : control
@@ -387,7 +414,7 @@ export function makeHand(hand: Hand) {
           (error ? 1.62 : pinch ? 1.24 : 0.99) +
             [0.06, -0.04, 0.06, 0.11, 0.11][i] +
             tuck * [-0.21, 0.28, 0.25, 0.16, 0.12][i],
-          wrist.z - restDepth * scale,
+          wrist.z - restDepth * scale + (i ? 0.25 : 0.12) * spacing,
         )
         if (i > 0)
           for (const other of targets) {

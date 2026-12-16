@@ -113,7 +113,8 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
   } else if (m.page === 'help') {
     press('help', 0, movie.duration, 'L')
     press('n' + keyIndex(m.current), 0, movie.duration)
-  } else if (m.page === 'com') press('t' + (m.tab + 1), 0, movie.duration)
+  } else if (m.page === 'com' && frame.dial !== undefined) dial(frame.dial, frame.direction)
+  else if (m.page === 'com') press('t' + (m.tab + 1), 0, movie.duration)
   else if (m.page === 'tools') dial(3)
   else if (movie.title.endsWith(' off')) {
     const key = m.tab === 2 ? 't3' : 't4'

@@ -432,6 +432,7 @@ export async function ask(
         engine: machine.patch.engine,
         slot: machine.settings.slot[machine.kind] + 1,
         controls: machine.dials,
+        panelInput: midi.remote === 'off' ? 'virtual' : 'OP-1 CTRL · ' + midi.remote,
         sequence: machine.seq.on ? machine.seq.name : 'Off',
         bpm: machine.tempo,
         tape,

@@ -3,10 +3,19 @@ import * as T from 'three'
 import { recipes } from '../src/course/recipes'
 import { demonstrate, stepMatched, liveHands } from '../src/instrument/demonstration'
 import { byId } from '../src/instrument/layout'
-import { solveFinger } from '../src/instrument/hands'
+import { solveFinger, closeGrip } from '../src/instrument/hands'
 import { gestures } from '../src/instrument/fingering'
 
 describe('Articulated hands', () => {
+  it('allows extra clearance for two hands on adjacent drum keys without moving an encoder pinch', () => {
+    const index = { hand: 'L' as const, key: 'n0', finger: 2, weight: 1, touch: 1 }
+    const other = { ...index, hand: 'R' as const, key: 'n2' }
+    expect(closeGrip([index])).toBe(0)
+    expect(closeGrip([index, other])).toBeCloseTo(1)
+    expect(closeGrip([index, { ...other, key: 'n16' }])).toBe(0)
+    expect(closeGrip([index, { ...other, angle: 0 }])).toBe(0)
+    expect(closeGrip([index, { ...other, weight: 0.1 }])).toBeLessThan(0.3)
+  })
   it('preserves the three phalange lengths across a reach and a curl', () => {
     const start = new T.Vector3(0.018, 0.012, 0.02),
       lengths = [0.04, 0.027, 0.019]

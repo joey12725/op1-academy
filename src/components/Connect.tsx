@@ -16,6 +16,7 @@ import {
   Volume2,
 } from 'lucide-react'
 import { machine, useMidi } from '../instrument/machine'
+import { ccButton, type RemoteStyle } from '../lib/controller'
 import { mapMidi } from '../lib/midi'
 import { engine } from '../audio/engine'
 import { openInput, stopTracks, captureError, useCapture } from '../audio/record'
@@ -138,6 +139,77 @@ function Mapping() {
     </div>
   )
 }
+function ControlRoutes() {
+  const b = useMidi()
+  const value = b.lastCC
+  const button = value && ccButton(value.number)
+  return (
+    <details>
+      <summary>OP-1 buttons and live MIDI</summary>
+      <div className="stack">
+        <p className="small">
+          Use the original OP-1 as a control surface, or play an external sound from the simulator. Choose
+          one route. Both reset when the port closes.
+        </p>
+        {b.input && (
+          <>
+            <label className="field">
+              Drive the simulator from CTRL
+              <select value={b.remote} onChange={(e) => b.setRemote(e.target.value as RemoteStyle)}>
+                <option value="off">Off · regular MIDI input</option>
+                <option value="relative">Relative · REL knobs</option>
+                <option value="absolute">Absolute · ABS knobs</option>
+              </select>
+            </label>
+            <p className="small">
+              On your OP-1, press Shift + COM, then T2. Hold Shift and set blue to REL and white to CC.
+              Select Relative above. Close this panel to try Synth, Drum or Sequencer. The browser plays the
+              sound. Return to Shift + COM, T1 on your OP-1 when finished.
+            </p>
+            {b.remote !== 'off' && (
+              <p className="small">
+                <b>Physical controls active.</b> Buttons can change the virtual patch and edit virtual Tape.
+                Use a spare track.{' '}
+                {b.remote === 'absolute' ? 'The first turn sets the reference position for each knob.' : ''}
+              </p>
+            )}
+            <output className="mono small" aria-label="Latest MIDI control">
+              {value
+                ? 'CH ' +
+                  value.channel +
+                  ' · CC ' +
+                  value.number +
+                  ' = ' +
+                  value.value +
+                  (button
+                    ? ' · ' + button.toUpperCase()
+                    : value.number > 0 && value.number <= 4
+                      ? ' · ' + ['Blue', 'Green', 'White', 'Orange'][value.number - 1]
+                      : '')
+                : 'Turn an encoder or tap a button to check its MIDI number.'}
+            </output>
+          </>
+        )}
+        {b.output && (
+          <Toggle
+            title="Send live virtual keys and controls"
+            description={
+              'Play virtual keys or sequencers through ' +
+              (b.output.name || 'the MIDI output') +
+              '. Virtual CTRL mode sends MIDI notes and control changes. Check the receiving instrument and channel first.'
+            }
+            active={b.live}
+            change={(flag) => b.setLive(flag)}
+          />
+        )}
+        <p className="micro">
+          Only button and encoder messages sent in CTRL mode can mirror controls. Academy cannot read the
+          OP-1 screen or Tape over MIDI.
+        </p>
+      </div>
+    </details>
+  )
+}
 function MidiSetup() {
   const b = useMidi(),
     p = b.prefs
@@ -203,7 +275,7 @@ function MidiSetup() {
             </label>
           </div>
           {b.input && <Mapping />}
-          {b.input && (
+          {b.input && b.remote === 'off' && (
             <Toggle
               title="Hear MIDI on the simulator"
               description="Leave this off when the hardware already makes sound. Turn it on to record MIDI playing into the virtual instrument."
@@ -248,6 +320,7 @@ function MidiSetup() {
               </div>
             </>
           )}
+          {(b.input || b.output) && <ControlRoutes />}
           <details>
             <summary>Channels and clock</summary>
             <div className="stack">

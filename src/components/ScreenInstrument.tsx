@@ -36,13 +36,19 @@ export function ScreenInstrument({
     }
     const observer = new ResizeObserver(resize)
     observer.observe(surface)
+    let visible = true
+    const visibility = new IntersectionObserver((entries) => {
+      visible = !!entries.at(-1)?.isIntersecting
+      if (visible) fresh = true
+    })
+    visibility.observe(surface)
     let previous: typeof settings.current | undefined,
       lastFraction = -1,
       settleUntil = 0
     const render = (t: number) => {
       if (stopped || !model) return
       raf = requestAnimationFrame(render)
-      if (t - last < 26) return
+      if (!visible || document.hidden || t - last < 26) return
       const { movie, head, hands, notes } = settings.current
       if (fresh || previous !== settings.current || lastFraction !== head.fraction) {
         fresh = false
@@ -50,10 +56,9 @@ export function ScreenInstrument({
         lastFraction = head.fraction
         previous = settings.current
       }
-      // A paused study can still receive a late hand mesh, e.g. over a slow link.
-      if (t > settleUntil && t - last < 900) return
+      if (t > settleUntil) return
       const pose = movieActor(movie, head.fraction * movie.duration, hands, notes)
-      model.update(pose, t, clamp((t - last) / 1000, 0.001, 0.1))
+      model.update(pose, t, clamp((t - last) / 1000, 0.001, 0.1), head.playing)
       last = t
     }
     const setup = async () => {
@@ -65,7 +70,9 @@ export function ScreenInstrument({
       if (gl) {
         const { createModel } = await import('../instrument/model')
         if (stopped) return
-        model = createModel(surface, gl)
+        model = createModel(surface, gl, () => {
+          fresh = true
+        })
       } else {
         top(true)
         model = flatModel(surface)
@@ -77,6 +84,7 @@ export function ScreenInstrument({
     return () => {
       stopped = true
       observer.disconnect()
+      visibility.disconnect()
       cancelAnimationFrame(raf)
       model?.destroy()
     }

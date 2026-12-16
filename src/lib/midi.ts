@@ -1,4 +1,5 @@
 import { clamp, LOW, mod, type Voice } from './music'
+import { ccButton, isEncoder, PanelReceiver, type RemoteStyle, type RemoteAction } from './controller'
 import { read, write } from './storage'
 
 export type MidiPrefs = {
@@ -42,6 +43,35 @@ export function hardwareNote(note: number, prefs: MidiPrefs, kind: Voice) {
 }
 export type MidiRoute = { output: MIDIOutput & { clear?: () => void }; prefs: MidiPrefs }
 export class MidiBridge {
+  // Live routes are deliberately session-only and reset with the ports.
+  remote: RemoteStyle = 'off'
+  live = false
+  lastCC?: { number: number; value: number; channel: number }
+  private panel = new PanelReceiver()
+  private heldNotes = new Map<string, { channel: number; note: number }>()
+  private switches = new Set<number>()
+  onRemote?: (action: RemoteAction) => void
+  get monitor() {
+    return this.remote !== 'off' || this.prefs.monitor
+  }
+  setRemote(style: RemoteStyle) {
+    this.resetPanel()
+    this.pedal.clear()
+    for (const [id, n] of this.sustained) this.onNote?.(n, 0, id, false, performance.now())
+    this.sustained.clear()
+    if (style !== 'off') this.setLive(false)
+    this.remote = style
+    this.update()
+  }
+  private resetPanel() {
+    for (const id of this.panel.reset()) this.onRemote?.({ id, down: false })
+  }
+  setLive(enabled: boolean) {
+    if (enabled && this.remote !== 'off') this.setRemote('off')
+    if (!enabled && this.live) this.panic()
+    this.live = !!(enabled && this.output)
+    this.update()
+  }
   access?: MIDIAccess
   prefs = { ...defaults, ...read<Partial<MidiPrefs>>('midi', {}) }
   input?: MIDIInput
@@ -95,7 +125,7 @@ export class MidiBridge {
     try {
       this.access = await navigator.requestMIDIAccess({ sysex: false })
       this.access.onstatechange = (e) => {
-        if (e.port?.state === 'disconnected' || e.port?.connection === 'closed') this.refresh()
+        if (e.port) this.refresh()
       }
       this.refresh()
     } catch {
@@ -104,6 +134,7 @@ export class MidiBridge {
     }
   }
   configure(patch: Partial<MidiPrefs>) {
+    if (patch.inChannel !== undefined && patch.inChannel !== this.prefs.inChannel) this.resetPanel()
     if (
       patch.output !== undefined ||
       patch.channel !== undefined ||
@@ -124,11 +155,18 @@ export class MidiBridge {
           (id ? undefined : ports.find((p) => /op[ -]?1\b/i.test(p.name ?? ''))))
     const input = find(this.inputs, this.prefs.input)
     const output = find(this.outputs, this.prefs.output)
-    if (this.input !== input) this.releaseInput()
-    if (this.output !== output) this.panic()
+    if (this.input !== input) {
+      this.releaseInput()
+      this.remote = 'off'
+      this.lastCC = undefined
+    }
+    if (this.output !== output) {
+      this.panic()
+      this.live = false
+    }
     this.input = input
     this.output = output
-    if (this.input) this.input.onmidimessage = this.receive
+    if (this.input && this.input.onmidimessage !== this.receive) this.input.onmidimessage = this.receive
     this.status = this.input
       ? ''
       : this.inputs.length
@@ -137,6 +175,7 @@ export class MidiBridge {
     this.update()
   }
   private releaseInput() {
+    this.resetPanel()
     if (this.input) this.input.onmidimessage = null
     for (const [id, n] of [...this.down, ...this.sustained])
       this.onNote?.(n, 0, id, false, performance.now())
@@ -149,6 +188,9 @@ export class MidiBridge {
     if (this.access) this.access.onstatechange = null
     this.releaseInput()
     this.panic()
+    this.remote = 'off'
+    this.live = false
+    this.lastCC = undefined
     this.input = undefined
     this.output = undefined
     this.access = undefined
@@ -211,6 +253,14 @@ export class MidiBridge {
       this.down.delete(id)
     } else if (cmd === 224) this.onBend?.(((v * 128 + n - 8192) / 8192) * 200)
     else if (cmd === 176) {
+      if (v === undefined || v > 127 || n > 127) return
+      this.lastCC = { number: n, value: v, channel: c }
+      this.update()
+      if (this.remote !== 'off' && (ccButton(n) || isEncoder(n))) {
+        const action = this.panel.read(this.remote, n, v)
+        if (action) this.onRemote?.(action)
+        return
+      }
       if (n === 64) {
         if (v >= 64) this.pedal.add(c)
         else {
@@ -224,9 +274,50 @@ export class MidiBridge {
       }
       if ([120, 123].includes(n)) {
         this.releaseInput()
-        if (this.input) this.input.onmidimessage = this.receive
+        if (this.input && this.input.onmidimessage !== this.receive) this.input.onmidimessage = this.receive
       }
       this.onCC?.(n, v)
+    }
+  }
+  // Virtual keys use unbounded note durations. Keep the exact pitch and
+  // channel until release, even when the learner changes octave or patch.
+  liveKey(id: string, note: number, v: number, kind: Voice, raw = false) {
+    if (!this.output || !this.live) return false
+    const channel = this.prefs.channel - 1
+    const pitch = raw ? clamp(note, 0, 127) : hardwareNote(note, this.prefs, kind)
+    this.releaseLiveKey(id)
+    const duplicate = [...this.heldNotes.values()].some((a) => a.channel === channel && a.note === pitch)
+    if (!duplicate && !this.writeLive([144 + channel, pitch, clamp(Math.round(v * 127), 1, 127)]))
+      return false
+    this.heldNotes.set(id, { channel, note: pitch })
+    return true
+  }
+  releaseLiveKey(id: string) {
+    const key = this.heldNotes.get(id)
+    if (!key) return
+    this.heldNotes.delete(id)
+    if (![...this.heldNotes.values()].some((a) => a.channel === key.channel && a.note === key.note))
+      this.writeLive([128 + key.channel, key.note, 0])
+  }
+  sendControl(cc: number, v: number, momentary = false) {
+    if (!this.live || !this.output || (!isEncoder(cc) && !ccButton(cc))) return
+    if (!this.writeLive([176 + this.prefs.channel - 1, cc, clamp(Math.round(v), 0, 127)])) return
+    if (momentary) {
+      if (v > 0) this.switches.add(cc)
+      else this.switches.delete(cc)
+    }
+  }
+  private writeLive(data: number[]) {
+    if (!this.live || !this.output) return false
+    try {
+      this.output.send(data)
+      return true
+    } catch {
+      this.live = false
+      this.panic()
+      this.status = 'MIDI output was disconnected.'
+      this.update()
+      return false
     }
   }
   sendNote(note: number, v: number, delay: number, duration: number, kind: Voice) {
@@ -256,10 +347,13 @@ export class MidiBridge {
       }
   }
   panic() {
+    this.resetPanel()
     try {
       if (this.output) {
         ;(this.output as MIDIOutput & { clear?: () => void }).clear?.()
         const c = this.prefs.channel - 1
+        for (const { channel, note } of this.heldNotes.values()) this.output.send([128 + channel, note, 0])
+        for (const cc of this.switches) this.output.send([176 + c, cc, 0])
         for (const [n, off] of this.sent)
           if (off >= performance.now() - 100) this.output.send([128 + c, n, 0])
         if (this.sent.size) this.output.send([176 + c, 123, 0])
@@ -267,6 +361,8 @@ export class MidiBridge {
     } catch {
       /* already disconnected */
     }
+    this.heldNotes.clear()
+    this.switches.clear()
     this.sent.clear()
   }
 }

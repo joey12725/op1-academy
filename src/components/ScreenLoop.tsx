@@ -420,6 +420,65 @@ function Choices({
           </button>
         </div>
       )}
+      {['MIDI controller', 'MIDI channel'].includes(spec.screen) && (
+        <div className="row wrap">
+          <label>
+            MIDI channel
+            <select
+              value={spec.channel ?? (spec.screen === 'MIDI controller' && spec.turn !== 'green' ? 1 : 4)}
+              onChange={(e) =>
+                choose({
+                  ...spec,
+                  channel: +e.target.value,
+                  turn: spec.screen === 'MIDI controller' ? 'green' : 'blue',
+                })
+              }
+            >
+              {Array.from({ length: 16 }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+          {spec.screen === 'MIDI controller' && (
+            <>
+              <label>
+                Knobs
+                <select
+                  value={(spec.relative ?? true) ? 'rel' : 'abs'}
+                  onChange={(e) => choose({ ...spec, relative: e.target.value === 'rel', turn: 'blue' })}
+                >
+                  <option value="rel">REL</option>
+                  <option value="abs">ABS</option>
+                </select>
+              </label>
+              <label>
+                Arrows
+                <select
+                  value={spec.octaveKeys ? 'oct' : 'cc'}
+                  onChange={(e) => choose({ ...spec, octaveKeys: e.target.value === 'oct', turn: 'white' })}
+                >
+                  <option value="cc">CC</option>
+                  <option value="oct">Octave</option>
+                </select>
+              </label>
+            </>
+          )}
+        </div>
+      )}
+      {spec.screen === 'USB charging' && (
+        <label>
+          USB charging in example
+          <select
+            value={spec.charging ? 'on' : 'off'}
+            onChange={(e) => choose({ ...spec, charging: e.target.value === 'on' })}
+          >
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+      )}
       {spec.screen === 'Tempo' && (
         <label>
           Tempo link

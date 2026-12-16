@@ -9,6 +9,14 @@ import {
   speedChange,
   clockLabels as modes,
 } from './clock'
+import {
+  panelCC,
+  knobMessages,
+  setController,
+  newController,
+  type Controller,
+  type RemoteAction,
+} from '../lib/controller'
 import { pocketRoute } from '../audio/sync'
 import { useSyncExternalStore } from 'react'
 import { radioFrequency, seekStation } from '../audio/radio'
@@ -201,6 +209,7 @@ class Machine {
   private tickNo = 0
   private nextAt = -1
   private lastNotes: number[] = []
+  private fromInput = false
   get fingerTriggers() {
     return this.running ? this.lastNotes : []
   }
@@ -265,6 +274,70 @@ class Machine {
   }
   private noteHeldForSeq = new Set<string>()
   private lastTime?: Date
+  private controlState = newController()
+  private heldCC = new Set<string>()
+  private remoteKeys = new Set<string>()
+  private virtualKeys = new Set<string>()
+  canRemote = () => false
+  get ctrl() {
+    return this.page === 'com' && this.tab === 1
+  }
+  get controller() {
+    this.controlState.channel = midi.prefs.channel
+    return this.controlState
+  }
+  private remote(action: RemoteAction) {
+    // The physical keyboard operates local controls only when a playable
+    // surface is in view. Always process releases, even after a page change.
+    if ('id' in action && !action.down) {
+      if (this.remoteKeys.delete(action.id)) this.release(action.id)
+      return
+    }
+    if (!this.canRemote() || this.ctrl) return
+    if ('index' in action) {
+      this.turn(action.index, action.delta)
+      return
+    }
+    const id = action.id
+    if (this.held.has(id)) return
+    if (this.page === 'erase' && /^t[1-4]$/.test(id)) {
+      this.flash('Confirm on screen')
+      return
+    }
+    if (id === 'mic' && !this.shift) {
+      this.openInputPage()
+      return
+    }
+    this.remoteKeys.add(id)
+    this.press(id)
+    if (id === 'k1' && this.page === 'input' && this.settings.input[0] === 3) this.seek()
+  }
+  private switchCC(id: string, down: boolean) {
+    const cc = panelCC[id]
+    if (cc === undefined) return
+    if (down) this.heldCC.add(id)
+    else if (!this.heldCC.delete(id)) return
+    this.controlState.lastCC = cc
+    this.controlState.value = down ? 127 : 0
+    midi.sendControl(cc, down ? 127 : 0, true)
+  }
+  clickKnob(i: number) {
+    if (this.ctrl && i >= 0 && i < 4) {
+      this.switchCC('k' + i, true)
+      this.switchCC('k' + i, false)
+      this.flash('CC ' + (64 + i) + '  127 / 0', 550)
+    } else this.turn(i, 1)
+  }
+  leaveController() {
+    if (this.ctrl) {
+      for (const id of this.heldCC) this.switchCC(id, false)
+      midi.panic()
+      this.releaseAll()
+    }
+    this.tab = 0
+    this.page = 'com'
+    this.emit()
+  }
   constructor() {
     engine.modulation.tempo = this.tempo
     engine.onTape = (s) => {
@@ -276,12 +349,20 @@ class Machine {
     engine.setPatch(this.patch)
     engine.setMix(this.settings.mix)
     midi.onNote = (note, v, id, down, at) => this.key(note, id, down, v, at, 'midi')
+    midi.onRemote = (action) => this.remote(action)
     midi.onBend = (v) => engine.bend(v)
     midi.onCC = (cc, v) => {
       engine.modulation.cc[cc] = v / 127
       if (this.patch.lfo === 'MIDI' && this.patch.modOn) engine.refreshModulation()
-      if (cc >= 1 && cc <= 4 && this.page === 'com' && this.tab === 1)
-        this.turn(cc - 1, v === 0 ? 0 : v < 64 ? v : v - 128)
+      if (cc >= 1 && cc <= 4 && this.ctrl) {
+        const state = this.controlState
+        state.lastCC = cc
+        state.value = v
+        state.values[cc - 1] = state.relative
+          ? clamp(state.values[cc - 1] + (v < 64 ? v : v - 128), 0, 127)
+          : v
+        this.emit()
+      }
     }
     midi.onClock = (bpm) => {
       if (!externalClock(this.settings.clock)) return
@@ -633,9 +714,12 @@ class Machine {
     if (this.page === 'com') {
       this.tab = tab
       if (tab === 0) this.mode(this.kind)
-      if (tab === 1) this.onMedia?.('connect')
+      if (tab === 1) {
+        this.endSeq()
+        this.flash('CTRL  -  Shift + COM to exit', 1700)
+      }
       if (tab === 2) this.onMedia?.('files')
-      if (tab === 3) this.flash('Charging is a hardware setting')
+      if (tab === 3) this.flash('Virtual charging only', 1000)
       return
     }
     if (this.page !== 'mixer' && this.page !== this.kind) this.page = this.kind
@@ -862,6 +946,24 @@ class Machine {
     if (this.held.has(id)) return
     this.held.add(id)
     this.action(id)
+    if (this.ctrl && !['display', 'volume'].includes(id)) {
+      if (id === 'album' && this.shift) {
+        this.leaveController()
+        return
+      }
+      if (id.startsWith('k')) return
+      if (this.controller.octaveKeys && (id === 'left' || id === 'right')) {
+        this.settings.octave[this.kind] = clamp(this.octave + (id === 'left' ? -1 : 1), -4, 4)
+        this.flash('Octave ' + this.octave, 600)
+        return
+      }
+      this.switchCC(id, true)
+      if (id !== 'shift') {
+        if (this.shift) this.shiftUsed = true
+        this.emit()
+        return
+      }
+    }
     if (id === 'shift') {
       this.shiftUsed = this.shift
       this.shift = true
@@ -997,6 +1099,7 @@ class Machine {
   }
   release(id: string, latch = false) {
     if (!this.held.delete(id)) return
+    if (this.heldCC.has(id)) this.switchCC(id, false)
     if (id === 'shift') {
       this.shift = latch && !this.shiftUsed
       this.shiftUsed = false
@@ -1026,6 +1129,10 @@ class Machine {
     if (shift) this.release('shift')
   }
   describe(id: string) {
+    if (this.ctrl && id === 'album') return 'Shift + COM to leave CTRL'
+    if (this.ctrl && (id === 'left' || id === 'right') && this.controller.octaveKeys)
+      return 'Octave ' + (id === 'left' ? 'down' : 'up')
+    if (this.ctrl && panelCC[id] !== undefined) return (controls[id] ?? id) + ' · CC ' + panelCC[id]
     if (this.isTape && /^s[1-8]/.test(id)) return tricks[Number(id[1]) - 1]
     if (/^t[1-4]/.test(id)) {
       const i = Number(id[1]) - 1
@@ -1147,7 +1254,17 @@ class Machine {
       if (i === 3) date.setMinutes(date.getMinutes() + d)
       this.lastTime = date
     } else if (this.page === 'com') {
-      if (shift && i < 2) midi.configure({ channel: clamp(midi.prefs.channel + d, 1, 16) })
+      const control = this.controller
+      if (this.tab === 0 && shift && i === 0) midi.configure({ channel: clamp(control.channel + d, 1, 16) })
+      if (this.tab === 1) {
+        if (shift) {
+          setController(control, i, d)
+          if (i === 1) midi.configure({ channel: control.channel })
+        } else for (const value of knobMessages(control, i, d)) midi.sendControl(i + 1, value)
+      }
+      if (this.tab === 3 && i === 0) control.charging = d > 0
+      this.emit()
+      return
     } else if (this.page === 'album') {
       if (i === 0 && !this.albumRecording) {
         this.onMedia?.('stopAlbum')
@@ -1220,6 +1337,14 @@ class Machine {
       isMidi = origin === 'midi'
     const actual = down ? clamp(note + (isMidi ? 0 : this.octave * 12), 0, 127) : this.keys.get(id)
     if (actual === undefined) return
+    if (!down) {
+      midi.releaseLiveKey(id)
+      if (this.virtualKeys.delete(id)) {
+        this.keys.delete(id)
+        this.emit()
+        return
+      }
+    }
     if (!down && this.sampleReleases.has(id)) {
       const finish = this.sampleReleases.get(id)
       this.sampleReleases.delete(id)
@@ -1235,6 +1360,12 @@ class Machine {
       this.current = actual
       this.keys.set(id, actual)
       this.action('n' + keyIndex(actual - (isMidi ? 0 : this.octave * 12)))
+      if (this.ctrl && !isMidi) {
+        this.virtualKeys.add(id)
+        midi.liveKey(id, actual, velocity, this.kind, true)
+        this.emit()
+        return
+      }
       if (this.sampleTrigger) {
         this.sampleTrigger(id)
         this.emit()
@@ -1250,11 +1381,12 @@ class Machine {
             : undefined
         putStep(seq, actual, this.noteHeldForSeq.size > 0, live)
         this.noteHeldForSeq.add(id)
-        if (!isMidi || midi.prefs.monitor) engine.play(id, actual, velocity)
+        if (!isMidi || midi.monitor) engine.play(id, actual, velocity)
         this.changed()
         return
       }
       if (seq.on && !this.browser) {
+        this.fromInput = isMidi || [...this.keys.keys()].some((k) => k.startsWith('midi:'))
         if (seq.name === 'Tombola') {
           if (seq.balls.length < 28)
             seq.balls.push({
@@ -1281,7 +1413,8 @@ class Machine {
         this.lastNotes = [...this.keys].filter(([key]) => !this.noteHeldForSeq.has(key)).map(([, n]) => n)
         this.beginSeq()
       } else {
-        if (!isMidi || midi.prefs.monitor) engine.play(id, actual, velocity)
+        if (!isMidi) midi.liveKey(id, actual, velocity, this.kind)
+        if (!isMidi || midi.monitor) engine.play(id, actual, velocity)
         this.events.forEach((fn) => fn(event))
       }
     } else {
@@ -1306,6 +1439,7 @@ class Machine {
   private sendSeq(n: number, when: number, length: number, v = 0.77, path?: number[]) {
     const id = 'seq:' + when + '-' + n
     const voice = engine.play(id, n, v, when, length)
+    if (midi.live && !this.fromInput) midi.sendNote(n, v, when - engine.time, length, this.kind)
     if (path?.length) voice.glide(path, length / path.length)
     const at = performance.now() + Math.max(0, when - engine.time) * 1000
     this.pulses.set(n, at + Math.max(110, length * 850))
@@ -1378,6 +1512,7 @@ class Machine {
       this.seq.hold = false
       this.seq.balls = []
       this.lastNotes = []
+      this.fromInput = false
     }
     this.pulses.clear()
     engine.silence('seq:')
@@ -1424,6 +1559,7 @@ export type DisplayState = Pick<
   | 'time'
   | 'tip'
 > & {
+  controller?: Controller
   albumPlaying?: boolean
   albumPosition?: number
   confirmed?: number[]
@@ -1481,16 +1617,19 @@ export function screenDials(view: DisplayState): { labels: string[]; values: (st
       [inputs[s.input[0]], s.input[0] === 3 ? radioFrequency(s.input[1]) : '—', s.input[2], s.input[3]],
     )
   if (view.page === 'album') return out(['Side', '', '', ''], [s.album ? 'B' : 'A', '', '', ''])
-  if (view.page === 'com')
-    return out(
-      ['Mode', 'MIDI ch', 'MIDI in', 'MIDI out'],
-      [
-        ['OP-1', 'CTRL', 'Disk', 'OPT'][view.tab],
-        midi.prefs.channel,
-        midi.input ? 'Yes' : 'No',
-        midi.output ? 'Yes' : 'No',
-      ],
-    )
+  if (view.page === 'com') {
+    const c = view.controller ?? newController()
+    if (view.tab === 1)
+      return view.shift
+        ? out(
+            ['Knobs', 'Channel', 'Arrows', ''],
+            [c.relative ? 'REL' : 'ABS', c.channel, c.octaveKeys ? 'Octave' : 'CC', ''],
+          )
+        : out(['CC 1', 'CC 2', 'CC 3', 'CC 4'], c.values)
+    if (view.tab === 3) return out(['USB charge', '', '', ''], [c.charging ? 'On' : 'Off', '', '', ''])
+    if (!view.tab && view.shift) return out(['Channel', '', '', ''], [c.channel, '', '', ''])
+    return out(['T1', 'T2', 'T3', 'T4'], ['OP-1', 'CTRL', 'Disk', 'OPT'])
+  }
   if (view.tab === 1) {
     if (view.kind === 'drum') return out(['Attack', 'Mid', 'Release', 'Region'], p.adsr)
     return view.shift

@@ -33,7 +33,7 @@ export type SceneState = {
   yaw: number
   zoom: number
 }
-type Update = (state: SceneState, t: number, dt: number) => void
+type Update = (state: SceneState, t: number, dt: number, moving?: boolean) => void
 export type Model = {
   update: Update
   resize: (w: number, h: number) => void
@@ -114,14 +114,14 @@ function capShape(parent: T.Group, r: number, long: boolean, h: number, mat: T.M
       bevelSize: 0.025,
       bevelThickness: 0.032,
       bevelSegments: 4,
-      curveSegments: 24,
+      curveSegments: 12,
     }),
     mat,
   )
   base.rotation.x = -Math.PI / 2
   base.position.y = 0.033
   parent.add(base)
-  const geo = new T.ShapeGeometry(form, 32)
+  const geo = new T.ShapeGeometry(form, 12)
   const positions = geo.attributes.position,
     uv = geo.attributes.uv
   for (let i = 0; i < positions.count; i++)
@@ -197,7 +197,7 @@ function instrumentKey(parent: T.Group, p: Part) {
   const glowMat = new T.MeshBasicMaterial({ color: '#0f87ff', transparent: true, depthWrite: false })
   const ringForm = capsule(r + 0.128, isWhite ? 1 : 0)
   ringForm.holes.push(capsule(r + 0.054, isWhite ? 1 : 0))
-  const halo = new T.Mesh(new T.ShapeGeometry(ringForm, 24), glowMat)
+  const halo = new T.Mesh(new T.ShapeGeometry(ringForm, 12), glowMat)
   halo.rotation.x = -Math.PI / 2
   halo.position.set(p.x, 0.09, p.y)
   halo.renderOrder = 2
@@ -324,7 +324,11 @@ function buildBody(parent: T.Group) {
   )
   return leds
 }
-export function createModel(el: HTMLCanvasElement, gl: WebGL2RenderingContext): Model {
+export function createModel(
+  el: HTMLCanvasElement,
+  gl: WebGL2RenderingContext,
+  invalidate?: () => void,
+): Model {
   const renderer = new T.WebGLRenderer({
     canvas: el,
     context: gl,
@@ -334,7 +338,11 @@ export function createModel(el: HTMLCanvasElement, gl: WebGL2RenderingContext): 
     powerPreference: 'low-power',
   })
   renderer.setClearColor('#ffffff', 0)
-  renderer.setPixelRatio(Math.min(2.5, Math.max(1.45, window.devicePixelRatio)))
+  const quality = Math.min(2.5, Math.max(1.45, window.devicePixelRatio))
+  renderer.setPixelRatio(quality)
+  let motionQuality = quality,
+    slow = 0,
+    previous = 0
   const scene = new T.Scene(),
     parent = new T.Group(),
     cam = new T.OrthographicCamera(-10, 10, 4, -4, 0.1, 120)
@@ -358,7 +366,7 @@ export function createModel(el: HTMLCanvasElement, gl: WebGL2RenderingContext): 
     tex = texture(display)
   box(parent, 3.978, 0.062, 1.962, 6, 0.025, 1, flat('#101114'), 0.032)
   plane(parent, 3.87, 1.87, 6, 0.059, 1, tex)
-  const hands = (['L', 'R'] as Hand[]).map(makeHand)
+  const hands = (['L', 'R'] as Hand[]).map((hand) => makeHand(hand, invalidate))
   for (const h of hands) parent.add(h.parent)
   const ray = new T.Raycaster(),
     point = new T.Vector3(),
@@ -394,7 +402,20 @@ export function createModel(el: HTMLCanvasElement, gl: WebGL2RenderingContext): 
     cam.updateProjectionMatrix()
   }
   return {
-    update(state, t, dt) {
+    update(state, t, dt, moving = false) {
+      // Only reduce supersampling after repeated long animation frames.
+      // Keep the faceplate sharp at rest, even on a software GL renderer.
+      const elapsed = t - previous
+      previous = t
+      if (!moving || elapsed > 280) slow = 0
+      else if (elapsed > 47) slow++
+      else slow = Math.max(0, slow - 1)
+      if (slow >= 6) {
+        motionQuality = Math.max(1, Math.floor(motionQuality * 0.78))
+        slow = 0
+      }
+      const ratio = moving ? motionQuality : quality
+      if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio)
       project(state, dt)
       if (t - displayAt > 54 || lastRev !== machine.revision || !displayAt) {
         drawDisplay(ctx, state.screenTime ?? t, state.preview ?? exampleScreen(state.example))

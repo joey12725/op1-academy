@@ -258,6 +258,7 @@ export function Instrument({
       m.seq.name,
       m.octave,
       m.settings.mix.effect,
+      m.ctrl && m.controller.octaveKeys,
     ].join('|'),
   )
   const parent = useRef<HTMLDivElement>(null),
@@ -279,7 +280,7 @@ export function Instrument({
   const enabled = onHands ? hands : localHands
   const review = enabled && !guide.hide && !guide.move && (guide.original ?? guide.phrase)
   const useFreeze = frozen && review && !guide.playing && !guide.targets
-  const pose = useFreeze ? { ...guide, ...frozen, playing: true } : guide
+  const pose = useFreeze ? { ...guide, ...frozen, playing: true, still: true } : guide
   latest.current = {
     guide: { ...pose, useOwnScreen: !example, keys: shortcuts || guide.keys },
     hands: enabled,
@@ -292,7 +293,24 @@ export function Instrument({
   }
   useEffect(() => {
     refresh()
-  }, [hands, guide, localHands, shortcuts, style, frozen, example])
+  }, [
+    hands,
+    guide.phrase,
+    guide.playing,
+    guide.mistake,
+    guide.hide,
+    guide.onlyFirst,
+    guide.keys,
+    guide.allLabels,
+    guide.move,
+    guide.rehearsal,
+    guide.targets,
+    localHands,
+    shortcuts,
+    style,
+    frozen,
+    example,
+  ])
   useEffect(() => {
     if (full) document.body.classList.add('immersive')
     const escape = (e: KeyboardEvent) => {
@@ -330,9 +348,40 @@ export function Instrument({
     }
     const observer = new ResizeObserver(resize)
     observer.observe(surface)
+    let visible = true,
+      covered = false
+    const visibility = new IntersectionObserver((entries) => {
+      visible = !!entries.at(-1)?.isIntersecting
+      if (visible) refresh()
+    })
+    visibility.observe(surface)
+    const coverage = () => {
+      const dialog = document.querySelector('dialog[open]')
+      const next = !!dialog && !dialog.contains(surface)
+      if (covered && !next) refresh()
+      covered = next
+    }
+    const dialogs = new MutationObserver((records) => {
+      if (
+        records.some(
+          (r) =>
+            r.target instanceof HTMLDialogElement ||
+            [...r.addedNodes, ...r.removedNodes].some((n) => n instanceof HTMLDialogElement),
+        )
+      )
+        coverage()
+    })
+    dialogs.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['open'],
+    })
+    coverage()
     const loop = (t: number) => {
       if (ended || !model) return
       frame = requestAnimationFrame(loop)
+      if (!visible || document.hidden || covered) return
       const { guide, hands } = latest.current
       const changed = m.revision !== rev
       if (changed) dirty.current = t + 260
@@ -341,7 +390,7 @@ export function Instrument({
         began = t
       }
       const active =
-        guide.playing ||
+        (guide.playing && !guide.still) ||
         m.running ||
         m.tape.playing ||
         m.albumRecording ||
@@ -349,7 +398,7 @@ export function Instrument({
         m.keys.size ||
         m.pulses.size ||
         (guide.move && !reduce.matches)
-      if (!changed && t > dirty.current && !active && t - last < 500) return
+      if (!changed && t > dirty.current && !active && (m.page !== 'tools' || t - last < 1000)) return
       if (t - last < (active ? 13 : 28)) return
       const s = sceneState(
         guide.move ? { ...guide, began, still: reduce.matches } : guide,
@@ -357,7 +406,7 @@ export function Instrument({
         t,
         view.current,
       )
-      model.update(s, t, clamp((t - last) / 1000, 0.001, 0.1))
+      model.update(s, t, clamp((t - last) / 1000, 0.001, 0.1), !!active)
       rev = m.revision
       last = t
     }
@@ -365,7 +414,7 @@ export function Instrument({
       if (gl) {
         const { createModel } = await import('./model')
         if (ended) return
-        model = createModel(surface, gl)
+        model = createModel(surface, gl, refresh)
       } else {
         setFlat(true)
         model = flatModel(surface)
@@ -380,6 +429,8 @@ export function Instrument({
       ended = true
       cancelAnimationFrame(frame)
       observer.disconnect()
+      visibility.disconnect()
+      dialogs.disconnect()
       model?.destroy()
       renderer.current = undefined
       m.releaseAll()
@@ -480,7 +531,7 @@ export function Instrument({
       )
         m.seek()
       else if (!rehearsal && knob(p.id) && !p.moving && e.type === 'pointerup')
-        m.turn(p.id === 'volume' ? 4 : +p.id[1], 1)
+        m.clickKnob(p.id === 'volume' ? 4 : +p.id[1])
       press(p.id, e.pointerId, false)
       pointers.current.delete(e.pointerId)
       setTip('')
@@ -652,6 +703,10 @@ export function Instrument({
                     aria-label={'Instrument ' + name}
                     tabIndex={focusKey === i ? 0 : -1}
                     onClick={() => {
+                      if (m.ctrl && /^k[0-3]$/.test(p.id)) {
+                        m.clickKnob(+p.id[1])
+                        return
+                      }
                       press(p.id, 99, true)
                       press(p.id, 99, false)
                     }}
@@ -690,7 +745,11 @@ export function Instrument({
               Controls
             </button>
           )}
-          {guide.move ? (
+          {m.ctrl ? (
+            <button className="mini-link" onClick={() => m.leaveController()}>
+              CTRL · Shift + COM to leave
+            </button>
+          ) : guide.move ? (
             <div className="screen-mode">
               <button
                 className="mini-link"

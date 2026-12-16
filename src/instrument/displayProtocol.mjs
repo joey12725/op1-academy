@@ -27,6 +27,9 @@ export const screenGroups = {
     'Help',
     'Clock',
     'COM',
+    'MIDI controller',
+    'MIDI channel',
+    'USB charging',
     'Engine list',
     'Sequencer list',
     'Effects list',
@@ -57,7 +60,7 @@ export function screenName(input) {
  * hits?:{step:number,note:number}[], recipe?:string, step?:number,
  * ink?:[number,number,0|1][],grid?:boolean,rate?:number, rhythm?:number, rotation?:number, start?:number, lengths?:number[],
  * effect?:string, second?:{hits:{step:number,note:number}[],length:number,swing:number},
- * trigger?:number,arpType?:number,gate?:number,skip?:boolean,side?:number,clock?:number}} Visual */
+ * trigger?:number,arpType?:number,gate?:number,skip?:boolean,side?:number,clock?:number,channel?:number,relative?:boolean,octaveKeys?:boolean,charging?:boolean}} Visual */
 /** @param {any} value
  * @param {readonly string[]} recipes
  * @returns {Visual | undefined} */
@@ -70,6 +73,15 @@ export function readVisual(value, recipes = []) {
   if (!screen) return
   /** @type {Visual} */
   const v = { screen }
+  if (['MIDI controller', 'MIDI channel'].includes(screen) && value.channel !== undefined) {
+    if (!integer(value.channel, 1, 16)) return
+    v.channel = value.channel
+  }
+  if (screen === 'MIDI controller') {
+    if (typeof value.relative === 'boolean') v.relative = value.relative
+    if (typeof value.octaveKeys === 'boolean') v.octaveKeys = value.octaveKeys
+  }
+  if (screen === 'USB charging' && typeof value.charging === 'boolean') v.charging = value.charging
   if (['drum', 'synth'].includes(value.voice)) v.voice = value.voice
   if (value.mode !== undefined && Object.hasOwn(playChoices, screen)) {
     const mode =

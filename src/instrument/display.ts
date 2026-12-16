@@ -1,3 +1,4 @@
+import { drawCom } from './comScreen'
 import { exampleSignal } from '../audio/crate'
 import { drawSynth, drawEnvelope, drawSample } from './synthesisScreen'
 import { drawTape, drawTempo, drawMixer, drawAlbum, drawSignal, drawInput } from './deckScreen'
@@ -112,42 +113,6 @@ function clock(c: Pen, t: Date) {
   }
   text(c, t.toTimeString().slice(0, 5), 176, 105, 37, grey, 'center', 156, 1.55)
 }
-function com(c: Pen, m: DisplayState) {
-  const tab = m.tab
-  box(c, 17, 35, 139, 57, grey, 1.6)
-  box(c, 43, 41, 33, 15, grey, 1.4)
-  for (const x of [24, 30, 36]) for (const y of [43, 49, 55]) dot(c, x, y, 1, grey)
-  for (let i = 0; i < 4; i++) {
-    dot(c, 91 + i * 16, 48, 5, black, [blue, green, white, red][i], 1.55)
-    plot(
-      c,
-      [
-        [89 + i * 16, 50],
-        [93 + i * 16, 46],
-      ],
-      grey,
-    )
-  }
-  for (let i = 0; i < 19; i++) dot(c, 24 + i * 6.9, 64, 2.15, black, grey, 1.1)
-  for (let i = 0; i < 14; i++) box(c, 39 + i * 7.6, 71, 6, 14, grey, 1.2)
-  draw(
-    c,
-    'M156 68H168Q182 68 182 85T194 103H225M224 23H290V78H224ZM224 78L212 105H301L290 78M231 30H283V71H231ZM221 96H293M223 90H290',
-    grey,
-  )
-  text(c, 'USB', 191, 51, 11, blue, 'center')
-  text(
-    c,
-    ['OP-1', 'MIDI', 'DISK', 'OPT'][clamp(tab, 0, 3)],
-    257,
-    50,
-    12,
-    tab === 2 ? green : blue,
-    'center',
-  )
-  for (const [i, id] of ['OP-1', 'CTRL', 'DISK', 'OPT'].entries())
-    badge(c, id, 42 + i * 78, 134, 61, 19, i === tab ? green : grey)
-}
 export function drawDisplay(c: Pen, now: number, m: DisplayState = machine) {
   const example = m !== machine
   const level = example ? (m.keys.size || m.tape.playing ? 0.26 : 0.055) : engine.level
@@ -179,7 +144,7 @@ export function drawDisplay(c: Pen, now: number, m: DisplayState = machine) {
   else if (m.page === 'album') drawAlbum(c, m)
   else if (m.page === 'tools') clock(c, m.time)
   else if (m.page === 'signal') drawSignal(c, m, now)
-  else if (m.page === 'com') com(c, m)
+  else if (m.page === 'com') drawCom(c, m)
   else if (m.page === 'input')
     drawInput(c, m, example ? 0.38 + 0.24 * Math.sin(now / 141) : engine.modulation.input || level)
   else if (m.page === 'seq') {

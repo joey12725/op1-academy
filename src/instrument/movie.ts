@@ -1,3 +1,4 @@
+import { newController } from '../lib/controller'
 import { entryMovie, type EntryAction } from './entryMovie'
 import { setSketch, type InkPoint } from './sketch'
 import { recipes, type RecipeId } from '../course/recipes'
@@ -472,6 +473,68 @@ function chooser(v: ScreenSpec, m: State): Movie {
   }
 }
 
+function comScene(v: ScreenSpec, m: State): Movie {
+  m.page = 'com'
+  const title = v.screen
+  const ctrl = title === 'MIDI controller'
+  const power = title === 'USB charging'
+  const options = ctrl ? ['Relative or absolute', 'Channel', 'Arrows'] : []
+  const dial = ctrl
+    ? clamp(encoderColors.indexOf(v.turn ?? (v.channel !== undefined ? 'green' : 'blue')), 0, 2)
+    : 0
+  const goal = v.channel ?? 4
+  const channel = !ctrl || dial === 1
+  const duration = 4.8
+  m.tab = power ? 3 : ctrl ? 1 : 0
+  const setup =
+    'Shift + COM · ' +
+    (ctrl
+      ? 'T2 · hold Shift and turn ' + encoderColors[dial]
+      : power
+        ? 'T4 · blue · no USB power changes here'
+        : 'OP-1 mode · Shift + blue')
+  return {
+    title,
+    setup,
+    duration,
+    request: v,
+    sample(seconds) {
+      const view = newController()
+      const progress = smooth((seconds / duration - 0.09) / 0.51)
+      const end = progress >= 0.5
+      const toggle = (flag: boolean, active: boolean) => (!active || end ? flag : !flag)
+      view.charging = toggle(v.charging ?? false, power)
+      view.channel = channel
+        ? Math.round((goal === 1 ? 4 : 1) * (1 - progress) + goal * progress)
+        : (v.channel ?? 1)
+      view.relative = toggle(v.relative ?? true, ctrl && dial === 0)
+      view.octaveKeys = toggle(v.octaveKeys ?? false, ctrl && dial === 2)
+      m.controller = view
+      m.shift = !power
+      const status = power
+        ? 'USB charge ' + (view.charging ? 'on' : 'off')
+        : channel
+          ? 'MIDI channel ' + view.channel
+          : options[dial] +
+            ' · ' +
+            (dial === 0 ? (view.relative ? 'REL' : 'ABS') : view.octaveKeys ? 'Octave' : 'CC')
+      const positive = power
+        ? (v.charging ?? false)
+        : channel
+          ? goal > 1
+          : dial === 0
+            ? (v.relative ?? true)
+            : !(v.octaveKeys ?? false)
+      return {
+        state: m,
+        cue: (power ? '' : 'Shift + ') + names[dial] + ' · ' + status,
+        dial,
+        direction: positive ? 1 : -1,
+      }
+    },
+  }
+}
+
 function parameterScene(v: ScreenSpec, m: State): Movie {
   const p = m.patch,
     t = m.tape,
@@ -711,6 +774,7 @@ export function screenMovie(request: ScreenSpec): Movie {
     const run = { ...prepareSequence(v, m), request: v }
     return v.enter ? entryMovie(run, v) : run
   }
+  if (['MIDI controller', 'MIDI channel', 'USB charging'].includes(screen)) return comScene(v, m)
   if (groups.Recording.includes(screen)) return { ...tapeScene(v, m), request: v }
   if (screen.endsWith(' list') || screen === 'Sounds') return chooser(v, m)
   return { ...parameterScene(v, m), request: v }

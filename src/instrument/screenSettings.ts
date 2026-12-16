@@ -205,6 +205,19 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
     )
   if (m.page === 'signal') return shown({ screen: 'Signal flow' })
   if (m.page === 'tools') return shown({ screen: 'Clock' }, 'This shows how to set the clock.')
-  if (m.page === 'com') return shown({ screen: 'COM' }, 'This shows the four communication options.')
+  if (m.page === 'com') {
+    if (m.controller) {
+      const { channel, relative, octaveKeys, charging } = m.controller
+      if (m.tab === 1)
+        return shown(
+          { screen: 'MIDI controller', channel, relative, octaveKeys },
+          'Your controller options without port names or MIDI traffic.',
+        )
+      if (m.tab === 3)
+        return shown({ screen: 'USB charging', charging }, 'This is only the virtual power option.')
+      if (m.shift && m.tab === 0) return shown({ screen: 'MIDI channel', channel })
+    }
+    return shown({ screen: 'COM' }, 'This shows the four communication options.')
+  }
   if (m.page === 'help') return shown({ screen: 'Help', key, voice })
 }

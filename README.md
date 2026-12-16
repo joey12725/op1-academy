@@ -37,7 +37,7 @@ Open the **monitor** next to **Ask Astra**. Choose **Finger**, select **Fill in*
 
 ![Animated Finger display with two drummers, pattern grid and keyboard](docs/images/finger.webp)
 
-Use **Show on instrument** to follow the keys and hands. Slow the loop down, scrub through it, adjust an encoder or choose **Use virtual settings**. **Add to chat** keeps a copy you can ask about. The [screen guide](docs/screens.md) includes a short listening exercise and explains what gets shared.
+Use **Show on instrument** to follow the keys and hands. For Finger, Pattern and Endless, choose **Enter the notes** to step through programming a phrase before you hear the finished loop. Slow the loop down, scrub through it, adjust an encoder or choose **Use virtual settings**. **Add to chat** keeps a copy you can ask about. The [screen guide](docs/screens.md) includes a short listening exercise and explains what gets shared.
 
 ## Learn at your own pace
 
@@ -69,6 +69,8 @@ There are 18 core sessions and 36 deeper lessons. **Make an independent piece** 
 ## Connect the instrument or a teacher
 
 [Hardware setup and first recording](docs/hardware.md) covers MIDI, USB audio, levels, latency, note mapping and backing parts. **MIDI and audio are separate.** Connect both if you want the teacher to hear the sound and see which keys you pressed.
+
+To rehearse with real buttons, try [CTRL input](docs/hardware.md#use-the-op-1-to-drive-the-simulator). You can also send live virtual keys and sequencers to a MIDI output. Both routes are optional and reset on disconnect.
 
 [Teacher setup](docs/teacher.md) covers GPT-6.3 Astra through a compatible Responses endpoint, ChatGPT sign-in for eligible text and note feedback, voice questions and tagged ElevenLabs speech. No keys ship with the project. Provider use can cost money.
 

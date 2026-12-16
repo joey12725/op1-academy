@@ -8,7 +8,7 @@ import { ReturnPractice } from '../studio/ReturnPractice'
 import { DialogBox } from './Controls'
 import { navigate, panel, showRecipe, useUI, type Dialog } from '../lib/ui'
 import { clockLabels, externalClock, pulseCount } from '../instrument/clock'
-import { useMachine } from '../instrument/machine'
+import { useMachine, useMidi } from '../instrument/machine'
 import { drawDisplay } from '../instrument/display'
 import { exampleScreen } from '../instrument/exampleScreen'
 import { demonstrate } from '../instrument/demonstration'
@@ -69,6 +69,45 @@ function ExampleDisplay() {
     </DialogBox>
   )
 }
+function Communication() {
+  const m = useMachine(),
+    b = useMidi()
+  const explain = [
+    'Hold Shift and turn blue to select the MIDI send channel. T1 returns to normal playing.',
+    'Turn the four knobs to send CC 1–4. Hold Shift to set behavior with blue, channel with green and arrow keys with white. Press Shift + COM to exit.',
+    'Use the files panel for local copies. On the physical OP-1, eject the disk from your computer before disconnecting.',
+    'Blue toggles the simulated charging option. The browser cannot change USB power.',
+  ]
+  return (
+    <div className="stack">
+      <strong>
+        {['COM · OP-1', 'CTRL · MIDI controller', 'DISK · files', 'OPT · USB charging'][m.tab]}
+      </strong>
+      <p className="small">{explain[m.tab]}</p>
+      {m.ctrl && (
+        <p className="micro">
+          {b.live ? 'Sending to ' + (b.output?.name ?? 'MIDI') : 'Preview only · live MIDI output is off.'}
+        </p>
+      )}
+      <div className="row wrap">
+        {m.ctrl ? (
+          <button className="chip" onClick={() => m.leaveController()}>
+            Leave CTRL
+          </button>
+        ) : (
+          ['OP-1', 'CTRL', 'DISK', 'OPT'].map((name, i) => (
+            <button key={name} className="chip" onClick={() => m.tap('t' + (i + 1))}>
+              T{i + 1} · {name}
+            </button>
+          ))
+        )}
+        <button className="text-link" onClick={() => panel('connect')}>
+          MIDI connections
+        </button>
+      </div>
+    </div>
+  )
+}
 function Screen() {
   const ref = useRef<HTMLCanvasElement>(null),
     m = useMachine()
@@ -94,6 +133,7 @@ function Screen() {
         <ShiftControl />
       </div>
       <Encoders />
+      {m.page === 'com' && <Communication />}
       {m.page === 'tempo' && !m.browser && (
         <div className="stack">
           <label className="field">

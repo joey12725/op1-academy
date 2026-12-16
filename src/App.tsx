@@ -64,10 +64,10 @@ function Header() {
         <div className="connections">
           <button className={'connect ' + (midi.input ? 'linked' : '')} onClick={() => panel('connect')}>
             <Cable />
-            {midi.input ? (
+            {midi.input || midi.live ? (
               <>
                 <i className="online" />
-                Connected
+                {midi.remote !== 'off' ? 'CTRL input' : midi.live ? 'Live MIDI' : 'Connected'}
               </>
             ) : (
               'Connect OP-1'
@@ -185,6 +185,15 @@ export function App() {
   const reduced = useBook((s) => s.preferences.reduceMotion)
   useEffect(() => {
     const cleanup = setupGlobalKeys()
+    machine.canRemote = () => {
+      const state = useUI.getState()
+      return (
+        !document.hidden &&
+        !state.modal &&
+        !document.querySelector('dialog[open]') &&
+        (state.page === 'jam' || state.page === 'practice')
+      )
+    }
     const stop = () => {
       if (useDevices.getState().radio) closeTapeInput()
       recentKeys.clear()
@@ -240,6 +249,7 @@ export function App() {
       }
     })
     return () => {
+      machine.canRemote = () => false
       cleanup()
       unsub()
       window.removeEventListener('stop-players', stopAlbum)
