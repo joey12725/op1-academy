@@ -1,3 +1,4 @@
+import { renderOffline } from './offline'
 import { motionTimes } from '../lib/motion.mjs'
 import { clamp } from '../lib/music'
 import { engine } from './engine'
@@ -218,7 +219,7 @@ export async function mediaForReview(t: Take, range?: ReviewRange, chosen?: Came
   source.buffer = b
   source.connect(ctx.destination)
   source.start()
-  const rendered = await ctx.startRendering()
+  const rendered = await renderOffline(ctx)
   const audio = wave([rendered.getChannelData(0)], 24000)
   return {
     audio: (await dataURL(audio)).replace(/^data:audio\/([^;,]+);.*?base64,/, 'data:audio/$1;base64,'),

@@ -1,3 +1,4 @@
+import { renderOffline, offlineContext, usesOfflineReader } from '../src/audio/offline'
 import { effect, sidebandHz } from '../src/audio/effects'
 import { modulationState } from '../src/audio/modulation'
 import { prepareStarter, starterSample } from '../src/audio/starter'
@@ -36,7 +37,7 @@ async function tone(name: Fx, value?: number) {
   level.connect(rack.input)
   src.start()
   src.stop(0.6)
-  const data = (await c.startRendering()).getChannelData(0)
+  const data = (await renderOffline(c)).getChannelData(0)
   const delta = sidebandHz(0.5)
   rack.dispose()
   return {
@@ -63,7 +64,7 @@ async function play(patch: Patch, note = 60) {
     synth.update(patch)
     await ctx.resume()
   })
-  const samples = (await ctx.startRendering()).getChannelData(0)
+  const samples = (await renderOffline(ctx)).getChannelData(0)
   await suspend
   return {
     name: patch.engine + ' ' + note + ' ' + (patch.modOn ? patch.lfo : ''),
@@ -97,7 +98,7 @@ async function syncProbe() {
   }
   const route = pocketRoute(c, master, split)
   for (let tick = 0; tick < 4; tick++) route.tick(tick / 4)
-  const clip = await c.startRendering()
+  const clip = await renderOffline(c)
   const left = clip.getChannelData(0)
   const edges = left.reduce((cnt, v, i) => cnt + Number(v > 0.1 && (!i || left[i - 1] <= 0.1)), 0)
   route.close()
@@ -149,7 +150,7 @@ async function dry(p: Patch) {
   } finally {
     Math.random = random
   }
-  return (await c.startRendering()).getChannelData(0)
+  return (await renderOffline(c)).getChannelData(0)
 }
 const power = (d: Float32Array) => Math.sqrt(d.reduce((a, b) => a + b * b, 0) / d.length)
 async function sweepProbes() {
@@ -215,7 +216,7 @@ async function destinationProbe() {
       await c.resume()
     }),
   )
-  const b = await c.startRendering()
+  const b = await renderOffline(c)
   await Promise.all(suspend)
   const x = b.getChannelData(0),
     y = b.getChannelData(1)
@@ -238,7 +239,7 @@ async function legatoProbe() {
   voice.slide(700, 0.52, 0.04)
   voice.slide(0, 1.1, 0.04)
   voice.stop(1.65)
-  const data = (await context.startRendering()).getChannelData(0)
+  const data = (await renderOffline(context)).getChannelData(0)
   const ratio = (start: number, f: number, other: number) => {
     const window = data.subarray(Math.floor(start * rate))
     return bin(window, f) / Math.max(1e-6, bin(window, other))
@@ -265,7 +266,7 @@ async function drumProbe() {
     for (let i = 0; i < signal.length; i++) signal[i] = 0.4 * Math.sin((2 * Math.PI * 1000 * i) / rate)
     const s = sound(ctx, ctx.destination, p, 53, 0.8, 0, b)
     s.stop(0.17)
-    const wave = (await ctx.startRendering()).getChannelData(0)
+    const wave = (await renderOffline(ctx)).getChannelData(0)
     return [7, 21, 44, 125, 195].map((at) => power(wave.subarray((at - 1) * 48, (at + 1) * 48)))
   }
   return {
@@ -290,8 +291,10 @@ export async function kitProbes() {
   const sampler = patchFor('synth', 10)
   const spring = await prepareStarter(sampler)
   const offsets = []
+  let reader = false
   for (const reverse of [false, true]) {
-    const c = new OfflineAudioContext(1, rate, rate)
+    const c = await offlineContext(1, rate, rate)
+    reader = usesOfflineReader(c)
     const buf = c.createBuffer(1, rate, rate)
     const d = buf.getChannelData(0)
     // A single-sample click at 2x can fall entirely between read positions,
@@ -301,7 +304,7 @@ export async function kitProbes() {
     const p = patchFor('drum', 0)
     Object.assign(p.slices[0], { start: 0.15, end: 0.85, mode: 2, reverse, pitch: 12 })
     const s = sound(c, c.destination, p, 53, 1, 0, buf)
-    const out = (await c.startRendering()).getChannelData(0)
+    const out = (await renderOffline(c)).getChannelData(0)
     let last = -1
     for (let i = 0; i < out.length; i++)
       if (Math.abs(out[i]) > 0.03 && i - last > 0.01 * rate) {
@@ -309,5 +312,5 @@ export async function kitProbes() {
         last = i
       }
   }
-  return { kits, offsets, spring: spring!.duration }
+  return { kits, offsets, reader, spring: spring!.duration }
 }

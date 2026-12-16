@@ -56,6 +56,12 @@ Unit tests cover curriculum consistency, pitch and timing, finger exchanges, ges
 
 - In **Connect → MIDI**, check both live routes with a loopback port. Controller input should identify a Shift grip and encoder turn and release the grip on unplug. A hardware note must never be forwarded straight back to its sender. Changing the output channel must first release the old channel’s notes and buttons.
 
+## Sampler timing in WebKit
+
+The portable [audio test](../e2e/audio.spec.ts) checks all 144 starter pads and measures a pitched impulse against its playhead in forward and reverse loops. Keep the tolerance below 0.2 ms. The test uses the same localhost origin as the studio so audio worklets are available.
+
+In WebKit, a native buffer can fall behind the offline clock by multiples of 128 frames. One possible cause is contention between the [buffer reader](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/Modules/webaudio/AudioBufferSourceNode.cpp) and the [garbage collector](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/bindings/js/JSAudioBufferSourceNodeCustom.cpp). The [offline reader](../public/offline-pcm.js) uses the render clock to keep a sample in time and shares its PCM across drum voices. It runs only during offline sound rendering on WebKit. Live playback keeps the browser's native audio graph.
+
 ## Known differences
 
 - The simulator models the original OP-1 and its major modes. It does not execute firmware. DSP, envelope and filter curves, screen art, patch presets, radio, motion inputs and advanced sequencer behaviors are interpretations. Accessory, boot, storage and service functions are outside the virtual instrument.

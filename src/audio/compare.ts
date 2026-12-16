@@ -1,3 +1,4 @@
+import { renderOffline } from './offline'
 import { wave } from './files'
 import { analyze, dataURL, reviewLimit } from './signal'
 import { clamp } from '../lib/music'
@@ -54,7 +55,7 @@ export async function audioComparison(
     gain.connect(c.destination)
     s.start(part.start, part.sourceOffset, part.end - part.start)
   }
-  const mono = (await c.startRendering()).getChannelData(0)
+  const mono = (await renderOffline(c)).getChannelData(0)
   for (const section of sections) {
     const clip = mono.subarray(Math.round(section.start * rate), Math.floor(section.end * rate))
     if (analyze(clip, rate).peakDb < -63)

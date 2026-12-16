@@ -1,3 +1,4 @@
+import { renderOffline } from '../audio/offline'
 import { liveStills, pickStills } from './tabFrames'
 import { decode, wave } from '../audio/files'
 import { engine } from '../audio/engine'
@@ -68,7 +69,7 @@ export async function inspectClip(
     s.buffer = b
     s.connect(c.destination)
     s.start()
-    pcm = (await c.startRendering()).getChannelData(0)
+    pcm = (await renderOffline(c)).getChannelData(0)
   }
   signal.throwIfAborted()
   const stats = analyze(pcm, 24000)

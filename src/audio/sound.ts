@@ -1,3 +1,4 @@
+import { offlineBuffer } from './offline'
 import { modulateVoice, modulationState } from './modulation'
 import { soundingPatch, routeGroup, midiRows } from './targets'
 import { samplePath, samplePosition } from './readHead'
@@ -134,6 +135,7 @@ function oneVoice(
   const setters: ((p: Patch) => void)[] = []
   const ramp = (target: AudioParam, n: number) => target.setTargetAtTime(n, c.currentTime, 0.012)
   const [attack, decay, sustain, release] = p.adsr.map((n) => n / 99)
+  const offlineStops: ((end: number) => void)[] = []
   const sources: AudioScheduledSourceNode[] = [],
     detunes: { param: AudioParam; start: number }[] = []
   const drumShape = drum ? drumResponse(p.adsr) : undefined
@@ -181,14 +183,23 @@ function oneVoice(
     start = 0,
     end = buf.duration,
     t = at,
+    loopIn = start,
+    loopOut = end,
   ) {
+    const output = gain(c, to, volume)
+    const reader = offlineBuffer(c, buf, output, { at: t, start, end, loop, loopIn, loopOut, rate })
+    if (reader) {
+      detunes.push({ param: reader.detune, start: 0 })
+      offlineStops.push(reader.stop)
+      return reader
+    }
     const o = c.createBufferSource()
     o.buffer = buf
     o.playbackRate.value = rate
     o.loop = loop
-    o.loopStart = start
-    o.loopEnd = end
-    o.connect(gain(c, to, volume))
+    o.loopStart = loopIn
+    o.loopEnd = loopOut
+    o.connect(output)
     detunes.push({ param: o.detune, start: 0 })
     sources.push(o)
     if (loop) o.start(t, start)
@@ -221,11 +232,18 @@ function oneVoice(
     const { start, end, gain, speed, loopIn, loopOut } = region
     const buf = region.reverse ? reversed(c, sample) : sample
     const loop = loopOut > loopIn
-    const src = buffer(buf, gain, speed, bus, loop, start * buf.duration, end * buf.duration)
-    if (loop) {
-      src.loopStart = loopIn * buf.duration
-      src.loopEnd = loopOut * buf.duration
-    }
+    buffer(
+      buf,
+      gain,
+      speed,
+      bus,
+      loop,
+      start * buf.duration,
+      end * buf.duration,
+      at,
+      loopIn * buf.duration,
+      loopOut * buf.duration,
+    )
     oneShot = region.oneShot
     timeout = loop ? 90 : ((end - start) * buf.duration) / speed + 0.02
   } else if (box) {
@@ -579,6 +597,7 @@ function oneVoice(
     v.engine === 'D-Box' ? JSON.stringify(boxVoice(v, idx)) : v.params.join() + ':' + v.alt.join()
   let timbre = key(p)
   let ended = at + timeout
+  for (const stop of offlineStops) stop(ended)
   for (const s of sources) s.stop(ended)
   let remaining = sources.length
   const clean = () => {
@@ -665,6 +684,7 @@ function oneVoice(
       }
       env.gain.setTargetAtTime(0, t, rel * 0.29)
       ended = Math.min(ended, t + rel * 2)
+      for (const stop of offlineStops) stop(ended)
       for (const s of sources)
         try {
           s.stop(ended)

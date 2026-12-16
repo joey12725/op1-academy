@@ -1,3 +1,4 @@
+import { renderOffline, offlineContext } from './offline'
 import { patchFor, type Patch } from '../instrument/patches'
 import { LOW } from '../lib/music'
 import { exampleRate, exampleSignal } from './crate'
@@ -10,7 +11,7 @@ import { sound, seedNoise } from './sound'
 export const kitRate = 44100
 export async function renderKit(p: Pick<Patch, 'params' | 'alt'>) {
   const n = kitRate / 2
-  const c = new OfflineAudioContext(24, n, kitRate)
+  const c = await offlineContext(24, n, kitRate)
   const merge = c.createChannelMerger(24)
   merge.connect(c.destination)
   const kit = patchFor('drum', 0)
@@ -22,7 +23,7 @@ export async function renderKit(p: Pick<Patch, 'params' | 'alt'>) {
     lane.connect(merge, 0, i)
     sound(c, lane, kit, LOW + i, 1, 0)
   }
-  const voices = await c.startRendering()
+  const voices = await renderOffline(c)
   const sample = c.createBuffer(1, 24 * n, kitRate)
   const data = sample.getChannelData(0)
   for (let i = 0; i < 24; i++) {

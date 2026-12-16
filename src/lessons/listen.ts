@@ -1,3 +1,4 @@
+import { renderOffline, offlineContext } from '../audio/offline'
 import { playbackBuffer } from '../audio/files'
 import { useEffect, useRef, useState } from 'react'
 import { engine } from '../audio/engine'
@@ -256,7 +257,7 @@ async function renderPart(part: Preview, name: string): Promise<import('../audio
   const seconds = part.seconds,
     rate = 32000
   await engine.preparePatch(part.patch)
-  const c = new OfflineAudioContext(1, Math.ceil(seconds * rate), rate)
+  const c = await offlineContext(1, Math.ceil(seconds * rate), rate)
   const safe = c.createDynamicsCompressor()
   safe.threshold.value = -14
   safe.ratio.value = 8
@@ -271,7 +272,7 @@ async function renderPart(part: Preview, name: string): Promise<import('../audio
       const v = sound(c, fx?.input ?? bus, part.patch, n.note, Math.max(0.1, n.level), n.at, sample)
       v.stop(n.at + Math.max(0.018, n.gate))
     }
-    const mono = (await c.startRendering()).getChannelData(0)
+    const mono = (await renderOffline(c)).getChannelData(0)
     return { name, mono, rate }
   } finally {
     fx?.dispose()

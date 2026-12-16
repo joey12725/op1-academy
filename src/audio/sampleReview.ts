@@ -1,3 +1,4 @@
+import { renderOffline, offlineContext } from './offline'
 import { wave } from './files'
 import type { Take } from './record'
 import { samplePath } from './readHead'
@@ -36,7 +37,7 @@ export async function reviewSound(
         ? gate + release
         : Math.min(span, gate + release)
     const length = Math.ceil(44100 * (Math.max(0.15, seconds) + 0.02))
-    const ctx = new OfflineAudioContext(1, length, 44100)
+    const ctx = await offlineContext(1, length, 44100)
     // Trim before playback as well as in the sampler. Even an interpolator
     // reaching beyond an edit can only read silence outside the selection.
     const safe = ctx.createBuffer(1, sample.length, sample.sampleRate)
@@ -46,7 +47,7 @@ export async function reviewSound(
     safe.getChannelData(0).set(sample.getChannelData(0).subarray(start, end), start)
     const voice = sound(ctx, ctx.destination, state.patch, state.current, 0.86, 0, safe)
     voice.stop(gate)
-    pcm = await ctx.startRendering()
+    pcm = await renderOffline(ctx)
   }
   const audio = wave([pcm.getChannelData(0)], pcm.sampleRate)
   const detail: SampleReview = {

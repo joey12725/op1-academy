@@ -1,3 +1,4 @@
+import { renderOffline } from './offline'
 import { clamp } from '../lib/music'
 import type { Patch, Slice } from '../instrument/patches'
 
@@ -108,7 +109,7 @@ export async function resample44100(raw: Float32Array, sourceRate: number) {
   src.buffer = buffer
   src.connect(context.destination)
   src.start()
-  return (await context.startRendering()).getChannelData(0)
+  return (await renderOffline(context)).getChannelData(0)
 }
 function common(name: string) {
   return {

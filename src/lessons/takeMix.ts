@@ -1,3 +1,4 @@
+import { renderOffline, offlineContext } from '../audio/offline'
 import { engine } from '../audio/engine'
 import type { Take } from '../audio/record'
 import { gain, sound, type Sound } from '../audio/sound'
@@ -11,7 +12,7 @@ type Event = ReturnType<typeof bandEvents>[number]
 // to the block where it began. Render its full sustain into the next block
 // instead of re-triggering it at each new boundary.
 async function renderBlock(events: Event[], start: number, frames: number, rate: number, unit: number) {
-  const ctx = new OfflineAudioContext(1, frames, rate)
+  const ctx = await offlineContext(1, frames, rate)
   const bus = gain(ctx, ctx.destination, 0.68)
   const active = new Map<Patch, Sound[]>()
   for (const n of events) {
@@ -28,7 +29,7 @@ async function renderBlock(events: Event[], start: number, frames: number, rate:
     playing.push(v)
     active.set(n.patch, playing)
   }
-  return (await ctx.startRendering()).getChannelData(0)
+  return (await renderOffline(ctx)).getChannelData(0)
 }
 
 export async function renderBand(band: SongBand, rate: number, bpm: number, limit = 360) {
@@ -134,7 +135,7 @@ export async function returnAudio(
     node.buffer = clip
     node.connect(c.destination)
     node.start(Math.max(0, -offset), Math.max(0, offset))
-    out.push(await c.startRendering())
+    out.push(await renderOffline(c))
   }
   joinPairAudio(
     out.map((clip) => Array.from({ length: clip.numberOfChannels }, (_, i) => clip.getChannelData(i))),

@@ -16,6 +16,11 @@ async function installProbes(page: Page) {
   if (!('output' in bundle)) throw Error('Missing audio test bundle')
   const chunk = bundle.output.find((part) => part.type === 'chunk')
   if (!chunk) throw Error('Missing audio probe')
+  // Match the secure loopback origin used by Academy for audio worklets.
+  await page.route('**/audio-probe', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Audio test</title>' }),
+  )
+  await page.goto('/audio-probe')
   await page.addScriptTag({ content: chunk.code })
 }
 
@@ -23,9 +28,10 @@ test('@portable make 144 playable slices and locate an impulse in a pitched loop
   page,
 }) => {
   await installProbes(page)
-  const { kits, offsets, spring } = await page.evaluate(() =>
+  const { kits, offsets, spring, reader } = await page.evaluate(() =>
     (window as unknown as { probe: { kitProbes: typeof kitProbes } }).probe.kitProbes(),
   )
+  if (process.env.ACADEMY_BROWSER === 'webkit') expect(reader).toBe(true)
   expect(spring).toBeCloseTo(1.6)
   expect(kits.length).toBe(6)
   for (const [same, duration, min, max] of kits) {
