@@ -23,18 +23,30 @@ export function liveStills(track: MediaStreamTrack, c: AudioContext, tail?: numb
     offset = Infinity,
     total = 0,
     stopped = false,
-    pending = 0,
     last = -1
+  // A busy tab can deliver the first few callbacks in a burst. Keep up to
+  // two seconds of small previews within the same pixel budget as two large
+  // ones. The encoder returns results in submission order.
+  const queued: number[] = []
+  const pixelBudget = 2 * 1280 * 960
+  let pixels = 0
   let worker: Worker | undefined, timer: ReturnType<typeof setTimeout> | undefined
+  let ready = false
   let drained: (() => void) | undefined
   let canvas: HTMLCanvasElement | undefined
+  let stage: OffscreenCanvas | undefined
 
   function useFallback() {
     clearTimeout(timer)
     worker?.terminate()
     worker = undefined
-    pending = 0
+    queued.length = pixels = 0
     drained?.()
+  }
+  function watchEncoder() {
+    if (stopped) return
+    clearTimeout(timer)
+    timer = setTimeout(useFallback, 1800)
   }
   function store({ seconds, url }: CameraFrame) {
     if (!url.startsWith('data:image/jpeg;') || url.length >= 980000) return
@@ -54,18 +66,22 @@ export function liveStills(track: MediaStreamTrack, c: AudioContext, tail?: numb
     try {
       worker = new Worker(new URL('./tab.worker.ts', import.meta.url), { type: 'module' })
       worker.onerror = worker.onmessageerror = useFallback
-      worker.onmessage = ({ data }: MessageEvent<CameraFrame>) => {
+      worker.onmessage = ({ data }: MessageEvent<CameraFrame | 'ready'>) => {
         if (!worker) return
+        if (data === 'ready') {
+          ready = true
+          return
+        }
         if (!data.url) {
           useFallback()
           return
         }
         store(data)
-        pending--
-        if (pending === 0) {
+        pixels -= queued.shift() ?? 0
+        if (!queued.length) {
           clearTimeout(timer)
           drained?.()
-        }
+        } else watchEncoder()
       }
     } catch {
       useFallback()
@@ -84,11 +100,13 @@ export function liveStills(track: MediaStreamTrack, c: AudioContext, tail?: numb
   }
   const finish = async () => {
     cancel()
-    if (pending)
+    if (queued.length)
       await new Promise<void>((resolve) => {
         drained = resolve
         clearTimeout(timer)
-        timer = setTimeout(resolve, 550)
+        // Sharing has stopped. Allow a short burst of already captured
+        // pictures to finish encoding, especially the end of a rolling clip.
+        timer = setTimeout(resolve, Math.min(2800, 550 + queued.length * 250))
       })
     useFallback()
     return frames
@@ -108,26 +126,42 @@ export function liveStills(track: MediaStreamTrack, c: AudioContext, tail?: numb
           // Anchor video to the least delayed observation of the recording
           // clock, before any transfer, resizing or encoding latency.
           offset = Math.min(offset, c.currentTime - start - seconds)
-          if (seconds < 0 || seconds - last < 0.155 || pending >= 2) continue
+          if (seconds < 0 || seconds - last < 0.155 || queued.length >= 12) continue
           if (!tail && (c.currentTime - start > 25.25 || frames.length >= 160)) break
+          const { width, height } = previewDimensions(value)
+          if (pixels + width * height > pixelBudget) continue
           last = seconds
-          if (worker) {
+          if (worker && ready) {
             try {
-              worker.postMessage({ seconds, frame: value }, [value])
-              pending++
-              if (pending === 1) timer = setTimeout(useFallback, 1800)
+              // Keep the track's VideoFrame on this thread. Closing a tab or
+              // timing out a busy encoder must never strand a camera buffer in
+              // a worker queue. Only transfer the bounded preview surface.
+              if (!stage || stage.width !== width || stage.height !== height)
+                stage = new OffscreenCanvas(width, height)
+              const ctx = stage.getContext('2d', { alpha: false })
+              if (!ctx) throw Error()
+              ctx.drawImage(value, 0, 0, width, height)
+              const image = stage.transferToImageBitmap()
+              try {
+                worker.postMessage({ seconds, image }, [image])
+              } finally {
+                image.close()
+              }
+              queued.push(width * height)
+              pixels += width * height
+              if (queued.length === 1) watchEncoder()
               continue
             } catch {
               useFallback()
+              stage = undefined
             }
           }
-          // Some browsers expose a track processor but cannot transfer
-          // VideoFrame objects to workers. Use a single reusable canvas.
+          // Capture right away, even if the worker is still starting. The
+          // same path works on browsers without transferable bitmaps.
           canvas ??= document.createElement('canvas')
-          const { width, height } = previewDimensions(value)
           if (canvas.width !== width) canvas.width = width
           if (canvas.height !== height) canvas.height = height
-          const ctx = canvas.getContext('2d', { alpha: false })!
+          const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true })!
           ctx.drawImage(value, 0, 0, width, height)
           store({ seconds, url: canvas.toDataURL('image/jpeg', 0.78) })
         } finally {

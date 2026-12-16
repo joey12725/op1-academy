@@ -1,14 +1,17 @@
 // Encode only the frames selected by the tab reader. Do not block scrolling,
 // transport controls or the next video callback on a synchronous JPEG readback.
-import { previewDimensions } from './frameSize'
 let canvas: OffscreenCanvas | undefined
-async function jpeg(frame: VideoFrame) {
-  const { width, height } = previewDimensions(frame)
-  if (!canvas || canvas.width !== width || canvas.height !== height)
-    canvas = new OffscreenCanvas(width, height)
-  const ctx = canvas.getContext('2d', { alpha: false })
-  if (!ctx) throw Error()
-  ctx.drawImage(frame, 0, 0, width, height)
+async function jpeg(image: ImageBitmap) {
+  try {
+    const { width, height } = image
+    if (!canvas || canvas.width !== width || canvas.height !== height)
+      canvas = new OffscreenCanvas(width, height)
+    const ctx = canvas.getContext('bitmaprenderer')
+    if (!ctx) throw Error()
+    ctx.transferFromImageBitmap(image)
+  } finally {
+    image.close()
+  }
   const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.78 })
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
@@ -19,15 +22,14 @@ async function jpeg(frame: VideoFrame) {
 }
 
 let chain = Promise.resolve()
-self.onmessage = ({ data }: MessageEvent<{ frame: VideoFrame; seconds: number }>) => {
-  const { frame, seconds } = data
+self.onmessage = ({ data }: MessageEvent<{ image: ImageBitmap; seconds: number }>) => {
+  const { image, seconds } = data
   chain = chain.then(async () => {
     try {
-      self.postMessage({ seconds, url: await jpeg(frame) })
+      self.postMessage({ seconds, url: await jpeg(image) })
     } catch {
       self.postMessage({ seconds, url: '' })
-    } finally {
-      frame.close()
     }
   })
 }
+self.postMessage('ready')
