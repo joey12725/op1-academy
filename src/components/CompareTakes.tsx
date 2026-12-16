@@ -1,3 +1,4 @@
+import { returnPair } from '../lessons/returnPair'
 import { playbackBuffer } from '../audio/files'
 import { useEffect, useRef, useState } from 'react'
 import { PairReview } from './PairReview'
@@ -12,15 +13,28 @@ type Pair = [TakeMeta, TakeMeta]
 type Player = ReturnType<typeof engine.playBuffer>
 type Source = { clip: AudioBuffer; volume: number }
 
-async function load(pair: Pair) {
+async function load(pair: Pair, focus?: ReturnType<typeof returnPair>) {
   const c = engine.start()
   const clips = await Promise.all(
     pair.map(async (t) => {
       const audio = await getTake(t.id)
       if (!audio) throw new Error('Missing take')
+      if (!focus && t.performance) {
+        const { recordedBand } = await import('../lessons/remix')
+        const band = recordedBand(t)
+        if (band) {
+          const { mixSongTake } = await import('../lessons/takeMix')
+          const mix = await mixSongTake({ audio, meta: t }, band)
+          return playbackBuffer(c, await mix.arrayBuffer())
+        }
+      }
       return playbackBuffer(c, await audio.arrayBuffer())
     }),
   )
+  if (focus) {
+    const { returnAudio } = await import('../lessons/takeMix')
+    return returnAudio(pair, clips, focus)
+  }
   const levels = clips.map((clip) => {
     const channels = Array.from({ length: clip.numberOfChannels }, (_, i) =>
       activeLevel(clip.getChannelData(i), clip.sampleRate),
@@ -32,6 +46,9 @@ async function load(pair: Pair) {
 }
 
 function BlindPair({ pair, exit }: { pair: Pair; exit: () => void }) {
+  const gap = returnPair(pair[0], pair[1])
+  const [full, whole] = useState(false)
+  const focus = full ? undefined : gap
   const [order, shuffle] = useState(() => (Math.random() < 0.5 ? [0, 1] : [1, 0]))
   const [heard, mark] = useState<number[]>([])
   const [playing, set] = useState<number>()
@@ -65,8 +82,9 @@ function BlindPair({ pair, exit }: { pair: Pair; exit: () => void }) {
     const ticket = ++task.current
     try {
       wait(true)
-      cached.current ??= await load(pair)
+      const result = cached.current ?? (await load(pair, focus))
       if (ticket !== task.current) return
+      cached.current = result
       const item = cached.current[order[index]]
       player.current = engine.playBuffer(item.clip, { volume: matched ? item.volume : 1 })
       set(index)
@@ -87,14 +105,36 @@ function BlindPair({ pair, exit }: { pair: Pair; exit: () => void }) {
   return (
     <section className="blind-takes stack" aria-label="Blind comparison">
       <div className="between wrap">
-        <strong>Which version pulls you back?</strong>
+        <strong>{focus ? 'Which return feels bigger?' : 'Which version pulls you back?'}</strong>
         <button className="text-link" onClick={exit}>
           Show takes
         </button>
       </div>
       <p className="small">
-        Listen for one change. Where did you start nodding, or want the music to come back?
+        {focus
+          ? (focus.prior ? 'Start one bar before the gap. ' : 'Listen from the opening. ') +
+            (focus.band ? 'The same band plays under both takes. ' : '') +
+            'Listen for the first note back.'
+          : pair.every((t) => t.performance)
+            ? 'Listen through each performance with its original mix.'
+            : 'Listen for one change. Where did you start nodding, or want the music to come back?'}
       </p>
+      {gap && (
+        <button
+          className="text-link"
+          disabled={preparing}
+          onClick={() => {
+            stop()
+            cached.current = undefined
+            whole(!full)
+            openComparison(false)
+            mark([])
+            choose(undefined)
+          }}
+        >
+          {full ? 'Listen around the return' : 'Hear the whole takes'}
+        </button>
+      )}
       <div className="blind-switch">
         {['A', 'B'].map((letter, i) => (
           <div className="stack" key={i}>
@@ -134,17 +174,21 @@ function BlindPair({ pair, exit }: { pair: Pair; exit: () => void }) {
         ))}
       </div>
       <div className="between wrap">
-        <label className="check small">
-          <input
-            type="checkbox"
-            checked={matched}
-            onChange={(e) => {
-              stop()
-              match(e.target.checked)
-            }}
-          />
-          Match listening levels
-        </label>
+        {focus ? (
+          <span className="micro">Same listening gain for both takes</span>
+        ) : (
+          <label className="check small">
+            <input
+              type="checkbox"
+              checked={matched}
+              onChange={(e) => {
+                stop()
+                match(e.target.checked)
+              }}
+            />
+            Match listening levels
+          </label>
+        )}
         <button
           className="chip"
           onClick={() => {
@@ -191,14 +235,22 @@ function BlindPair({ pair, exit }: { pair: Pair; exit: () => void }) {
         <PairReview
           a={cached.current[order[0]]}
           b={cached.current[order[1]]}
-          matched={matched}
+          matched={focus ? false : matched}
           stop={stop}
         />
       )}
     </section>
   )
 }
-export function CompareTakes({ takes, latest = false }: { takes: TakeMeta[]; latest?: boolean }) {
+export function CompareTakes({
+  takes,
+  latest = false,
+  returns = false,
+}: {
+  takes: TakeMeta[]
+  latest?: boolean
+  returns?: boolean
+}) {
   const [a, first] = useState(takes[1]?.id)
   const [b, second] = useState(takes[0]?.id)
   const [phase, change] = useState<'offer' | 'select' | 'listen'>('offer')
@@ -248,7 +300,7 @@ export function CompareTakes({ takes, latest = false }: { takes: TakeMeta[]; lat
       }}
     >
       <Headphones />
-      {latest ? 'Blind A/B · last two takes' : 'Compare two takes'}
+      {returns ? 'Compare the return · A/B' : latest ? 'Blind A/B · last two takes' : 'Compare two takes'}
     </button>
   )
 }

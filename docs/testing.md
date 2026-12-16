@@ -30,7 +30,7 @@ Unit tests cover curriculum consistency, pitch and timing, finger exchanges, ges
 
 [Transition tests](../tests/connect.test.ts) check register, preserved edits, repeated bars, held notes, gaps, click resets and recovery of the exact instrument when continuing from a saved part. A browser scenario builds an eight-bar melody in small steps, isolates the change, then plays through once. Another records a 16-bar performance and reopens it after reload.
 
-[Performance tests](../tests/performance.test.ts) join overlapping exercises into a longer run. Listen for the drums entering at bar five and the bass returning at bar nine. A held chord should cross that boundary without a second attack. The twelve-bar browser check starts a new take, leaves bars five and six empty, returns, rehearses one transition and plays back the saved performance with its backing after reload. It also checks the sample count in an exported backing file.
+[Performance tests](../tests/performance.test.ts) join overlapping exercises into a longer run. Listen for the drums entering at bar five and the bass returning at bar nine. A held chord should cross that boundary without a second attack. The twelve-bar browser check starts a new take, leaves bars five and six empty, returns, rehearses one transition and plays back the saved performance with its backing after reload. It also checks the sample count in an exported backing file and simulates returning four days later. A second browser check records both a continuous take and a return, measures the shared accompaniment during the planned rest, then puts a two-beat gap in an original loop.
 
 ## Manual checks before a hardware session
 

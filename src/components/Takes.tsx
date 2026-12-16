@@ -1,4 +1,5 @@
 import { pulseGrid } from '../lib/meter'
+import { ReplayVersion } from '../lessons/ReplayVersion'
 import { BandPlayer } from '../lessons/BandPlayer'
 import { recordedBand } from '../lessons/remix'
 import { useShelf } from '../lessons/shelf'
@@ -641,6 +642,9 @@ function SavedTake({ meta: t, compare, letter }: { meta: TakeMeta; compare?: boo
   const shouldLoad = open || compare
   const { take, error } = useSavedTake(shouldLoad ? t : undefined)
   const lesson = course.find((l) => l.id === t.lesson)
+  const personal = useShelf((v) =>
+    t.lesson.startsWith('my-') ? v.studies.find((s) => s.id === t.lesson) : undefined,
+  )
   return (
     <article className={'saved-take ' + (t.keeper ? 'chosen' : '')}>
       <div className="between">
@@ -653,7 +657,7 @@ function SavedTake({ meta: t, compare, letter }: { meta: TakeMeta; compare?: boo
             <small>
               {new Date(t.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ·{' '}
               {timeText(t.seconds)} · {t.bpm} BPM ·{' '}
-              {lesson?.title ?? (t.lesson === 'album' ? 'Album' : 'Jam')}
+              {personal?.outline.title ?? lesson?.title ?? (t.lesson === 'album' ? 'Album' : 'Jam')}
             </small>
           </span>
         </button>
@@ -713,17 +717,21 @@ function SavedTake({ meta: t, compare, letter }: { meta: TakeMeta; compare?: boo
             </form>
           )}
           <div className="row wrap">
-            <button
-              className="chip"
-              disabled={!take}
-              onClick={() => {
-                machine.setBpm(t.bpm)
-                navigate('jam', { resume: t.id, jam: 'beat' })
-              }}
-            >
-              <Repeat2 />
-              Jam over it
-            </button>
+            {t.performance ? (
+              <ReplayVersion take={t} />
+            ) : (
+              <button
+                className="chip"
+                disabled={!take}
+                onClick={() => {
+                  machine.setBpm(t.bpm)
+                  navigate('jam', { resume: t.id, jam: 'beat' })
+                }}
+              >
+                <Repeat2 />
+                Jam over it
+              </button>
+            )}
             <TakeLessonButton take={take} />
             <button
               className="chip"
@@ -733,14 +741,16 @@ function SavedTake({ meta: t, compare, letter }: { meta: TakeMeta; compare?: boo
               <AudioLines />
               Ask Astra
             </button>
-            <button
-              className="chip"
-              disabled={!take}
-              onClick={() => navigate('jam', { jam: 'arrange', arrangeSource: t.id, resume: undefined })}
-            >
-              Arrange
-              <ArrowRight />
-            </button>
+            {!t.performance && (
+              <button
+                className="chip"
+                disabled={!take}
+                onClick={() => navigate('jam', { jam: 'arrange', arrangeSource: t.id, resume: undefined })}
+              >
+                Arrange
+                <ArrowRight />
+              </button>
+            )}
             {lesson && !compare && (
               <button className="chip" onClick={() => study(lesson, 2)}>
                 <BookOpen />

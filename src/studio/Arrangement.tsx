@@ -126,7 +126,7 @@ async function openSource(id: string): Promise<Sketch> {
     })
   }
   const take = getBook().takes.find((t) => t.id === id)
-  if (!take) throw new Error('Choose a different recording.')
+  if (!take || take.performance) throw new Error('Choose a loop or a different recording.')
   const stem = await takeStem(take)
   return blank({ ...fromStems([stem], take.name, take.bpm), id })
 }
@@ -313,6 +313,7 @@ export function Arrangement() {
     inspiration,
   } = useUI()
   const [requestId] = useState(initialId)
+  const [selectLoop] = useState(initialId === 'choose-loop')
   const [goal] = useState(initialMission)
   const [pendingSource, setPending] = useState(initialMission === 5)
   const carried = useRef(read('arrangementNext', ''))
@@ -345,6 +346,8 @@ export function Arrangement() {
     t = useTransport()
   const loadNumber = useRef(0)
   const { source: s, plan: p, version } = draft
+  const loopTakes = b.takes.filter((t) => !t.performance)
+  const choosing = selectLoop && !loaded
   const tracks = s.stems.length,
     section = p.sections[chosen] ?? p.sections[0],
     total = barCount(p.sections),
@@ -402,7 +405,7 @@ export function Arrangement() {
   }
   const modify = (patch: Partial<Section>) => revise(chosen, patch)
   const commit = (next: Sketch, opening = false) => {
-    const selected = opening ? goal : p.mission
+    const selected = opening || (selectLoop && !loaded) ? goal : p.mission
     const cold = selected === 5
     const fromSave = next.source.id.startsWith('project:')
     const target =
@@ -501,6 +504,8 @@ export function Arrangement() {
     if (arrangeImport) {
       commit(blank(arrangeImport), true)
       ui({ arrangeImport: undefined })
+    } else if (selectLoop) {
+      ui({ arrangeSource: undefined })
     } else if (requestId) {
       void load(requestId, true)
       ui({ arrangeSource: undefined })
@@ -529,7 +534,7 @@ export function Arrangement() {
     }
   }, [])
   useEffect(() => {
-    if (loaded && arrangeImport) {
+    if ((loaded || selectLoop) && arrangeImport) {
       ++loadNumber.current
       setBusy(false)
       commit(blank(arrangeImport))
@@ -1146,8 +1151,9 @@ export function Arrangement() {
   const cueLabels = ['Start', 'Leave', 'Return', 'End']
   const adjust = (i: number, change: Partial<Plan['cues'][number]>) =>
     update({ cues: p.cues.map((cue, j) => (i === j ? { ...cue, ...change } : cue)) })
-  return (
-    <div className={'stack arrange-lab' + (isLive ? ' performing' : '')}>
+  const sources = (
+    <>
+      {' '}
       <div className="between wrap">
         <div>
           <div className="eyebrow">Arrangement workshop</div>
@@ -1179,9 +1185,9 @@ export function Arrangement() {
             <option value="demo">Pocket study · four parts</option>
             <option value="tape">My virtual Tape</option>
           </optgroup>
-          {b.takes.length > 0 && (
+          {loopTakes.length > 0 && (
             <optgroup label="My takes">
-              {b.takes.map((v) => (
+              {loopTakes.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
                 </option>
@@ -1214,11 +1220,13 @@ export function Arrangement() {
             e.target.value = ''
           }}
         />
-        <button className="chip" disabled={busy} onClick={() => save()}>
-          <Save />
-          Save sketch
-        </button>
-        {oldSource && (
+        {!choosing && (
+          <button className="chip" disabled={busy} onClick={() => save()}>
+            <Save />
+            Save sketch
+          </button>
+        )}
+        {!choosing && oldSource && (
           <>
             <button
               className="icon"
@@ -1260,6 +1268,24 @@ export function Arrangement() {
           {issue || autoError}
         </p>
       )}
+    </>
+  )
+  if (choosing)
+    return (
+      <div className="stack arrange-lab">
+        {sources}
+        <div className="tool-inset stack">
+          <h3>Choose your own loop</h3>
+          <p>
+            Open a sketch, your virtual Tape or a recording above. You can also import audio from your OP-1.
+          </p>
+          <p>{inspiration?.prompt}</p>
+        </div>
+      </div>
+    )
+  return (
+    <div className={'stack arrange-lab' + (isLive ? ' performing' : '')}>
+      {sources}
       {hardwareLoop && stage >= 2 ? (
         <div className="arrange-identity between wrap">
           <strong>My OP-1 performance</strong>

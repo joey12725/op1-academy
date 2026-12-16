@@ -20,7 +20,7 @@ export type SessionOptions = {
   exchange?: boolean
   takeStartBeat?: number
   clips?: { buffer: AudioBuffer; beat: number; from: number; to: number; withBacking?: boolean }[]
-  onInterrupted?: () => void
+  onInterrupted?: (beat: number) => void
   ownKit?: boolean
   preview?: 'own' | 'teacher'
   triggers?: Phrase
@@ -424,13 +424,14 @@ export class Transport {
       if (quiet) engine.silence('demo:')
       midi.panic()
     }
+    const stoppedAt = this.beat
     const interrupted = quiet ? this.options?.onInterrupted : undefined
     this.audioClips.splice(0).forEach((c) => c.stop())
     this.mode = 'idle'
     this.beat = 0
     this.runBeat = 0
     this.options = undefined
-    interrupted?.()
+    interrupted?.(stoppedAt)
     this.emit()
   }
 }

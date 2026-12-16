@@ -176,3 +176,65 @@ test('earlier exercises are tucked under the latest window. A branch, new part o
   expect(shown.map((x) => x.current)).toEqual([separate, branch, list[0]])
   expect(shown.flatMap((x) => [x.current, ...x.prior])).toHaveLength(list.length + 2)
 })
+import { bothTakes, returnPair, joinPairAudio, preferredLoop } from '../src/lessons/returnPair'
+import { recoverControls } from '../src/lessons/runBand'
+test('compare around the missing part against the same arrangement and never recommend a long performance as a loop', () => {
+  const rows = visits(),
+    last = rows.at(-1)!,
+    run = songRun(last, rows)!
+  const make = (gap?: number) =>
+    ({
+      id: crypto.randomUUID(),
+      lesson: last.id,
+      performance: versionFrom(run, 0, [1, 2, 3], 0.62, gap),
+      seconds: 24.12,
+      bpm: 120,
+      downbeat: 0.13,
+    }) as TakeMeta
+  const a = make(),
+    b = make(2)
+  const window = { start: 6, end: 14, bars: 2, source: 5, prior: true, band: true }
+  expect(returnPair(a, b)).toEqual(window)
+  expect(returnPair(b, a)).toEqual(window)
+  expect(returnPair(a, make(0))).toMatchObject({ start: 0, end: 6, prior: false })
+  expect(returnPair(a, { ...b, seconds: 10 })).toBeUndefined()
+  expect(returnPair(a, { ...b, bpm: 100 })).toBeUndefined()
+  expect(returnPair(a, make())).toBeUndefined()
+  expect(bothTakes([b], last.id)).toBeUndefined()
+  expect(bothTakes([b, make(1), a], last.id)).toEqual([b, a])
+  const jam = { id: crypto.randomUUID(), lesson: 'jam' } as TakeMeta
+  expect(preferredLoop([{ ...a, keeper: true }, jam, b])).toEqual(jam)
+  expect(preferredLoop([a, b])).toBeUndefined()
+  a.performance!.parts[0].hits[0][0]++
+  expect(returnPair(a, b)).toBeUndefined()
+})
+test('both returns share one backing and one gain even if the first performance clips', () => {
+  const live = Float32Array.of(1, 0, 0.3, 0)
+  const rest = Float32Array.of(0.1, 0, 0, 0)
+  const bed = Float32Array.of(0.9, 0.25, 0.16, 0.11)
+  joinPairAudio([[live], [rest]], bed)
+  expect(live[0]).toBeCloseTo(0.98)
+  expect(live[1]).toBe(rest[1])
+  expect(live[3]).toBe(rest[3])
+  expect(rest[2]).toBeCloseTo((0.16 * 0.98) / 1.9)
+  expect(bed[1]).toBe(0.25)
+})
+test('resume a performance from the take and preserve the mix, start, click and absolute gap', () => {
+  const rows = visits(),
+    run = songRun(rows.at(-1)!, rows)!
+  const stored = runSchema.parse({
+    ...versionFrom(run, 1, [1, 2], 0.45, 3),
+    selected: [1, 2],
+    click: false,
+  })
+  expect(recoverControls(run, stored)).toEqual({
+    from: 1,
+    click: false,
+    leave: 3,
+    mix: { level: 0.45, parts: [1, 2], muted: false },
+  })
+  expect(recoverControls(run, versionFrom(run, 0, [1], 0.58))?.mix.parts).toEqual([1])
+  expect(recoverControls(run, { ...stored, transpose: stored.transpose + 1 })).toBeUndefined()
+  stored.sections[0].source++
+  expect(recoverControls(run, stored)).toBeUndefined()
+})

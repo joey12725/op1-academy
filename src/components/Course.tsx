@@ -1,3 +1,4 @@
+import { ReplayVersion } from '../lessons/ReplayVersion'
 import { ProjectPractice } from './ProjectPractice'
 import { useState } from 'react'
 import { ArrowRight, Check, ChevronRight, Clock3, Ear, Medal, Repeat2, Search } from 'lucide-react'
@@ -323,20 +324,26 @@ export function Course() {
               <div className="eyebrow">Pick up a sound</div>
               <h3>{last.name}</h3>
               {b.drafts[last.lesson] && <p className="small">“{b.drafts[last.lesson]}”</p>}
-              <button
-                className="text-link"
-                onClick={() => {
-                  machine.setBpm(last.bpm)
-                  navigate('jam', { resume: last.id })
-                }}
-              >
-                Use as backing
-                <Repeat2 />
-              </button>
-              <button className="text-link" onClick={() => arrangeLoop(1, last.id)}>
-                Shape this loop
-                <ArrowRight />
-              </button>
+              {last.performance ? (
+                <ReplayVersion take={last} />
+              ) : (
+                <>
+                  <button
+                    className="text-link"
+                    onClick={() => {
+                      machine.setBpm(last.bpm)
+                      navigate('jam', { resume: last.id })
+                    }}
+                  >
+                    Use as backing
+                    <Repeat2 />
+                  </button>
+                  <button className="text-link" onClick={() => arrangeLoop(1, last.id)}>
+                    Shape this loop
+                    <ArrowRight />
+                  </button>
+                </>
+              )}
               <button className="text-link" onClick={() => navigate('takes')}>
                 Hear your takes
                 <ArrowRight />

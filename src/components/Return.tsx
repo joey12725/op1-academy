@@ -1,3 +1,4 @@
+import { ReplayVersion } from '../lessons/ReplayVersion'
 import { openPiece } from '../lib/pieceSession'
 import { useEffect, useState } from 'react'
 import { ArrowRight, ChartNoAxesCombined, Disc3, RotateCcw, X } from 'lucide-react'
@@ -11,7 +12,7 @@ import { capture } from '../audio/record'
 
 function lastVisit() {
   const b = getBook()
-  const m = b.takes.find((t) => t.keeper) ?? b.takes[0]
+  const m = b.takes[0]?.performance ? b.takes[0] : (b.takes.find((t) => t.keeper) ?? b.takes[0])
   const id =
     m?.lesson && m.lesson !== 'jam' && m.lesson !== 'album' ? m.lesson : b.lastSession || b.lessonId
   const l = lessonById(id)
@@ -121,13 +122,14 @@ export function ReturnCard() {
               <ArrowRight />
             </button>
           )}
-          {m && (
+          {m?.performance && <ReplayVersion take={m} done={() => show(false)} primary />}
+          {m && !m.performance && (
             <button className="btn ink small" onClick={() => jam(m.id)}>
               Play over this take
               <ArrowRight />
             </button>
           )}
-          {m && (
+          {m && !m.performance && (
             <button
               className="chip"
               onClick={() => {

@@ -76,7 +76,10 @@ import { TakePreview, TakeList, RecordingBar } from './Takes'
 
 import { useShelf } from '../lessons/shelf'
 import { myLessons, reviewStudy } from '../lessons/launch'
-import { Performance, ReturnToVersion, VersionButton, useSongRun } from '../lessons/Performance'
+import { Performance, ReturnToVersion } from '../lessons/Performance'
+import { VersionButton, useSongRun } from '../lessons/ReplayVersion'
+import { TryReturn } from '../lessons/TryReturn'
+import { preferredLoop } from '../lessons/returnPair'
 import { SampleStudy } from '../lessons/SampleStudy'
 import { ListenFirst, PersonalCreative } from '../lessons/Creative'
 import { StudyLink } from '../lessons/StudyLink'
@@ -1254,11 +1257,9 @@ function Study({
             {member.length ? (
               <>
                 <TakeList takes={member} compare />
-                {!companions && (
-                  <button
-                    className="chip"
-                    onClick={() => arrangeLoop(1, member.find((v) => v.keeper)?.id ?? member[0].id)}
-                  >
+                {personal && <TryReturn takes={book.takes} lesson={l.id} />}
+                {!companions && preferredLoop(member) && (
+                  <button className="chip" onClick={() => arrangeLoop(1, preferredLoop(member)?.id)}>
                     Turn this loop into a song
                     <ArrowRight />
                   </button>

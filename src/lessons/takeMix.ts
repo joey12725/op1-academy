@@ -103,3 +103,42 @@ export async function mixSongTake(t: Take, band: SongBand) {
   const tracks = Array.from({ length: clip.numberOfChannels }, (_, i) => clip.getChannelData(i))
   return wave(addBand(tracks, backing), clip.sampleRate)
 }
+import type { TakeMeta } from '../lib/progress'
+import { recordedBand } from './remix'
+import { joinPairAudio, type returnPair } from './returnPair'
+
+// Only the two short comparison windows need conversion to a common sample
+// rate. The recordings stored on this device stay completely untouched.
+export async function returnAudio(
+  pair: TakeMeta[],
+  clips: AudioBuffer[],
+  window: NonNullable<ReturnType<typeof returnPair>>,
+) {
+  const rate = 44100
+  const first = Math.round(window.start * rate)
+  const length = Math.round(window.end * rate) - first
+  if (length <= 0 || length > rate * 360) throw Error('Choose a shorter return.')
+  const band = recordedBand(pair[0])
+  let bed: Float32Array | undefined
+  if (band) {
+    band.level = Math.min(band.level, pair[1].performance!.level)
+    bed = (await renderBand(band, rate, pair[0].bpm, window.end)).subarray(first, first + length)
+  }
+  const out: AudioBuffer[] = []
+  for (const [i, clip] of clips.entries()) {
+    const offset = pair[i].downbeat! + window.start
+    if (clip.numberOfChannels > 2 || offset + length / rate > clip.duration + 0.2)
+      throw Error('Recording ended before the return.')
+    const c = new OfflineAudioContext(clip.numberOfChannels, length, rate)
+    const node = c.createBufferSource()
+    node.buffer = clip
+    node.connect(c.destination)
+    node.start(Math.max(0, -offset), Math.max(0, offset))
+    out.push(await c.startRendering())
+  }
+  joinPairAudio(
+    out.map((clip) => Array.from({ length: clip.numberOfChannels }, (_, i) => clip.getChannelData(i))),
+    bed,
+  )
+  return out.map((clip) => ({ clip, volume: 1 }))
+}

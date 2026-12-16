@@ -1205,6 +1205,26 @@ test('perform twelve different bars from memory, drop out, keep a dry take and r
   await expect(run).toContainText('Play · Bar 1', { timeout: 8000 })
   await expect(run).toContainText('Score bar 9')
   await btn(p, 'Stop performance').click()
+  await expect(p.getByLabel('Where did you lose your place?')).toHaveValue('4')
+  await expect(run).not.toContainText('Which return felt bigger')
+  await stage(p, 3)
+  await expect(btn(p, 'Arrange')).toHaveCount(0)
+  await stage(p, 2)
+  await expect(run.getByLabel('Start at section')).toHaveValue('4')
+  await stage(p, 3)
+  await p.evaluate(() => {
+    const key = 'op1.academy.notebook.2'
+    const data = JSON.parse(localStorage.getItem(key)!)
+    localStorage.setItem(key, JSON.stringify({ ...data, lastVisit: Date.now() - 4 * 86400000 }))
+  })
+  await p.reload()
+  await p
+    .getByLabel('Pick up where you left off')
+    .getByRole('button', { name: 'Play this version again' })
+    .click()
+  await expect(run.getByLabel('Tempo in BPM')).toHaveValue('150')
+  await expect(run.getByLabel('Start at section')).toHaveValue('0')
+  await expect(run.getByLabel('Leave my part out')).toHaveValue('2')
   await stage(p, 3)
   await p.reload()
   await expect(p.locator('.finish-card')).toContainText('Twelve changes')
@@ -1213,5 +1233,101 @@ test('perform twelve different bars from memory, drop out, keep a dry take and r
   await expect(p.locator('.take-player audio').first()).toHaveAccessibleName(
     'Your recording with song tracks',
   )
+  expect(calls).toHaveLength(0)
+})
+test('hear both versions of a return over the same band, then try the gap on an original loop', async ({
+  ready: p,
+}) => {
+  test.setTimeout(106000)
+  const calls = await teacher(p)
+  const d = sheet(p)
+  await ask(p, 'Teach me Porchlight by Home')
+  await d.getByLabel('MIDI or score file').setInputFiles({
+    name: 'House.mid',
+    mimeType: 'audio/midi',
+    buffer: Buffer.from(ensembleFile(true, true)),
+  })
+  await click(p, 'Save locally without AI')
+  for (const bar of [3, 5]) {
+    await click(p, 'Connect another section')
+    await click(p, 'Save & practice')
+    if (bar === 3) await btn(p, 'Listen & edit').click()
+  }
+  await stage(p, 2)
+  await btn(p, 'Play your version so far · 6 bars').click()
+  const run = p.locator('.performance')
+  await btn(p, 'Song speed · 150').click()
+  await btn(p, 'Play through once').click()
+  await expect(run).toContainText('Play · Bar 1', { timeout: 8000 })
+  await btn(p, 'Stop performance').click()
+  await expect(run.getByLabel('Where did you lose your place?')).toHaveValue('0')
+  await btn(p, 'Practice this change').click()
+  await btn(p, 'Back to the performance').click()
+  for (const pass of [0, 1]) {
+    if (pass) await run.getByLabel('Leave my part out').selectOption('1')
+    await btn(p, 'Record performance').click()
+    await expect(run).toContainText('Play · Bar 2', { timeout: 6500 })
+    await instrumentKey(p, 'x')
+    await expect(run).toContainText((pass ? 'Rest' : 'Play') + ' · Bar 3', { timeout: 4000 })
+    if (!pass) await instrumentKey(p, 's')
+    await expect(run).toContainText('Play · Bar 5', { timeout: 5700 })
+    await instrumentKey(p, 'b')
+    await expect(p.getByLabel('Name this take')).toBeVisible({ timeout: 5500 })
+    await p.getByLabel('Name this take').fill(pass ? 'Return' : 'Full')
+    await btn(p, 'Save take').click()
+    if (!pass) await expect(run).not.toContainText('Compare the return')
+  }
+  await btn(p, 'Compare the return · A/B').click()
+  await expect(run).toContainText('Which return feels bigger?')
+  await p.evaluate(() => {
+    const heard: { duration: number; middle: number; start: number }[] = []
+    Object.assign(window, { heard })
+    const begin = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof begin>) {
+      if (this.buffer && Math.abs(this.buffer.duration - 6.4) < 0.01) {
+        const x = this.buffer.getChannelData(0)
+        let energy = 0
+        for (const s of x.subarray(
+          Math.floor(this.buffer.sampleRate * 3.7),
+          Math.floor(this.buffer.sampleRate * 4.7),
+        ))
+          energy += s * s
+        heard.push({ duration: this.buffer.duration, middle: energy, start: args[1] ?? 0 })
+      }
+      return begin.apply(this, args)
+    }
+  })
+  await btn(p, 'Hear A').click()
+  await expect(btn(p, 'I prefer A')).toBeDisabled()
+  await btn(p, 'Hear B').click()
+  await expect(btn(p, 'I prefer A')).toBeEnabled()
+  const clips = await p.evaluate(
+    () => (window as unknown as { heard: { duration: number; middle: number; start: number }[] }).heard,
+  )
+  expect(clips).toHaveLength(2)
+  expect(clips[0].middle).toBeGreaterThan(0.001)
+  expect(clips[0].middle).toBeCloseTo(clips[1].middle, 1)
+  expect(clips[0].start).toBe(0)
+  await btn(p, 'I prefer A').click()
+  await stage(p, 3)
+  await btn(p, 'Try this gap on my own loop').click()
+  await expect(p.locator('.arrange-lab')).toContainText('Choose your own loop')
+  await expect(p.getByLabel('Arrangement source').locator('optgroup[label="My takes"]')).toHaveCount(0)
+  const pcm = Float32Array.from({ length: 32000 }, (_, i) => Math.sin(i * 0.08) * 0.2)
+  await p.getByLabel('Import arrangement audio').setInputFiles({
+    name: 'Flask.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from(await wave([pcm], 8000).arrayBuffer()),
+  })
+  await expect(p.getByLabel('Sketch name')).toHaveValue('Flask')
+  await expect(p.getByLabel('Where do I want the high point?')).toHaveValue(/two beats of space/)
+  await expect
+    .poll(() =>
+      p.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('op1.academy.arrange:active') ?? '{}').plan?.sections[1]?.move,
+      ),
+    )
+    .toBe('gap')
   expect(calls).toHaveLength(0)
 })

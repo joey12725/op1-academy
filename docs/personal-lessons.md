@@ -62,8 +62,12 @@ Open the latest lesson after joining at least three sections of a score. **Play 
 ![Twelve bars with a rest during bars five and six and a return on bar seven](images/performance.webp)
 
 - **Play it from memory.** Hear one bar of clicks, then play your part. The strip shows where you are and what comes next. If you get lost, let the band play on. Count to the next change and rejoin there. Try **Record performance** when you're ready.
-- **Work on one change.** At the end, pick the section where you lost your place. Use **Restart here** or **Practice this change**. **Back to the performance** keeps your tempo, mix and chosen gap. You can start from any section.
-- **Change the shape.** In **Leave my part out**, pick one section. Keep counting during the striped area. Try playing the first note of the return as softly as before. Does it feel bigger anyway? Compare with the first take using **Hear with band**. Then try that same absence in a groove you made yourself.
+- **Work on one change.** At the end, pick the section where you lost your place. If you stopped early, that section is already selected. Use **Restart here** or **Practice this change**. **Back to the performance** keeps your tempo, mix and chosen gap. You can start from any section.
+- **Change the shape.** In **Leave my part out**, pick one section. Keep counting during the striped area. Try playing the first note of the return as softly as before. Does it feel bigger anyway? Keep both takes.
+
+Choose **Compare the return · A/B** after recording one uninterrupted version and one with a planned rest. Keep the same start point, music, backing parts and tempo for both. The blind comparison plays from the preceding bar through the first bar of the return. Both takes share one backing track and the same listening gain. Listen for the note that comes back. **Hear the whole takes** puts that moment back in context.
+
+**Listen back → Try this gap on my own loop** opens the Leave and return exercise on a separate keeper or Jam recording. The starting idea is smaller this time. Leave just two beats of space before the return. If you don't have a loop yet, choose or import one. On a later visit, **Play this version again** on a saved song performance restores your start point, planned rest, mix, click and tempo when the same arrangement is still available.
 
 Use headphones with an external input so the backing stays out of your recording. Each take keeps the events and level needed to recreate its band locally, even after lesson edits. The private backup includes this information. A take you send to Astra can contain your part alone or an explicitly chosen audio mix. To practice away from the computer, **Take the backing to my OP-1** exports the accompaniment from the selected section as a mono 44.1 kHz WAV or AIFF without the count-in. Play it into an empty Tape track after backing up the instrument. The app never writes directly to your instrument.
 

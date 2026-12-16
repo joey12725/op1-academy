@@ -1,4 +1,5 @@
 import { z } from '../lib/schema'
+import { sameBand } from './returnPair'
 import { personalId } from './types'
 import { songBand } from './band'
 import type { SongRun } from './songRun'
@@ -25,6 +26,9 @@ export const runSchema = z
       )
       .min(1)
       .max(257),
+    click: z.boolean().optional(),
+    selected: z.array(z.int().min(0).max(65535)).max(3).optional(),
+    muted: z.boolean().optional(),
     gap: z.int().min(0).max(256).optional(),
     parts: z
       .array(
@@ -93,4 +97,33 @@ export function runBand(run: SavedRun) {
   if (!band || !run.level) return
   band.level = run.level
   return band
+}
+// Older takes lack the explicit channel list. Restore them only if
+// the same bar order and instruments can be identified.
+export function recoverControls(run: SongRun, saved: SavedRun) {
+  const from = run.sections.length - saved.sections.length
+  if (
+    from < 0 ||
+    run.bar !== saved.bar ||
+    run.target.transpose !== saved.transpose ||
+    saved.sections.some(
+      (s, i) => s.bars !== run.sections[from + i].bars || s.source !== run.sections[from + i].source,
+    )
+  )
+    return
+  const selected =
+    saved.selected ??
+    run.parts
+      .filter((t) => saved.parts.some((p) => p.role === t.role && p.program === t.program))
+      .map((p) => p.part)
+  if (selected.some((p) => !run.parts.some((t) => t.part === p))) return
+  const controls = {
+    from,
+    leave: saved.gap === undefined ? undefined : from + saved.gap,
+    click: saved.click ?? true,
+    mix: { level: saved.level, muted: saved.muted ?? !selected.length, parts: selected },
+  }
+  const check = versionFrom(run, from, controls.mix.muted ? [] : selected, saved.level)
+  if (!sameBand(check, saved)) return
+  return controls
 }

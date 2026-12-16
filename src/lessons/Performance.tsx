@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Download, Headphones, Metronome, Play, Square } from 'lucide-react'
 import { useShelf, practiceLesson } from './shelf'
-import { openWorkshop } from './launch'
-import { songRun, sectionLabel, changeCue, type SongRun } from './songRun'
+import { openPerformance } from './ReplayVersion'
+import { bothTakes } from './returnPair'
+import { CompareTakes } from '../components/CompareTakes'
+import { sectionLabel, changeCue, type SongRun } from './songRun'
 import { runBand, versionFrom } from './runBand'
 import { type PersonalStudy } from './types'
 import { useMachine } from '../instrument/machine'
-import { getBook, useBook } from '../lib/progress'
+import { useBook } from '../lib/progress'
 import { notify, ui, panel, goStage, stopEverything, study, useUI } from '../lib/ui'
 import { timeText } from '../lib/music'
 import { pulseGrid } from '../lib/meter'
@@ -18,53 +20,6 @@ import { download } from '../lib/storage'
 import { Tempo } from '../components/Controls'
 import { RecordingBar } from '../components/Takes'
 import { PlayBand, type PracticeMix } from './SongParts'
-
-export function useSongRun(s?: PersonalStudy) {
-  const library = useShelf((v) => v.studies)
-  return useMemo(() => {
-    if (!s?.source.join || s.archived) return
-    const run = songRun(s, library)
-    return run && (run.sections.length > 2 || run.target.beats > s.target.beats) ? run : undefined
-  }, [s, library])
-}
-
-function openPerformance(s: PersonalStudy) {
-  stopEverything()
-  openWorkshop()
-  const view = useUI.getState()
-  const previous = view.performance?.lesson === s.id ? view.performance : undefined
-  const sameVisit =
-    view.page === 'practice' && (getBook().lessonId === s.id || previous?.drill === getBook().lessonId)
-  if (!sameVisit || getBook().lessonId !== s.id || getBook().stage !== 2 || view.recall)
-    study(practiceLesson(s), 2, sameVisit)
-  ui({
-    performance: { lesson: s.id, controls: previous?.controls },
-    custom: undefined,
-    recipe: undefined,
-    trade: undefined,
-  })
-}
-
-export function VersionButton({
-  record: s,
-  disabled = false,
-}: {
-  record: PersonalStudy
-  disabled?: boolean
-}) {
-  const run = useSongRun(s)
-  if (!run) return null
-  return (
-    <button
-      type="button"
-      className="chip version-button"
-      disabled={disabled}
-      onClick={() => openPerformance(s)}
-    >
-      <Play /> Play your version so far · {Math.round(run.target.beats / run.bar)} bars
-    </button>
-  )
-}
 
 function guide(run: SongRun, parts: SongRun['parts'], index: number, muted?: number) {
   if (index === muted) return 'Leave your part out'
@@ -89,6 +44,8 @@ export function Performance({
   const { tempo } = useMachine()
   const userInput = useBook((b) => b.preferences.audioId)
   const controls = useUI((v) => v.performance?.controls)
+  const takes = useBook((b) => b.takes)
+  const pair = useMemo(() => bothTakes(takes, s.id), [takes, s.id])
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
     const id = requestAnimationFrame(() => box.current?.scrollIntoView({ block: 'nearest' }))
@@ -112,6 +69,11 @@ export function Performance({
       },
   )
   const [click, metronome] = useState(controls?.click ?? true)
+  useEffect(() => {
+    const state = useUI.getState().performance
+    if (state?.lesson === s.id && !state.drill)
+      ui({ performance: { lesson: s.id, controls: { from, leave, mix, click } } })
+  }, [s.id, from, leave, mix, click])
   const [busy, setBusy] = useState(false)
   const [tried, mark] = useState(false)
   const [weakSpot, select] = useState(-1)
@@ -168,7 +130,7 @@ export function Performance({
             ? 'Play through the changes in one pass.'
             : 'Leave my part out for ' + sectionLabel(sections[leave]).toLowerCase() + ' and return.',
         guide: 'Song performance',
-        performance: saved,
+        performance: { ...saved, click, selected: mix.parts, muted: mix.muted },
         maxSeconds: 360,
         tempo,
         includeBacking: false,
@@ -194,9 +156,20 @@ export function Performance({
       },
       onEnd: () => {
         if (record) void cap.finish()
+        select(-1)
         mark(true)
       },
-      onInterrupted: () => {
+      onInterrupted: (at) => {
+        if (at >= 0) {
+          mark(true)
+          select(
+            from +
+              Math.max(
+                0,
+                saved.sections.findLastIndex((x) => x.at <= at),
+              ),
+          )
+        }
         if (!record) return
         if (cap.recording) void cap.finish()
         else if (cap.mode === 'armed' || cap.mode === 'opening') cap.cancel()
@@ -443,13 +416,18 @@ export function Performance({
             <p className="small">
               {leave === undefined
                 ? 'Try leaving your part out for one section, then return.'
-                : 'Compare the two takes with the band. Which return felt bigger?'}
+                : pair
+                  ? 'Hear the same bars with and without your part. Which return feels bigger?'
+                  : 'Try a take with no gap at this tempo. Keep the other parts the same.'}
             </p>
           )}
           {selected && cap.preview && (
             <span className="micro">Save this take before opening another lesson.</span>
           )}
         </div>
+      )}
+      {pair && !blocked && !cap.preview && (
+        <CompareTakes key={pair[0].id + pair[1].id} takes={[...pair]} latest returns />
       )}
       {!playing && (
         <div className="between wrap">

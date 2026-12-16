@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { preferredLoop } from '../lessons/returnPair'
 import { machine } from '../instrument/machine'
 import { transport } from './transport'
 import { engine } from '../audio/engine'
@@ -186,7 +187,8 @@ export function arrangeLoop(
   inspiration?: UI['inspiration'],
 ) {
   const b = getBook()
-  const last = b.takes.find((t) => t.keeper) ?? b.takes[0]
+  const last = preferredLoop(b.takes)
+  if (source && b.takes.some((t) => t.id === source && t.performance)) source = undefined
   stopEverything()
   navigate('jam', {
     jam: 'arrange',
