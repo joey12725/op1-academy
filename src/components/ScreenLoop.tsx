@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Maximize2,
+  LayoutGrid,
   Route,
   MonitorPlay,
   Pause,
@@ -37,6 +38,7 @@ import { screenSettings } from '../instrument/screenSettings'
 import { machine, screenDials } from '../instrument/machine'
 import { clamp, mod } from '../lib/music'
 import { showRecipe, ui, panel } from '../lib/ui'
+import { DisplayGallery } from './DisplayGallery'
 import { PathPracticeBoard } from './PathPracticeBoard'
 import { DialPracticeBoard } from './DialPracticeBoard'
 import { canRehearseDial } from '../instrument/dialPractice'
@@ -765,6 +767,7 @@ function Inspector({
   const [recent] = useState(() => (browse ? recentTurn.example() : undefined))
   const onRecent = !!recent && !!spec.trace && JSON.stringify(spec) === JSON.stringify(recent.spec)
   const onCurrent = !!current && JSON.stringify(spec) === JSON.stringify(current.spec)
+  const [gallery, browsePictures] = useState(false)
   const [linked, showLinked] = useState(false)
   const [showInstrument, toggle] = useState(Boolean(initial.find))
   const [original, emulate] = useState(false)
@@ -789,6 +792,18 @@ function Inspector({
     showRecipe(guide)
     if (movie.step) ui({ step: movie.step })
   }
+  if (gallery)
+    return (
+      <Sheet wide title="Browse by picture" close={() => browsePictures(false)}>
+        <DisplayGallery
+          back={() => browsePictures(false)}
+          choose={(item) => {
+            change(item)
+            browsePictures(false)
+          }}
+        />
+      </Sheet>
+    )
   if (original)
     return (
       <Sheet wide title="Original OS lab" close={() => emulate(false)}>
@@ -905,6 +920,14 @@ function Inspector({
               ))}
             </optgroup>
           </select>
+          <button
+            className="chip"
+            title="Find an OP-1 screen by its drawing"
+            onClick={() => browsePictures(true)}
+          >
+            <LayoutGrid />
+            Browse by picture
+          </button>
           {current && (
             <button
               className="chip"
@@ -1093,13 +1116,33 @@ export function ScreenLoop({
 export function DisplayActions() {
   const busy = useTutor((s) => s.busy)
   const [shown, open] = useState<ScreenSpec>()
+  const [gallery, browsePictures] = useState(false)
   const last = recentTurn.example()
   const current = screenSettings(machine)
-  if (!last && !current && !shown) return null
+  if (gallery)
+    return (
+      <Sheet wide title="Browse by picture" close={() => browsePictures(false)}>
+        <DisplayGallery
+          back={() => browsePictures(false)}
+          choose={(item) => {
+            open(item)
+            browsePictures(false)
+          }}
+        />
+      </Sheet>
+    )
   return (
     <>
       <div className="between wrap display-actions">
         <div className="row wrap">
+          <button
+            className="chip"
+            title="Find an OP-1 screen by its drawing"
+            onClick={() => browsePictures(true)}
+          >
+            <LayoutGrid />
+            Browse by picture
+          </button>
           {current && (
             <button className="chip" onClick={() => open(current.spec)}>
               <MonitorPlay />
@@ -1123,8 +1166,8 @@ export function DisplayActions() {
           add={
             busy
               ? undefined
-              : (spec) => {
-                  postScreen(spec)
+              : (spec, next) => {
+                  postScreen(spec, next)
                   panel()
                   ui({ showTeacher: true })
                   notify('Added to chat locally. Ask Astra when you’re ready.')

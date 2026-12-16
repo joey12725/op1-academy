@@ -690,3 +690,47 @@ test('@portable find Finger from chat, overshoot, correct, try from memory and v
   expect(initial).toEqual(await p.locator('.assist-keys button').allTextContents())
   expect(posts).toEqual([])
 })
+test('@portable browse moving pictures and post two steps from the instrument display', async ({
+  ready: p,
+}) => {
+  const posts: string[] = []
+  p.on('request', (req) => {
+    if (req.method() === 'POST') posts.push(req.url())
+  })
+  await btn(p, 'Instrument Enlarge display').evaluate((el: HTMLElement) => el.click())
+  await p.locator('#app-dialog').getByRole('button', { name: 'Browse by picture' }).click()
+  const pictures = p.getByRole('dialog', { name: 'Browse by picture' })
+  const search = pictures.getByLabel('Search OP-1 screens')
+  await search.fill('monkeys playing drums')
+  await expect(pictures.locator('.gallery-grid button')).toHaveCount(1)
+  const drums = pictures.getByRole('button', { name: 'Open Finger', exact: true })
+  await expect(drums).toBeVisible()
+  const pixels = async () =>
+    drums.locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL().length)
+  await expect.poll(pixels).toBeGreaterThan(2000)
+  await drums.focus()
+  const snap = await pixels()
+  await expect.poll(pixels).not.toBe(snap)
+  await drums.click()
+  const d = p.getByRole('dialog', { name: 'OP-1 screens' })
+  await d.getByRole('button', { name: 'Save step 1' }).click()
+  await d.getByRole('button', { name: 'Browse by picture' }).click()
+  await pictures.getByRole('button', { name: 'Effects', exact: true }).click()
+  await search.fill('cow')
+  await expect(pictures.getByRole('button', { name: 'Open CWO' })).toBeVisible()
+  await search.fill('no such thing')
+  await pictures.getByRole('button', { name: 'Clear filters' }).click()
+  await search.fill('piano players')
+  await pictures.getByRole('button', { name: 'Open Finger · Synth' }).click()
+  await expect(d.getByRole('button', { name: 'Synth', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await d.getByRole('button', { name: 'Add to chat' }).click()
+  const clip = p.getByRole('group', { name: 'Finger · Join animation' }).last()
+  await expect(clip.getByText('Step 1 of 2')).toBeVisible()
+  await clip.getByRole('button', { name: 'Next screen' }).click()
+  await expect(clip.getByText('Step 2 of 2')).toBeVisible()
+  expect(posts).toEqual([])
+  await noOverflow(p, 'Display gallery and walkthrough')
+})

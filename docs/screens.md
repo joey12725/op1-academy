@@ -4,6 +4,10 @@ Press the little monitor next to **Ask Astra**. You can do this in a lesson or J
 
 ![Finger in Fill in mode. The second drummer takes a turn before the first drummer returns.](images/finger.webp)
 
+## Start with what you recognize
+
+Press **Browse by picture** and search for what you see. Try *monkeys*, *cow*, *gear stick* or *the two piano players*. Hover or focus a picture to see that display move. Select it for a full example. Every clip is local and silent until you press its speaker button. **Browse by picture** is also available when you click the virtual display.
+
 ## Find the buttons first
 
 Select **Find this screen** in chat or in the picker. The display walks through the buttons and lists that lead to this page. Tap a numbered move to pause there. Enlarge it to see the same steps on the instrument. Many lists remember a previous choice. Read the name that lights up instead of counting turns.

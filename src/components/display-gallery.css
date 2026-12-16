@@ -1,0 +1,138 @@
+.display-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.gallery-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.gallery-tools label {
+  min-width: 0;
+  flex: 1;
+  position: relative;
+}
+.gallery-tools label svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 17px;
+  width: 17px;
+  color: #737a7d;
+}
+.gallery-tools label input {
+  padding: 10px 12px 10px 37px;
+  width: 100%;
+  min-width: 0;
+  font-size: 15px;
+  background: #f6f7f6;
+  border-radius: 10px;
+  border: 1px solid #e3e6e5;
+}
+.gallery-tags {
+  gap: 6px;
+}
+.gallery-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  width: 100%;
+  height: min(65dvh, 690px);
+  padding: 0 6px 4px 2px;
+}
+.gallery-empty {
+  padding: 28px 5px;
+}
+.gallery-empty p {
+  margin-bottom: 12px;
+}
+.gallery-list h4 {
+  font-size: 16px;
+  margin: 0 0 9px;
+  letter-spacing: -0.02em;
+}
+.gallery-list section + section {
+  margin-top: 21px;
+}
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.gallery-grid > button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  font: inherit;
+  border-radius: 13px;
+  color: #212526;
+  background: #f6f7f6;
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid #e7ebea;
+  padding: 5px;
+  min-width: 0;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+.gallery-grid > button:hover,
+.gallery-grid > button:focus-visible {
+  background: #e5f8ee;
+  border-color: #77c5ae;
+}
+.gallery-grid > button canvas {
+  width: 100%;
+  aspect-ratio: 2;
+  display: block;
+  border-radius: 8px;
+  background: #060609;
+}
+.gallery-grid > button strong {
+  font-weight: 640;
+  font-size: 14px;
+  padding: 9px 5px 2px;
+}
+.gallery-grid > button small {
+  font-size: 12px;
+  line-height: 1.36;
+  padding: 0 5px 5px;
+  color: #555d5f;
+}
+@media (max-width: 1050px) {
+  .gallery-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 919px) {
+  .gallery-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 525px) {
+  .gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .gallery-tags {
+    flex-wrap: nowrap;
+    overflow: auto;
+    padding-bottom: 4px;
+  }
+  .gallery-tags .chip {
+    flex: none;
+  }
+  .gallery-list {
+    height: 60dvh;
+    padding-right: 2px;
+  }
+  .gallery-tools {
+    gap: 7px;
+  }
+  .gallery-tools label input {
+    font-size: 16px;
+  }
+}
