@@ -846,3 +846,31 @@ test('@portable a private display recording sends only the pairs I mark and keep
   await expect(loop).toHaveCount(0)
   expect(sent).toHaveLength(1)
 })
+test('@portable plug a line cable into the red input without requesting any real audio', async ({
+  ready: p,
+}) => {
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: () => {
+          document.documentElement.dataset.opened = 'yes'
+          return Promise.reject(Error('No media in a rehearsal'))
+        },
+      },
+    })
+  })
+  await btn(p, 'Show an OP-1 screen in chat').click()
+  const d = p.locator('dialog.display-sheet')
+  await d.getByLabel('Choose an OP-1 screen').selectOption('Line in')
+  await btn(p, 'Find this screen').click()
+  await btn(p, 'Find it yourself').click()
+  const tap = async (name: string) => d.getByRole('button', { name, exact: true }).click()
+  await tap('Shift')
+  await tap('Mic / input')
+  await tap('Turn blue down')
+  await expect(d.getByText(/3.5 mm cable/)).toBeVisible()
+  await tap('Plug in line cable')
+  await expect(d.getByText(/You found it/)).toBeVisible()
+  expect(await p.evaluate(() => document.documentElement.dataset.opened)).toBeUndefined()
+})

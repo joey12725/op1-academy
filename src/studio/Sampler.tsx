@@ -487,7 +487,7 @@ export function Sampler() {
   const choose = (s: string) => {
     off()
     setSource(s)
-    const n = s === 'practice-radio' ? 3 : s === '' ? 4 : s === 'default' ? 0 : 2
+    const n = s === 'practice-radio' ? 3 : s === '' ? 4 : s === 'default' ? Number(m.lineIn) : 2
     if (n === 3 && m.settings.input[0] !== 3) m.settings.input[1] = seekStation(m.settings.input[1])
     m.settings.input[0] = n
     if (n === 3 || m.page === 'input') {

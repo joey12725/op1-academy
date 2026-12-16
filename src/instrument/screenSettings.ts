@@ -1,3 +1,4 @@
+import { inputNames } from './inputSources'
 import { midiPositions, midiRows } from '../audio/targets'
 import { sketchPoints } from './sketch'
 import { validVisual, type ScreenSpec } from './movie'
@@ -214,7 +215,7 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
   if (m.page === 'input')
     return shown(
       {
-        screen: ['Mic', 'Line in', 'USB', 'Radio', 'Ear'][m.settings.input[0]],
+        screen: inputNames[m.settings.input[0]],
         values: quad(m.settings.input),
       },
       'This shows the input settings. No audio is attached.',

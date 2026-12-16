@@ -259,6 +259,7 @@ export function Instrument({
       m.octave,
       m.settings.mix.effect,
       m.ctrl && m.controller.octaveKeys,
+      m.lineIn,
     ].join('|'),
   )
   const parent = useRef<HTMLDivElement>(null),
@@ -441,6 +442,10 @@ export function Instrument({
     return renderer.current?.pick((x - r.left) / r.width, (y - r.top) / r.height) ?? ''
   }
   function press(id: string, pointerId: number, down: boolean) {
+    if (id === 'line') {
+      if (down && !example && !rehearsal) m.press('line')
+      return
+    }
     const part = byId.get(id)
     if (!part) return
     if (rehearsal) {
@@ -743,6 +748,16 @@ export function Instrument({
             <button className="mini-link" onClick={onHelp}>
               <BookOpen />
               Controls
+            </button>
+          )}
+          {!m.ctrl && !guide.move && !rehearsal && m.page === 'input' && (
+            <button
+              className="mini-link"
+              title="Simulate the red input jack. Audio routing is set in Connect."
+              aria-pressed={m.lineIn}
+              onClick={() => m.toggleJack()}
+            >
+              {m.lineIn ? 'Unplug line cable' : 'Plug in line cable'}
             </button>
           )}
           {m.ctrl ? (

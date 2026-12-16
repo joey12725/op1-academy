@@ -38,6 +38,7 @@ export function demonstrate(move: Move, seconds: number, still = false) {
   let dial: { id: string; angle: number } | undefined
   const lit = grip.choice ? grip.keys : keys
   for (const [i, key] of keys.entries()) {
+    if (key === 'line') continue // The cable animation is separate from finger poses.
     const x = position(key)
     const modifier = key === held
     const carryIn = modifier && prev?.keys[0] === held

@@ -132,6 +132,12 @@ Watch [Dirtyhands by bgm, 0:50–0:59](https://makertube.net/videos/watch/5965e3
 
 Try the gesture in Mixer with your own loop. Choose an unused moment where a single sound can ring out. Raise the orange send, then tap T3 to bypass Spring as the next part enters. Try it a beat earlier. The app’s spring shape and reverb are approximations based on the [original reference](https://teenage.engineering/guides/op-1/original/reference) and the player’s visible gesture.
 
+## Follow a cable change
+
+Choose **Line in → Find this screen → Show on instrument**. On the [original input page](https://teenage.engineering/guides/op-1/original/recording-external-sources), blue visits the analog input, radio, USB and the ear. The first position changes from the built-in mic to line when a 3.5 mm plug enters the red jack. The adjacent output is for headphones or line out.
+
+Under **Find it yourself**, use Shift + Mic, turn blue to Mic and tap the red plug or **Plug in line cable**. On the playable instrument you can click the jack in the input view. This models the cable and screen change. Choose your actual computer audio source separately in **Connect OP-1** or Sampler.
+
 ## Compare a real display
 
 1. Enlarge an example, pause at a useful instant and choose **Compare my screen**. Drag **Example moment** to refine it. For a sequence, compare a pattern entry or a play mode instead of a fleeting cursor position.

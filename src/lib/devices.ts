@@ -66,7 +66,7 @@ export async function toggleTapeInput(radio = false) {
         }
         if (tune !== frequency) radioSource?.tune((frequency = tune))
       })
-    } else if (dials[0] > 2) dials[0] = id === 'default' ? 0 : 2
+    } else if (dials[0] > 2) dials[0] = id === 'default' ? Number(machine.lineIn) : 2
     const stream = radioSource?.stream ?? (await openInput(id))
     if (ticket !== sourceNumber) {
       stopTracks(stream)

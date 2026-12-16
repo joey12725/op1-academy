@@ -521,71 +521,71 @@ export function drawAlbum(c: Pen, m: DisplayState) {
 export function drawInput(c: Pen, m: DisplayState, level: number) {
   const [source, station, threshold, gain] = m.settings.input
   const color = (id: number) => (id === source ? blue : '#595971')
-  text(c, 'INPUT', 111, 51, 21, white, 'center')
-  draw(c, 'M16 118L30 103A6 6 0 1 1 35 108L21 123Z', color(0), 1.75)
+  const cable = m.lineIn ?? source === 1
+  text(c, 'INPUT', 130, 47, 22, white, 'center', 68)
+  if (cable) {
+    draw(c, 'M3 110L12 101L17 106L8 115ZM14 102L21 95L24 97L16 105M17 99L20 102', color(1), 1.75)
+    text(c, 'LINE', 17, 145, 12, color(1), 'center', 31)
+  } else {
+    draw(c, 'M2 121L16 107A6.3 6.3 0 1 1 21 111L6 125Z', color(0), 1.72)
+  }
+  const radio = color(3)
   draw(
     c,
-    'M54 101H83V122H54ZM54 101L86 90M81 102C91 101 93 126 86 122Q82 121 87 108',
-    source === 3 ? green : color(3),
-    1.65,
+    'M74 104H103V126H74ZM74 104L101 95M103 104C110 103 111 107 117 118C124 129 110 128 111 121C113 111 112 106 106 104',
+    radio,
+    1.73,
   )
+  dot(c, 101, 95, 2.1, radio)
   for (let j = 0; j < 6; j++)
-    dot(
-      c,
-      66 + Math.cos((j * tau) / 6) * 5,
-      112 + Math.sin((j * tau) / 6) * 5,
-      1.35,
-      source === 3 ? green : color(3),
-    )
-  text(c, radioFrequency(station), 68, 137, 14, source === 3 ? green : color(3), 'center')
+    dot(c, 89 + Math.cos((j * tau) / 6) * 5, 115 + Math.sin((j * tau) / 6) * 5, 1.4, radio)
+  dot(c, 89, 115, 1.4, radio)
+  text(c, radioFrequency(station), 89, 144, 17, source === 3 ? green : radio, 'center', 47)
   draw(
     c,
-    'M111 125V95L108 99H114L111 95M111 114L104 108V104M111 118L118 111V102M116 100H120V104H116Z',
+    'M157 128V99H154L157 93L161 99H158V128M157 125L150 118V110M157 119L164 112V107M162 102H167V107H162Z',
     color(2),
-    1.55,
+    1.6,
   )
-  dot(c, 111, 128, 4, black, color(2))
-  dot(c, 104, 103, 2, color(2))
+  dot(c, 157, 132, 4, black, color(2))
+  dot(c, 150, 108, 2.65, black, color(2))
   draw(
     c,
-    'M151 124Q157 124 157 117C157 112 164 112 163 105A11 11 0 0 0 141 105M146 105A6 6 0 0 1 158 105Q158 110 154 111',
+    'M212 129Q218 128 218 123C218 119 224 117 224 110A11 11 0 0 0 202 110M207 110A5.5 5.5 0 0 1 218 110',
     color(4),
     1.75,
   )
-  // The newer source menu also offers the physical line jack.
-  draw(c, 'M190 115H196V120H205V108H220V100H230M220 100V116H229M188 106H194V112H188Z', color(1), 1.65)
-  if (source === 1) text(c, 'LINE', 209, 136, 10, blue, 'center')
-  const y = 119 - threshold * 0.86
+  const y = 123 - clamp(threshold / 99) * 90
   plot(
     c,
     [
-      [280, 31],
-      [280, 119],
+      [300, 33],
+      [300, 123],
     ],
-    '#7b3149',
-    1.5,
+    '#69263c',
+    1.68,
   )
   plot(
     c,
     [
-      [280, 119],
-      [280, 119 - clamp(level) * 87],
+      [300, 123],
+      [300, 123 - clamp(level) * 90],
     ],
     red,
-    1.65,
+    1.68,
   )
   plot(
     c,
     [
-      [267, y],
-      [292, y],
+      [289, y],
+      [312, y],
     ],
     white,
-    1.55,
+    1.6,
   )
-  dot(c, 267, y, 3.3, white)
-  text(c, (gain > 50 ? '+' : '') + Math.round((gain - 50) * 0.9), 289, 16, 20, red, 'center', 46)
-  text(c, 'TRIG', 279, 141, 15, white, 'center')
+  dot(c, 289, y, 3.85, white)
+  text(c, (gain > 50 ? '+' : '') + Math.round((gain - 50) * 0.9), 293, 13, 21, red, 'center', 44)
+  text(c, 'TRIG', 297, 148, 17, white, 'center', 44)
 }
 
 export function drawSignal(c: Pen, m: DisplayState, now: number) {

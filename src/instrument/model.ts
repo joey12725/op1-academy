@@ -19,10 +19,12 @@ import { exampleScreen, type ScreenCue } from './exampleScreen'
 import { drawDisplay } from './display'
 import { makeHand } from './hands'
 import type { Gesture } from './fingering'
+import { jackY } from './inputSources'
 
 export type SceneState = {
   preview?: DisplayState
   panel?: HTMLCanvasElement
+  plug?: number
   angles?: number[]
   // Keep touch targets fixed during rests and changes of grip.
   fixedFrame?: boolean
@@ -299,6 +301,32 @@ function shadowTexture() {
   }
   return texture(el)
 }
+function inputLead(parent: T.Group) {
+  const lead = new T.Group()
+  parent.add(lead)
+  const alloy = new T.MeshStandardMaterial({ color: '#dee0e1', metalness: 0.56, roughness: 0.29 })
+  const black = surface('#242529'),
+    red = surface('#d93626')
+  const tube = (x: number, length: number, r: number, material: T.Material) => {
+    disk(lead, r, length, x, -0.224, jackY, material).rotation.z = Math.PI / 2
+  }
+  tube(-0.344, 0.77, 0.105, alloy)
+  for (const x of [-0.51, -0.29]) tube(x, 0.033, 0.108, black)
+  tube(0.08, 0.155, 0.148, alloy)
+  tube(0.49, 0.705, 0.191, red)
+  tube(0.21, 0.045, 0.195, black)
+  for (let i = 0; i < 4; i++) tube(0.63 + i * 0.049, 0.009, 0.193, black)
+  tube(0.933, 0.19, 0.123, black)
+  const curve = new T.CatmullRomCurve3([
+    new T.Vector3(1, -0.224, jackY),
+    new T.Vector3(1.82, -0.225, jackY + 0.03),
+    new T.Vector3(2.57, -0.32, jackY + 0.27),
+    new T.Vector3(3.61, -0.45, jackY + 1.2),
+    new T.Vector3(4.51, -0.45, jackY + 5.9),
+  ])
+  lead.add(new T.Mesh(new T.TubeGeometry(curve, 44, 0.078, 12, false), red))
+  return lead
+}
 function buildBody(parent: T.Group) {
   const cx = body.x + body.w / 2,
     cy = body.y + body.h / 2
@@ -317,12 +345,21 @@ function buildBody(parent: T.Group) {
     for (const z of [0.4, 5.55]) disk(parent, 0.34, 0.08, x, -0.524, z, surface('#494b4e'))
   const socket = surface('#18191b'),
     metal = surface('#989b9d')
-  for (const y of [1.32, 2.22]) {
-    disk(parent, 0.179, 0.045, body.x + body.w, -0.22, y, metal).rotation.z = Math.PI / 2
-    disk(parent, 0.133, 0.056, body.x + body.w, -0.22, y, socket).rotation.z = Math.PI / 2
+  const side = body.x + body.w
+  for (const y of [1.5, jackY]) {
+    disk(parent, 0.184, 0.054, side, -0.225, y, y === jackY ? surface('#e43129') : metal).rotation.z =
+      Math.PI / 2
+    disk(parent, 0.142, 0.06, side, -0.225, y, metal).rotation.z = Math.PI / 2
+    disk(parent, 0.118, 0.071, side, -0.225, y, socket).rotation.z = Math.PI / 2
   }
-  box(parent, 0.07, 0.15, 0.56, body.x + body.w, -0.21, 3.5, socket, 0.025)
-  box(parent, 0.15, 0.12, 0.31, body.x + body.w, -0.22, 4.69, socket, 0.025)
+  box(parent, 0.063, 0.245, 0.54, side, -0.218, 3.59, metal, 0.026)
+  box(parent, 0.073, 0.199, 0.488, side, -0.218, 3.59, socket, 0.026)
+  box(parent, 0.085, 0.052, 0.323, side, -0.18, 3.59, metal, 0.012)
+  box(parent, 0.06, 0.266, 0.72, side, -0.223, 4.94, metal, 0.029)
+  box(parent, 0.085, 0.22, 0.67, side, -0.223, 4.94, socket, 0.036)
+  box(parent, 0.169, 0.16, 0.33, side, -0.222, 5.079, surface('#29292b'), 0.025)
+  for (const z of [5.014, 5.079, 5.144]) box(parent, 0.02, 0.119, 0.018, side + 0.084, -0.222, z, socket)
+  for (const z of [0.014, 5.977]) box(parent, 0.046, 0.348, 0.103, side, -0.252, z, metal, 0.025)
   const leds = Array.from({ length: 5 }, (_, i) =>
     disk(parent, 0.054, 0.01, 17.51, 0.025, 2.13 + i * 0.205, flat(i === 0 ? '#ff5024' : '#75ed79'), 18),
   )
@@ -360,6 +397,8 @@ export function createModel(
   scene.add(fill)
   scene.add(new T.HemisphereLight(0xffffff, 0xc5ced5, 1.33))
   const leds = buildBody(parent)
+  const lead = inputLead(parent)
+  let jackEnabled = false
   const controls = parts
     .filter((p) => p.type !== 'display')
     .map((p) =>
@@ -391,8 +430,9 @@ export function createModel(
       lift +=
         (target - lift) *
         (document.documentElement.classList.contains('reduced-motion') ? 1 : 1 - Math.exp(-dt * 19))
+    const extra = jackEnabled ? 1.14 : 0
     const half =
-      Math.max(9.93, (3.47 + lift + Math.sin(tilt) * 0.48 + Math.abs(Math.sin(az)) * 7.8) * ratio) /
+      Math.max(9.93 + extra, (3.47 + lift + Math.sin(tilt) * 0.48 + Math.abs(Math.sin(az)) * 7.8) * ratio) /
       state.zoom
     cam.left = -half
     cam.right = half
@@ -406,6 +446,8 @@ export function createModel(
     cam.up.set(-Math.sin(az), 0, -Math.cos(az))
     cam.lookAt(0, 0, lift)
     cam.updateProjectionMatrix()
+    cam.translateX(extra)
+    cam.updateMatrixWorld()
   }
   return {
     update(state, t, dt, moving = false) {
@@ -422,6 +464,11 @@ export function createModel(
       }
       const ratio = moving ? motionQuality : quality
       if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio)
+      const screen = state.preview ?? machine
+      jackEnabled = !state.panel && screen.page === 'input'
+      const plugged = screen.lineIn ?? screen.settings.input[0] === 1
+      lead.visible = !state.panel && (plugged || state.plug !== undefined)
+      lead.position.x = body.x + body.w + (1 - (state.plug ?? 1)) * 1.15
       project(state, dt)
       if (t - displayAt > 54 || lastRev !== machine.revision || !displayAt) {
         if (state.panel) ctx.drawImage(state.panel, 0, 0, ctx.canvas.width, ctx.canvas.height)
@@ -432,7 +479,6 @@ export function createModel(
       }
       for (const ctrl of controls) ctrl.update(state, t, dt)
       for (const hand of hands) hand.update(state.gestures, dt)
-      const screen = state.preview ?? machine
       const vol = state.preview ? Math.max(0, ...screen.tape.peaks) : engine.level
       leds.forEach(
         (l, i) =>
@@ -447,10 +493,13 @@ export function createModel(
     },
     pick(x, y) {
       ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), cam)
+      if (jackEnabled && lead.visible && ray.intersectObject(lead, true).length) return 'line'
       const hits = ray.intersectObjects(roots, true)
       if (hits.length) return hits[0].object.parent?.userData.id
       if (!ray.ray.intersectPlane(floor, point)) return
       parent.worldToLocal(point)
+      if (jackEnabled && Math.abs(point.x - body.x - body.w) < 0.38 && Math.abs(point.z - jackY) < 0.42)
+        return 'line'
       return parts.find((p) => Math.abs(point.x - p.x) < p.w * 0.5 && Math.abs(point.z - p.y) < p.h * 0.5)
         ?.id
     },

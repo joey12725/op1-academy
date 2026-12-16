@@ -4,6 +4,7 @@ import { screenPath, pathFrame, pathIndex } from '../src/instrument/screenPath'
 import { PathPractice } from '../src/instrument/pathPractice'
 import { validVisual, type ScreenSpec, screenMovie } from '../src/instrument/movie'
 import { movieActor } from '../src/instrument/movieActor'
+import { inputAt, inputPosition, turnInput } from '../src/instrument/inputSources'
 import { tabLabel } from '../src/instrument/walkthrough'
 
 const cases: ScreenSpec[] = [
@@ -62,6 +63,35 @@ describe('finding controls without touching the live instrument', () => {
     const steps = [validVisual({ screen: 'CWO', find: true })!, { screen: 'CWO' }]
     expect(steps.map((s) => tabLabel(steps, s))).toEqual(['Find', 'Example'])
     expect(validVisual({ screen: 'Tombola', find: 'never' })).toEqual({ screen: 'Tombola' })
+  })
+  it('uses four blue stops and changes the first source when the red jack is occupied', () => {
+    for (const plug of [false, true]) {
+      const ids = [Number(plug), 3, 2, 4]
+      expect([0, 1, 2, 3].map((i) => inputAt(i, plug))).toEqual(ids)
+      expect(ids.map(inputPosition)).toEqual([0, 1, 2, 3])
+      expect(turnInput(4, -3, plug)).toBe(ids[0])
+      expect(turnInput(2, -1, plug)).toBe(3)
+      expect(turnInput(4, 1, plug)).toBe(4)
+    }
+    const usb = screenMovie({ screen: 'USB', turn: 'blue' })
+    const inputAtTime = (fraction: number) => usb.sample(fraction * usb.duration).state.settings.input[0]
+    expect([0, 0.34, 0.9].map(inputAtTime)).toEqual([0, 3, 2])
+    const p = new PathPractice({ screen: 'Line in' })
+    p.tap('shift')
+    p.tap('mic')
+    p.input({ dial: 0, delta: -1 })
+    expect(p.view.settings.input[0]).toBe(0)
+    expect(p.done).toBe(false)
+    expect(p.pose(true, true).plug).toBe(0)
+    p.tap('line')
+    expect(p.done).toBe(true)
+    expect(p.view.settings.input[0]).toBe(1)
+    expect(p.pose(true, true).plug).toBe(1)
+    const moment = pathFrame(p.path.at(-1)!)
+    const pose = movieActor(p.movie, moment, true, false)
+    expect(pose.preview?.lineIn).toBe(true)
+    expect(pose.plug).toBeCloseTo(1)
+    expect(pose.gestures).toHaveLength(0)
   })
   it('leaves a wrong selection visible and allows correction in either direction', () => {
     const board = new PathPractice({ screen: 'Finger', voice: 'drum' })

@@ -3,6 +3,7 @@ import type { Model } from './model'
 import { drawDisplay } from './display'
 import { exampleScreen } from './exampleScreen'
 import { machine } from './machine'
+import { jackY } from './inputSources'
 
 export function flatModel(el: HTMLCanvasElement): Model {
   const ctx = el.getContext('2d')!,
@@ -10,7 +11,8 @@ export function flatModel(el: HTMLCanvasElement): Model {
     lcd = screen.getContext('2d')!
   let w = 1,
     h = 1,
-    scale = 1
+    scale = 1,
+    margin = 0
   return {
     resize(width, height) {
       w = width
@@ -19,19 +21,31 @@ export function flatModel(el: HTMLCanvasElement): Model {
       el.height = height * 2
     },
     update(state, t) {
-      scale = Math.min(w / 19.7, h / 7.52) * state.zoom
+      const m = state.preview ?? machine
+      margin = !state.panel && m.page === 'input' ? 1.14 : 0
+      scale = Math.min(w / (19.7 + 2 * margin), h / 7.52) * state.zoom
       const c = ctx
       c.setTransform(2, 0, 0, 2, 0, 0)
       c.clearRect(0, 0, w, h)
       c.translate(w / 2, h / 2)
       c.scale(scale, scale)
-      c.translate(-8.87, -3)
+      c.translate(-8.87 - margin, -3)
       c.save()
       c.shadowColor = '#1a243653'
       c.shadowBlur = scale * 0.78
       c.shadowOffsetY = scale * 0.7
       round(c, body.x, body.y + 0.13, body.w, body.h, 0.26, '#a4a6a8')
       c.restore()
+      if (!state.panel && ((m.lineIn ?? m.settings.input[0] === 1) || state.plug !== undefined)) {
+        c.save()
+        c.translate(body.x + body.w + (1 - (state.plug ?? 1)) * 1.15, jackY)
+        round(c, -0.73, -0.11, 0.93, 0.22, 0.04, '#b6bbc1')
+        for (const x of [-0.5, -0.3]) round(c, x, -0.11, 0.033, 0.22, 0.01, '#212328')
+        round(c, 0.8, -0.086, 4, 0.17, 0.04, '#cb3326')
+        round(c, 0.14, -0.19, 0.72, 0.38, 0.052, '#e43827')
+        for (const x of [0.22, 0.68, 0.74, 0.8]) round(c, x, -0.19, 0.022, 0.38, 0.01, '#722e28')
+        c.restore()
+      }
       drawPlate(c)
       if (state.panel) lcd.drawImage(state.panel, 0, 0, screen.width, screen.height)
       else drawDisplay(lcd, state.screenTime ?? t, state.preview ?? exampleScreen(state.example))
@@ -96,7 +110,10 @@ export function flatModel(el: HTMLCanvasElement): Model {
       }
     },
     pick(x, y) {
-      return partAt(((x - 0.5) * w) / scale + 8.87, ((y - 0.5) * h) / scale + 3)?.id
+      const sx = ((x - 0.5) * w) / scale + 8.87 + margin,
+        sy = ((y - 0.5) * h) / scale + 3
+      if (margin && sx >= body.x + body.w - 0.23 && Math.abs(sy - jackY) < 0.38) return 'line'
+      return partAt(sx, sy)?.id
     },
     destroy() {},
   }

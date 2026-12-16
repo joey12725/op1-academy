@@ -51,7 +51,7 @@ const cards: Record<string, [string, string]> = {
   Drum: ['Chop one recording across the keys.', 'drum sampler slice kit trim waveform reverse'],
   Sampler: ['Play a recording as a tune.', 'synth sampler waveform trim pitched chromatic loop markers'],
   Mic: ['Use the little built-in microphone.', 'microphone input source sample room voice'],
-  'Line in': ['Choose a wired audio source.', 'jack stereo cable input source external aux'],
+  'Line in': ['Plug into the red jack to replace the mic.', 'jack stereo cable input source external aux'],
   USB: ['Take audio from a computer.', 'computer input source cable digital sample'],
   Radio: ['Tune an FM station.', 'input source radio antenna dial broadcast'],
   Ear: ['Sample the OP-1 itself.', 'input source resampling internal output loopback'],

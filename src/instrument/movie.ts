@@ -1,3 +1,4 @@
+import { inputAt, inputNames, inputPosition } from './inputSources'
 import { traceAt, traceStrikes } from './dialTrace'
 import { midiPositions, setMidiPosition } from '../audio/targets'
 import { dialTargets, dialValue, otherPosition } from './dialLimits'
@@ -75,7 +76,6 @@ const smooth = (v: number) => {
 const pad = (v: number) => String(v).padStart(2, '0')
 const position = (i: number) => 'Step ' + pad(i + 1)
 const clean = (text: string) => text.replace(/\s+/g, ' ').trim()
-const inputNames = ['Mic', 'Line in', 'USB', 'Radio', 'Ear']
 const groups = screenGroups
 
 function guideMovie(id: RecipeId, step: number): Movie {
@@ -641,10 +641,15 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     if (m.shift) setup += ' · hold Shift'
   } else if (input >= 0) {
     m.page = 'input'
-    settings.input = [input, 54, 39, 77]
+    settings.input = [input, 54, 0, 76]
     target = settings.input
     guide = input === 3 ? 'radio' : input === 4 ? 'resample' : input === 2 ? 'usbTape' : 'sample'
-    setup = 'Shift + Mic · blue to ' + (input === 4 ? 'the ear' : name)
+    setup =
+      input === 1
+        ? 'Shift + Mic · blue to Mic · connect the red input'
+        : 'Shift + Mic · blue to ' + (input === 4 ? 'the ear' : name)
+    m.lineIn = input === 1
+    if (dial === 1 && input !== 3) dial = 2
     if (index < 0) dial = input === 3 ? 1 : 2
   } else if (name === 'Tempo') {
     m.page = 'tempo'
@@ -748,19 +753,23 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     values[0] = m.tempo
     values[1] = v.clock ?? 1
   }
+  if (input >= 0) values[0] = inputPosition(input)
   const goal = values[dial]
-  const from = adjust
-    ? dialValue(v, dial, values, v.from ?? otherPosition(v, dial, values))
-    : (v.from ??
-      (name === 'Tempo' && dial === 1
-        ? goal === 0
-          ? 1
-          : 0
-        : name === 'Tempo' && dial === 0
-          ? Math.max(35, goal - 22)
-          : goal > 40
-            ? goal - 35
-            : goal + 36))
+  const from =
+    input >= 0 && dial === 0
+      ? clamp(v.from ?? (goal ? 0 : 1), 0, 3)
+      : adjust
+        ? dialValue(v, dial, values, v.from ?? otherPosition(v, dial, values))
+        : (v.from ??
+          (name === 'Tempo' && dial === 1
+            ? goal === 0
+              ? 1
+              : 0
+            : name === 'Tempo' && dial === 0
+              ? Math.max(35, goal - 22)
+              : goal > 40
+                ? goal - 35
+                : goal + 36))
   const release = name === 'Master effect' && v.bypass
   if (name === 'Master effect')
     setup = 'Mixer · Shift + T3 · ' + mix.effect + ' · T3' + (release ? ' · tap T3 on the next one' : '')
@@ -822,7 +831,7 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
         if (p.lfo === 'Bender') p.flipBend = target[3] > 49
         if (p.lfo === 'Tremolo' || p.lfo === 'Value') p.shape = clamp(target[3], 0, 4)
       }
-      if (m.page === 'input') settings.input[0] = input
+      if (m.page === 'input') settings.input[0] = inputAt(target[0], m.lineIn)
       if (name === 'Pan') {
         t.pans = target.map((x) => clamp((x - 50) / 50, -1, 1))
         t.volumes = [71, 58, 83, 42]

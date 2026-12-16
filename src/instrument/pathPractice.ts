@@ -99,7 +99,7 @@ export class PathPractice {
         return
       }
       const m = step.state(this.position)
-      const limit = m.browser ? m.browser.items.length - 1 : m.page === 'input' ? 4 : 2
+      const limit = m.browser ? m.browser.items.length - 1 : m.page === 'input' ? 3 : 2
       this.position = clamp(this.position + delta, 0, limit)
       this.notice = ''
       if (this.position !== step.change.end) return
@@ -145,6 +145,7 @@ export class PathPractice {
     const step = this.part ?? this.path.at(-1)!
     const pose = movieActor(this.movie, pathFrame(step), hints && hands, notes)
     pose.preview = this.view
+    if (pose.plug !== undefined) pose.plug = this.done ? 1 : hints ? 0 : undefined
     pose.fixedFrame = true
     pose.pressed = this.pressed
     if (!hints) {

@@ -74,6 +74,7 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
     })
   } else if (frame.gesture || (movie.step !== undefined && movie.guide)) {
     const demo = frame.gesture ?? demonstrate(recipes[movie.guide!].moves[movie.step!], seconds)
+    if (demo.lit.includes('line')) pose.plug = demo.progress
     cues = demo.cues
     pose.dial = demo.dial
     pose.pressed = new Set(demo.pressed)

@@ -1,3 +1,4 @@
+import { inputNames, inputPosition, inputAt } from './inputSources'
 import type { Grip, Move } from '../course/recipes'
 import { clamp, keyIndex } from '../lib/music'
 import { blankScreen } from './exampleScreen'
@@ -23,7 +24,6 @@ const titles: Record<BrowserMenu['type'], string> = {
   lfo: 'LFOs',
   preset: 'sounds',
 }
-const inputNames = ['Mic', 'Line in', 'USB', 'Radio', 'Ear']
 
 /** An isolated set of screen snapshots for locating a feature. Do not run
  * the real press handlers here. They can arm Tape, open a mic or change a slot.
@@ -193,23 +193,39 @@ export function screenPath(spec: ScreenSpec): Movie {
   } else if (m.page === 'signal')
     tap('shift+mixer', 'Shift + Mixer', 'Hold Shift. Tap Mixer to see the sound path.', destination)
   else if (input >= 0) {
-    const first = input === 0 ? 1 : 0
-    const at = (source: number): DisplayState => ({
+    const goal = inputPosition(input)
+    const first = goal === 0 ? 1 : 0
+    const at = (position: number): DisplayState => ({
       ...destination,
+      lineIn: false,
       settings: {
         ...destination.settings,
-        input: [source, ...destination.settings.input.slice(1)] as [number, number, number, number],
+        input: [inputAt(position), ...destination.settings.input.slice(1)] as [
+          number,
+          number,
+          number,
+          number,
+        ],
       },
     })
     tap('shift+mic', 'Shift + Mic', 'Hold Shift and press the mic key for inputs.', at(first))
     turn(
       'k0',
-      'Blue → ' + screen,
-      'Release Shift. Turn blue to ' + (screen === 'Ear' ? 'the ear for resampling' : screen) + '.',
+      'Blue → ' + (input === 1 ? 'Mic' : screen),
+      'Release Shift. Turn blue to ' +
+        (input === 1 ? 'the microphone' : screen === 'Ear' ? 'the ear for resampling' : screen) +
+        '.',
       first,
-      input,
+      goal,
       at,
     )
+    if (input === 1)
+      tap(
+        'line',
+        'Plug in line cable',
+        'Plug a 3.5 mm cable into the red jack. The mic icon changes to line.',
+        destination,
+      )
   } else if (m.page === 'com') {
     tap('shift+album', 'Shift + Album', 'Hold Shift and tap Album to enter COM.', {
       ...destination,
@@ -277,7 +293,7 @@ export function screenPath(spec: ScreenSpec): Movie {
       const pos = change
         ? Math.round(change.start + (change.end - change.start) * twist)
         : Number(gesture.pressed.includes(last) || gesture.phase > 0.59)
-      const state = step.state(pos)
+      const state = step.state(last === 'line' ? Number(gesture.progress >= 0.84) : pos)
       return {
         state,
         gesture,
@@ -289,7 +305,8 @@ export function screenPath(spec: ScreenSpec): Movie {
 }
 
 export const pathFrame = (part: PathPart) =>
-  part.from + (part.until - part.from) * (part.change ? 0.78 : 0.61)
+  part.from +
+  (part.until - part.from) * (part.grip.keys.includes('line') ? 0.88 : part.change ? 0.78 : 0.61)
 export function pathIndex(steps: PathPart[], t: number) {
   return Math.max(
     0,

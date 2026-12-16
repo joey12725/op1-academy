@@ -32,6 +32,7 @@ import {
 import { engine, defaultMix } from '../audio/engine'
 import { segmentAt } from '../audio/tape'
 import { wave } from '../audio/files'
+import { turnInput } from './inputSources'
 import { blendMemos, type Memo } from './memo'
 import { read, write } from '../lib/storage'
 import { midi } from '../lib/midi'
@@ -100,6 +101,7 @@ export const controls: Record<string, string> = {
   t3: 'T3',
   t4: 'T4',
   mic: 'Mic / input',
+  line: 'Plug in line cable',
   album: 'Album / COM',
   seq: 'Sequencer',
   k0: 'Blue',
@@ -192,6 +194,13 @@ class Machine {
   albumPosition = 0
   tapeArmed = false
   inputEnabled = false
+  lineIn = this.settings.input[0] === 1
+  toggleJack() {
+    this.lineIn = !this.lineIn
+    if (this.settings.input[0] < 2) this.settings.input[0] = Number(this.lineIn)
+    this.changed()
+    this.flash(this.lineIn ? 'Line in · virtual cable' : 'Cable removed · mic')
+  }
   inputFromTape?: 'tape' | 'mixer'
   openInputPage() {
     if (this.page !== 'input')
@@ -970,6 +979,10 @@ class Machine {
   press(id: string) {
     // The enlarged display is a viewer. It should preserve an open chooser,
     // a held modifier and any live patch, even before the audio context starts.
+    if (id === 'line') {
+      if (this.page === 'input' && !this.ctrl) this.toggleJack()
+      return
+    }
     if (id === 'display') {
       this.action('display')
       this.onMedia?.('display')
@@ -1284,7 +1297,7 @@ class Machine {
       } else if (seq.hold && !this.running) this.beginSeq()
       else if (!seq.hold && this.running && !this.keys.size && seq.name !== 'Tombola') this.endSeq()
     } else if (this.page === 'input') {
-      if (i === 0) s.input[0] = clamp(s.input[0] + d, 0, 4)
+      if (i === 0) s.input[0] = turnInput(s.input[0], d, this.lineIn)
       else if (i === 1) s.input[1] = clamp99(Math.round(s.input[1] + d))
       else increase(s.input)
       if (i === 3) engine.setInputGain(s.input[3] / 75)
@@ -1607,6 +1620,7 @@ export type DisplayState = Pick<
   | 'tip'
 > & {
   controller?: Controller
+  lineIn?: boolean
   activeDial?: number
   albumPlaying?: boolean
   albumPosition?: number

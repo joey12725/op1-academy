@@ -92,7 +92,9 @@ export function PathPracticeBoard({
       ? part!.hint
       : 'Find the screen from memory. The shortcuts are below the instrument.'
   const highlighted = (key: string) => hints && part?.grip.keys.includes(key)
-  const keys = controlKeys.concat(path.flatMap((p) => p.grip.keys.filter((k) => k.startsWith('n'))))
+  const keys = controlKeys.concat(
+    path.flatMap((p) => p.grip.keys.filter((k) => k.startsWith('n') || k === 'line')),
+  )
   const target =
     spec.screen === 'Erase' ? 'Leave the erase prompt' : spec.screen + (spec.mode ? ' · ' + spec.mode : '')
   const reset = (show: boolean) => {
