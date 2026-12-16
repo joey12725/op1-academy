@@ -384,3 +384,14 @@ dialog.display-sheet.with-instrument {
   min-width: 0;
   font-size: 13px;
 }
+.display-actions {
+  gap: 8px;
+}
+.display-actions .chip svg {
+  width: 15px;
+  height: 15px;
+}
+.display-actions small {
+  color: var(--muted);
+  font-size: 12px;
+}

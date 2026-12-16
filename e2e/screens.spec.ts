@@ -519,3 +519,45 @@ test('@portable move a dial by ear, compare on one clock and keep a private sett
   await btn(p, 'Back to loop').click()
   expect(posts).toEqual([])
 })
+test('@portable take a returning dial gesture from the actual simulator into a question', async ({
+  ready: p,
+}) => {
+  const requests: {
+    context: { previousScreens: { trace: [number, number][]; turn: string; values: number[] }[] }
+  }[] = []
+  await p.route('**/api/status', (r) => r.fulfill({ json: { teacher: true, mode: 'api', model: 'test' } }))
+  await p.route('**/api/teacher', (r) => {
+    requests.push(r.request().postDataJSON())
+    return r.fulfill({ json: { reply: 'You came back to the first value.' } })
+  })
+  await p.reload()
+  await expect(p.locator('.teacher-name .online')).toBeVisible()
+  await btn(p, 'Instrument Enlarge display').evaluate((el: HTMLElement) => el.click())
+  const panel = p.locator('#app-dialog')
+  await panel
+    .locator('.encoder-value')
+    .first()
+    .evaluate((el) => {
+      const [down, up] = [...el.querySelectorAll('button')]
+      up.click()
+      up.click()
+      down.click()
+      down.click()
+    })
+  await panel.getByRole('button', { name: 'Replay last turn' }).click()
+  const d = p.locator('dialog.display-sheet')
+  await expect(d.getByText(/Your blue dial on Drum/)).toBeVisible()
+  await d.getByRole('button', { name: 'Add to chat' }).click()
+  await expect(p.getByRole('group', { name: 'Drum animation' })).toBeVisible()
+  expect(requests).toHaveLength(0)
+  await expect(p.locator('dialog[open]')).toHaveCount(0)
+  const box = p.getByLabel('Ask Astra', { exact: true })
+  await box.fill('Which way did I turn?')
+  await box.press('Enter')
+  await expect(p.getByText('You came back to the first value.')).toBeVisible()
+  const move = requests[0].context.previousScreens[0]
+  expect(move.turn).toBe('blue')
+  expect(move.trace.map((point) => point[1])).toEqual([50, 52, 54, 52, 50])
+  expect(move.values[0]).toBe(50)
+  expect(requests[0]).not.toHaveProperty('audio')
+})

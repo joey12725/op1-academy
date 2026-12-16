@@ -21,7 +21,7 @@ import { dialLimits, toggleDial } from '../instrument/dialLimits'
 import { entryAt, previewTime } from '../instrument/entryMovie'
 import { canHear } from '../instrument/screenScore'
 import { notify } from '../lib/ui'
-import { quietForMusic } from '../lib/teacher'
+import { postScreen, useTutor, quietForMusic } from '../lib/teacher'
 import { followLfo } from '../instrument/followLfo'
 import { modulationState } from '../audio/targets'
 import { drawDisplay } from '../instrument/display'
@@ -30,10 +30,11 @@ import { screenGroups, encoderColors, playChoices } from '../instrument/displayP
 import { recipes, type RecipeId } from '../course/recipes'
 import { getBook } from '../lib/progress'
 import { clockLabels } from '../instrument/clock'
+import { recentTurn, settingFraction } from '../instrument/dialTrace'
 import { screenSettings } from '../instrument/screenSettings'
 import { machine, screenDials } from '../instrument/machine'
 import { clamp, mod } from '../lib/music'
-import { showRecipe, ui } from '../lib/ui'
+import { showRecipe, ui, panel } from '../lib/ui'
 import { DialPracticeBoard } from './DialPracticeBoard'
 import { canRehearseDial } from '../instrument/dialPractice'
 import { OriginalLab } from './OriginalLab'
@@ -401,7 +402,7 @@ function Player({
             <ChevronLeft />
             0.1 s
           </button>
-          <button className="chip" onClick={() => jump(movie.request?.bypass ? 0.46 : 0.78)}>
+          <button className="chip" onClick={() => jump(settingFraction(movie.request))}>
             Hold this setting
           </button>
           <button className="chip" onClick={() => jump(mod(head.fraction + 0.1 / movie.duration, 1))}>
@@ -422,7 +423,7 @@ function Choices({
   choose: (v: ScreenSpec, showGoal?: boolean) => void
 }) {
   const scene = useMemo(() => screenMovie(spec), [spec])
-  const { state, dial = 0 } = scene.sample(scene.duration * (spec.bypass ? 0.46 : 0.8))
+  const { state, dial = 0 } = scene.sample(scene.duration * settingFraction(spec))
   const { labels, values: readings } = screenDials(state)
   const modes = playChoices[spec.screen as keyof typeof playChoices]
   const altControls = ['Drum', 'Sampler', 'D-Box', 'D-Synth', 'Tremolo', 'Value', 'Bender'].includes(
@@ -674,8 +675,16 @@ function Inspector({
   head?: Playhead
 }) {
   const [{ spec, goal }, changeView] = useState({ spec: initial, goal: false })
-  const change = (spec: ScreenSpec, goal = false) => changeView({ spec, goal })
+  const change = (next: ScreenSpec, goal = false) => {
+    // Editing a knob or its destination makes a new exercise. Do not
+    // attach the old trace to a different parameter.
+    const editTrace = spec.trace && next.trace === spec.trace && next !== spec
+    changeView({ spec: editTrace ? { ...next, trace: undefined } : next, goal })
+  }
   const [current] = useState(() => (browse ? screenSettings(machine) : undefined))
+  const [recent] = useState(() => (browse ? recentTurn.example() : undefined))
+  const onRecent = !!recent && !!spec.trace && JSON.stringify(spec) === JSON.stringify(recent.spec)
+  const onCurrent = !!current && JSON.stringify(spec) === JSON.stringify(current.spec)
   const [linked, showLinked] = useState(false)
   const [showInstrument, toggle] = useState(false)
   const [original, emulate] = useState(false)
@@ -687,7 +696,7 @@ function Inspector({
   const playhead = useMemo(
     () =>
       goal
-        ? { fraction: spec.bypass ? 0.46 : 0.78, playing: false, speed: 1 }
+        ? { fraction: settingFraction(spec), playing: false, speed: 1 }
         : spec === initial && head
           ? head
           : start(),
@@ -808,12 +817,18 @@ function Inspector({
               className="chip"
               title={'Preview ' + current.spec.screen + ' with your virtual settings'}
               onClick={() => change(current.spec)}
-              aria-pressed={spec === current.spec}
+              aria-pressed={onCurrent}
             >
               Use virtual settings
             </button>
           )}
-          {spec === current?.spec && <div className="setting-hint">{current.detail}</div>}
+          {recent && (
+            <button className="chip" aria-pressed={onRecent} onClick={() => change(recent.spec)}>
+              Replay last turn
+            </button>
+          )}
+          {onCurrent && current && <div className="setting-hint">{current.detail}</div>}
+          {onRecent && recent && <div className="setting-hint">{recent.detail}</div>}
         </div>
       )}
       <div className="screen-inspection">
@@ -930,6 +945,58 @@ export function ScreenLoop({
         <Player movie={scene} head={head} details={!guide} expand={() => expand(true)} />
       )}
     </div>
+  )
+}
+
+export function DisplayActions() {
+  const busy = useTutor((s) => s.busy)
+  const [shown, open] = useState<ScreenSpec>()
+  const last = recentTurn.example()
+  const current = screenSettings(machine)
+  if (!last && !current && !shown) return null
+  return (
+    <>
+      <div className="between wrap display-actions">
+        <div className="row wrap">
+          {current && (
+            <button className="chip" onClick={() => open(current.spec)}>
+              <MonitorPlay />
+              Animate this screen
+            </button>
+          )}
+          {last && (
+            <button className="chip" onClick={() => open(last.spec)}>
+              <RotateCcw />
+              Replay last turn
+            </button>
+          )}
+        </div>
+        <small>Preview before adding to chat</small>
+      </div>
+      {shown && (
+        <Inspector
+          initial={shown}
+          browse
+          close={() => open(undefined)}
+          add={
+            busy
+              ? undefined
+              : (spec) => {
+                  postScreen(spec)
+                  panel()
+                  ui({ showTeacher: true })
+                  notify('Added to chat locally. Ask Astra when you’re ready.')
+                  requestAnimationFrame(() => {
+                    const chat = document.getElementById('astra-coach')
+                    chat?.scrollIntoView({ block: 'nearest' })
+                    if (matchMedia('(min-width: 981px)').matches)
+                      chat?.querySelector('textarea')?.focus({ preventScroll: true })
+                  })
+                }
+          }
+        />
+      )}
+    </>
   )
 }
 

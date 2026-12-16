@@ -39,6 +39,8 @@ Open the **monitor** next to **Ask Astra**. Choose **Finger**, select **Fill in*
 
 Use **Show on instrument** to follow the keys and hands. For Finger, Pattern and Endless, choose **Enter the notes** to step through programming a phrase before you hear the finished loop. Change a hit with **Edit steps**, then **Try these moves** to enter it on a working practice copy. Turn the hints off and try from memory. Slow the loop down, scrub through it, adjust an encoder or choose **Use virtual settings**. **Add to chat** keeps a copy you can ask about. The [screen guide](docs/screens.md) includes a short listening exercise and explains what gets shared.
 
+After turning a virtual dial, click the instrument’s display and choose **Replay last turn**. [Add the move to your question](docs/screens.md#ask-about-the-move-you-just-made) or slow it down on the 3D model.
+
 To train your ears, choose **Spring → Try these moves**. Compare the two sounds, adjust the orange dial and listen again with the example hidden. [Match a dial by ear](docs/screens.md#match-one-dial-by-ear) works on synthesis, sampler, effect, modulation and mixer examples.
 
 For a patch that changes over time, select **Value → See what it moves**. Read the routing on T4 and follow the moving control on its own screen. To check a physical setup, pause the example and choose **Compare my screen**. Take a still or choose a photo, adjust the crop and slide between the two images. Sending them to Astra is a separate action.

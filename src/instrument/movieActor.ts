@@ -1,3 +1,4 @@
+import { traceAt } from './dialTrace'
 import type { SceneState } from './model'
 import type { Movie } from './movie'
 import { keyIndex, LOW, mod, noteName, clamp, whites, colorFor } from '../lib/music'
@@ -41,11 +42,16 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
   const dial = (i: number, direction = 1) => {
     const key = 'k' + i
     const progress = clamp((p - 0.09) / (movie.request?.bypass ? 0.33 : 0.51))
-    const angle = direction * (progress * progress * (3 - 2 * progress) - 0.5) * 1.04
-    const touch = clamp(Math.min(1 + (p - 0.09) * 15, 1 + (0.64 - p) * 8))
-    const weight = clamp(Math.min(1 + (p - 0.07) * 8, 1 + (0.72 - p) * 5))
+    const motion = movie.request?.trace
+    const angle = motion
+      ? clamp((traceAt(motion, seconds, movie.duration) - motion[0][1]) * 0.034, -1.2, 1.2)
+      : direction * (progress * progress * (3 - 2 * progress) - 0.5) * 1.04
+    const touch = motion
+      ? clamp(Math.min(seconds / 0.21, (movie.duration - seconds) / 0.32))
+      : clamp(Math.min(1 + (p - 0.09) * 15, 1 + (0.64 - p) * 8))
+    const weight = motion ? 1 : clamp(Math.min(1 + (p - 0.07) * 8, 1 + (0.72 - p) * 5))
     lit.push(key)
-    if (m.shift) press('shift', 0, movie.duration * 0.77, 'L', 5)
+    if (m.shift) press('shift', 0, movie.duration * (motion ? 0.95 : 0.77), 'L', 5)
     for (const finger of [1, 2]) cues.push({ hand: 'R', key, finger, angle, weight, touch })
     pose.dial = { id: key, angle }
   }

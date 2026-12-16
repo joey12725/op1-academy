@@ -5,6 +5,7 @@ import { ChapterReader } from './Library'
 import { Connect, Calibration, Troubleshoot } from './Connect'
 import { Settings } from './Settings'
 import { ReturnPractice } from '../studio/ReturnPractice'
+import { DisplayActions } from './ScreenLoop'
 import { DialogBox } from './Controls'
 import { navigate, panel, showRecipe, useUI, type Dialog } from '../lib/ui'
 import { clockLabels, externalClock, pulseCount } from '../instrument/clock'
@@ -133,6 +134,7 @@ function Screen() {
         <ShiftControl />
       </div>
       <Encoders />
+      <DisplayActions />
       {m.page === 'com' && <Communication />}
       {m.page === 'tempo' && !m.browser && (
         <div className="stack">

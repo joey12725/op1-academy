@@ -275,7 +275,12 @@ export function postScreen(visual: ScreenSpec) {
   if (!spec || state.busy) return
   setConversation(key, [
     ...(state.messages[key] ?? []),
-    { role: 'coach', text: '', source: 'OP-1 · local example', visual: spec },
+    {
+      role: 'coach',
+      text: '',
+      source: spec.trace ? 'OP-1 · my dial turn' : 'OP-1 · local example',
+      visual: spec,
+    },
   ])
 }
 function screenFor(action?: Suggestion): ScreenSpec | undefined {

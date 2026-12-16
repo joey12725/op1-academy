@@ -953,6 +953,13 @@ class Machine {
     this.emit()
   }
   press(id: string) {
+    // The enlarged display is a viewer. It should preserve an open chooser,
+    // a held modifier and any live patch, even before the audio context starts.
+    if (id === 'display') {
+      this.action('display')
+      this.onMedia?.('display')
+      return
+    }
     engine.start()
     if (this.held.has(id)) return
     this.held.add(id)
@@ -1102,9 +1109,6 @@ class Machine {
           else this.flash('Select Tape to edit a take')
           break
         }
-        case 'display':
-          this.onMedia?.('display')
-          break
       }
     this.changed()
   }

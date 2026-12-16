@@ -1,3 +1,4 @@
+import { traceAt, traceStrikes } from './dialTrace'
 import { midiPositions, setMidiPosition } from '../audio/targets'
 import { dialTargets, dialValue, otherPosition } from './dialLimits'
 import { newController } from '../lib/controller'
@@ -39,6 +40,7 @@ export type Movie = {
   step?: number
   targets?: Quad
   startValue?: number
+  strikes?: { at: number; gate: number }[]
   entry?: EntryAction[]
   playAt?: number
   run?: Movie
@@ -721,7 +723,13 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
   const release = name === 'Master effect' && v.bypass
   if (name === 'Master effect')
     setup = 'Mixer · Shift + T3 · ' + mix.effect + ' · T3' + (release ? ' · tap T3 on the next one' : '')
-  const duration = groups.Mixer.includes(name) ? (8 * 60) / m.tempo : 4.8
+  const duration = groups.Mixer.includes(name)
+    ? (8 * 60) / m.tempo
+    : Math.max(4.8, (v.trace?.at(-1)?.[0] ?? 0) / 1000 + 0.95)
+  const strikes =
+    v.trace && adjust && ['Drum', 'Sampler', 'D-Box', 'Envelope'].includes(v.screen)
+      ? traceStrikes(v.trace, duration)
+      : undefined
   return {
     title: name,
     duration,
@@ -729,10 +737,14 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     setup,
     targets: adjust ? (values as Quad) : undefined,
     startValue: adjust ? from : undefined,
+    strikes,
     sample(seconds) {
       const progress = smooth((seconds / duration - 0.09) / (release ? 0.33 : 0.51))
       if (release) mix.fxOn = seconds < duration / 2
-      const value = Math.round(from + (goal - from) * progress)
+      const value =
+        adjust && v.trace
+          ? dialValue(v, dial, values, traceAt(v.trace, seconds, duration))
+          : Math.round(from + (goal - from) * progress)
       m.activeDial = dial
       for (let j = 0; j < 4; j++) target[j] = j === dial ? value : values[j]
       if (name === 'Drum') {
@@ -784,7 +796,9 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
         settings.clock = clamp(target[1], 0, 6)
       }
       const key = m.current
-      const pressed = mod(seconds, 1.6) < 1.02
+      const pressed = strikes
+        ? strikes.some((s) => seconds >= s.at && seconds < s.at + s.gate)
+        : mod(seconds, 1.6) < 1.02
       setKeys(m, pressed ? [key] : [])
       if (name === 'Play mode') {
         const t = mod(seconds, 1.6)

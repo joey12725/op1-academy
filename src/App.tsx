@@ -21,6 +21,8 @@ import { closeTapeInput, useDevices, toggleTapeInput } from './lib/devices'
 import { AttachDialog } from './components/Attach'
 import { machine, useMidi } from './instrument/machine'
 import { useCapture } from './audio/record'
+import { rememberTurns } from './instrument/rememberTurns'
+import { recentTurn } from './instrument/dialTrace'
 import { recentKeys } from './lib/keyHistory'
 import { checkProviders, stopSpeech, useTutor } from './lib/teacher'
 import { useUI, ui, notify, panel, navigate, setupGlobalKeys } from './lib/ui'
@@ -185,6 +187,7 @@ export function App() {
   const reduced = useBook((s) => s.preferences.reduceMotion)
   useEffect(() => {
     const cleanup = setupGlobalKeys()
+    const forget = rememberTurns()
     machine.canRemote = () => {
       const state = useUI.getState()
       return (
@@ -205,6 +208,7 @@ export function App() {
       if (document.hidden) {
         if (machine.splitOutput) machine.setSplitOutput(false)
         recentKeys.clear()
+        recentTurn.clear()
         if (useDevices.getState().radio) closeTapeInput()
       }
     }
@@ -251,6 +255,7 @@ export function App() {
     return () => {
       machine.canRemote = () => false
       cleanup()
+      forget()
       unsub()
       window.removeEventListener('stop-players', stopAlbum)
       stopAlbum()

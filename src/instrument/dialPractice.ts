@@ -1,3 +1,4 @@
+import { settingFraction } from './dialTrace'
 import { midiPositions, turnTarget } from '../audio/targets'
 import { clamp } from '../lib/music'
 import { encoderColors, screenGroups } from './displayProtocol.mjs'
@@ -8,7 +9,7 @@ import { screenMovie, type Movie, type ScreenSpec } from './movie'
 import type { Quad } from './patches'
 import { movieActor } from './movieActor'
 
-const targetTime = (movie: Movie) => movie.duration * (movie.request?.bypass ? 0.46 : 0.78)
+const targetTime = (movie: Movie) => movie.duration * settingFraction(movie.request)
 export function canRehearseDial(movie: Movie) {
   return !!movie.targets && !!movie.request && movie.startValue !== undefined
 }
@@ -126,7 +127,7 @@ export class DialPractice {
   private fixed(n: number) {
     const values = [...this.targets] as Quad
     values[this.index] = n
-    return screenMovie({ ...this.spec, bypass: false, turn: this.color, values, from: n })
+    return screenMovie({ ...this.spec, trace: undefined, bypass: false, turn: this.color, values, from: n })
   }
   private same(n: number) {
     if (typeof this.desired === 'string') return this.read(this.fixed(n)) === this.desired

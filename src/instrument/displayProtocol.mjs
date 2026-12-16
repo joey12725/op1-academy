@@ -55,7 +55,7 @@ export function screenName(input) {
 }
 
 /** @typedef {{screen:string, voice?:'synth'|'drum', mode?:string, shift?:boolean,
- * bypass?:boolean, hold?:boolean, enter?:boolean, turn?:string, from?:number, values?:[number,number,number,number],
+ * trace?:[number,number][],bypass?:boolean, hold?:boolean, enter?:boolean, turn?:string, from?:number, values?:[number,number,number,number],
  * engine?:string, cc?:[number,number][], free?:boolean, cycle?:number, shape?:number,
  * bpm?:number, swing?:number, length?:number, track?:number, key?:number,
  * hits?:{step:number,note:number}[], recipe?:string, step?:number,
@@ -153,6 +153,28 @@ export function readVisual(value, recipes = []) {
   }
   const maxSteps = screen === 'Pattern' ? 16 : screen === 'Endless' ? 128 : 32
   if ((v.start ?? 1) - 1 + (v.length ?? 1) > maxSteps) return
+  if (value.trace !== undefined) {
+    const rows = value.trace
+    if (
+      !v.turn ||
+      !v.values ||
+      !Array.isArray(rows) ||
+      rows.length < 2 ||
+      rows.length > 64 ||
+      !rows.every(
+        (p, i) =>
+          Array.isArray(p) &&
+          p.length === 2 &&
+          integer(p[0], 0, 6000) &&
+          integer(p[1], 0, 99) &&
+          (i === 0 ? p[0] === 0 : p[0] > rows[i - 1][0]),
+      ) ||
+      rows[0][1] !== v.from ||
+      rows.at(-1)[1] !== v.values[encoderColors.indexOf(v.turn)]
+    )
+      return
+    v.trace = rows.map((p) => [p[0], p[1]])
+  }
   if (value.ink !== undefined) {
     if (
       screen !== 'Sketch' ||

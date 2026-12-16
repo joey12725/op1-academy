@@ -88,8 +88,7 @@ export function screenScore(view: Movie) {
       }
     }
   } else if (m.page === m.kind && !m.browser) {
-    for (let i = 0; i < 3; i++) {
-      const at = i * 1.6
+    for (const { at, gate } of movie.strikes ?? [0, 1.6, 3.2].map((at) => ({ at, gate: 1.02 }))) {
       movie.sample(at)
       const patch = structuredClone(m.patch)
       if (patch.engine === 'D-Box')
@@ -109,7 +108,7 @@ export function screenScore(view: Movie) {
           fromNote: root,
           legato: patch.play === 'Legato',
         })
-      } else add(at, m.current, 1.02, 0.74, patch)
+      } else add(at, m.current, gate, 0.74, patch)
     }
   }
   return events.sort((a, b) => a.at - b.at)

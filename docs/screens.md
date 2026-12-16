@@ -55,6 +55,14 @@ After the last release press the speaker to hear the steps you entered. Choose *
 
 Can you put the gap somewhere else and get back to the first beat by ear?
 
+## Ask about the move you just made
+
+Turn an encoder on the virtual synth, drums, effect, LFO or Mixer. Click the instrument’s display. Choose **Replay last turn** to see your gesture, or **Animate this screen** to build an example from the current settings. The chat monitor offers the same choices, labeled **Replay last turn** and **Use virtual settings**.
+
+The last turn keeps up to six seconds of positions on one dial. It can show a pause, a reversal or a return to the starting value. A pause of 1.2 seconds separates gestures. A two-bar Mixer example can compress a long gesture to fit. The replay uses practice sounds. It only represents controls moved on the simulator, including an explicitly routed CTRL message. Ordinary MIDI notes cannot reveal hardware settings.
+
+The temporary gesture clears when you hide the tab. **Add to chat** saves a local example. The next question shares the last few examples with Astra, including the control positions and relative times. The gesture does not attach your recording. For a question about the sound you actually made, attach a take as well.
+
 ## Match one dial by ear
 
 1. Choose **Spring** and press **Try these moves**. Listen to the example. Compare **Hear mine**. Switch between them without restarting the music. Which version sounds farther away?
