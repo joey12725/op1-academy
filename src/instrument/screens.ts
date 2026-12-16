@@ -1,13 +1,13 @@
+import { cwo, phone, nitro, punch } from './effectArt'
 import { lfoHz, parameter, routeGroup } from '../audio/targets'
 import type { DisplayState } from './machine'
-import { clamp, mod } from '../lib/music'
+import { mod } from '../lib/music'
 import {
   badge,
   black,
   blue,
   box,
   dim,
-  dial,
   dot,
   draw,
   green,
@@ -20,7 +20,6 @@ import {
   teal,
   text,
   white,
-  violet,
   type Pen,
   type Vertex,
 } from './oled'
@@ -34,18 +33,14 @@ const meter = (c: Pen, x: number, y: number, n: number, value: number, width = 1
         [x, yy],
         [x + width, yy],
       ],
-      j / n > value ? line : j > n * 0.7 ? violet : red,
+      j / n >= value ? line : red,
       1.5,
     )
   }
 }
-function mainDial(c: Pen, v: number, label: string, x: number, y: number, color: string) {
-  text(c, label, x, y, 12, color, 'center', 47)
-  dial(c, x, y + 28, 21, v, color)
-}
 function numeric(c: Pen, v: number, label: string, x: number, y: number, color: string, ink = white) {
-  text(c, label, x, y, 12, color, 'center', 48)
-  text(c, String(v).padStart(2, '0'), x, y + 29, 34, ink, 'center', 45, 1.45)
+  text(c, label, x - 27, y, 13, color, 'left', 48, 1.53)
+  text(c, String(v).padStart(2, '0'), x, y + 34, 40, ink, 'center', 50, 1.52)
 }
 function effect(c: Pen, m: DisplayState, time: number, volume: number) {
   const fx = m.page === 'mixer' ? m.settings.mix : m.patch
@@ -55,39 +50,34 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
   const rise = Math.max(0.025, Math.min(1, volume * 2.2))
   switch (fx.effect) {
     case 'Delay': {
-      const x = 97 + 115 * a,
-        y = 81 + 45 * (b - 0.5)
-      box(c, 96, 14, 130, 130, dim, 1.65)
+      const x = 107 + 110 * a,
+        y = 130 - 86 * b
+      box(c, 96, 10, 132, 132, '#63456d', 1.58)
       c.save()
       c.beginPath()
-      c.rect(96, 14, 130, 130)
+      c.rect(96, 10, 132, 132)
       c.clip()
-      for (let i = 0; i < 4 + Math.round(d * 5); i++) {
-        const growth = mod((i + phase * 0.56) * 0.22, 1)
-        dot(
-          c,
-          x + (161 - x) * growth,
-          y + (79 - y) * growth,
-          7 + 58 * growth,
-          'transparent',
-          growth > 0.65 ? dim : '#465e99',
-          1.45,
-        )
+      const count = 2 + Math.round(4 * d)
+      const rotation = mod(phase * 0.34, 1)
+      for (let i = 0; i < count; i++) {
+        const growth = (i + rotation) / count
+        const move = Math.max(0, (growth - 0.44) / 0.56)
+        dot(c, x + (162 - x) * move, y + (76 - y) * move, 9 + 57 * growth, 'transparent', '#394b80', 1.45)
       }
       c.restore()
       plot(
         c,
         [
           [96, y],
-          [226, y],
+          [228, y],
         ],
         dim,
       )
       plot(
         c,
         [
-          [x, 14],
-          [x, 144],
+          [x, 10],
+          [x, 142],
         ],
         dim,
       )
@@ -101,17 +91,20 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
       )
       dot(c, x, y, 9, 'transparent', blue, 1.5)
       dot(c, x, y, 2.3, red)
-      text(c, 'INPUT', 53, y, 9, red, 'center')
-      text(c, e > 0.5 ? 'R' : 'L', 104, 23, 9, violet, 'center')
-      numeric(c, values[2], 'FDB', 260, 21, violet)
-      numeric(c, values[1], 'SPEED', 260, 90, violet, green)
+      text(c, 'INPUT', 55, y, 9, red, 'center')
+      text(c, e > 0.5 ? 'R' : 'L', 105, 19, 10, '#63456d', 'center')
+      numeric(c, values[2], 'FDB', 263, 17, '#8c609d')
+      numeric(c, values[1], 'SPEED', 263, 86, '#8c609d', green)
       break
     }
     case 'Grid': {
-      const project = (x: number, y: number, h = 0): Vertex => [121 + (x - y) * 9.2, 44 + (x + y) * 4.9 - h]
-      for (let j = 0; j <= 10; j++) {
-        plot(c, [project(0, j), project(10, j)], line, 1.25)
-        plot(c, [project(j, 0), project(j, 10)], line, 1.25)
+      const project = (x: number, y: number, h = 0): Vertex => [
+        122 + (x - y) * 7.75,
+        50 + (x + y) * 3.86 - h,
+      ]
+      for (let j = 0; j <= 12; j++) {
+        plot(c, [project(0, j), project(12, j)], '#41304c', 1.3)
+        plot(c, [project(j, 0), project(j, 12)], '#41304c', 1.3)
       }
       const prism = (w: number, l: number, z: number, color: string) => {
         const layer = (h: number) => [
@@ -121,17 +114,18 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
           project(0, l, h),
           project(0, 0, h),
         ]
-        plot(c, layer(0), color, 1.45)
+        const base = layer(0)
+        plot(c, base.slice(1, 4), color, 1.45)
         const top = layer(z)
         plot(c, top, color, 1.45)
-        for (let i = 0; i < 4; i++) plot(c, [top[i], layer(0)[i]], color)
+        for (let i = 1; i < 4; i++) plot(c, [top[i], base[i]], color)
       }
-      prism(1 + 9 * a, 10, 6 + d * 4, blue)
-      prism(1 + 9 * a, 1 + 9 * b, 17 + 19 * d + Math.sin(phase) * rise * 5, green)
-      text(c, 'X', 36, 45, 13, blue)
-      text(c, 'Y', 75, 23, 13, green)
-      badge(c, 'Z FDB', 230, 23, 43, 17, grey)
-      const hh = 5 + d * 53
+      prism(1 + 11 * a, 12, 7.25, blue)
+      prism(1 + 11 * a, 1 + 11 * b, 15 + 29 * d + Math.sin(phase) * rise * 3, green)
+      text(c, 'X', 36, 48, 13, blue)
+      text(c, 'Y', 75, 18, 13, green)
+      badge(c, 'Z FDB', 232, 22, 43, 17, grey)
+      const hh = 6 + d * 55
       draw(
         c,
         'M224 99l6 3 6-3 -6-3ZM224 99v-' +
@@ -146,97 +140,21 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
         white,
       )
       text(c, values[2], 231, 126, 14, white, 'center')
-      text(c, 'MIX', 279, 23, 14, red, 'center')
-      meter(c, 271, 131, 21, e)
+      text(c, 'MIX', 277, 22, 14, red, 'center')
+      meter(c, 267, 130, 21, e)
       for (let j = 0; j < 11; j++)
         plot(
           c,
           [
-            [286, 131 - j * 8.6],
-            [290, 131 - j * 8.6],
+            [282, 130 - j * 8.6],
+            [j === 5 ? 295 : 286, 130 - j * 8.6],
           ],
           dim,
         )
       break
     }
-    case 'Nitro': {
-      draw(
-        c,
-        'M15 14L67 21H250L305 14M14 100H101L136 119H302M14 106H99L123 125V132M13 111H95L122 139M137 155L140 125H180L183 155M206 155L204 126H294L299 155',
-        grey,
-        1.5,
-      )
-      mainDial(c, a, 'FREQ', 47, 38, blue)
-      mainDial(c, e, 'FREQ', 273, 38, red)
-      for (let j = 0; j < 30; j++) {
-        const h = clamp(
-          rise * (0.24 + Math.sin(j * 0.7 + phase) * 0.18 + Math.sin(j * 4.13) * 0.2) + 0.38 * b + 0.33 * d,
-        )
-        const x = 117 + j * 3.1
-        plot(
-          c,
-          [
-            [x, 49],
-            [x, 49 - h * 22],
-          ],
-          j % 3 ? dim : blue,
-          1.5,
-        )
-      }
-      const travel = mod(phase, 1)
-      for (let i = 0; i < 17; i++) {
-        const t = (i + travel) / 17,
-          y = 52 + t * 64,
-          w = 31 + 96 * t
-        for (let k = -5; k < 5; k++) {
-          const x = 160 + k * w * 0.2
-          if (y > 98 && x < 106 + (y - 98) * 1.9) continue
-          plot(
-            c,
-            [
-              [x, y],
-              [x + w * 0.2 - 3, y],
-            ],
-            (i + k) % 4 === 0 ? dim : t > 0.47 ? green : teal,
-            1.55,
-          )
-        }
-      }
-      text(c, 'FF', 23, 127, 13, green)
-      for (let i = 0; i < 4; i++)
-        text(c, i + 4, 55 + 14 * i, 139, 9, i === Math.round(b * 3) ? white : grey, 'center')
-      const x = 54 + b * 42
-      plot(
-        c,
-        [
-          [52, 132],
-          [102, 132],
-        ],
-        grey,
-      )
-      plot(
-        c,
-        [
-          [x, 124],
-          [x, 131],
-        ],
-        green,
-      )
-      c.save()
-      c.translate(160, 143)
-      c.rotate((d - 0.5) * 0.53)
-      draw(
-        c,
-        'M-11 5H11L8-3H-8ZM-3-2H3L6-17H-6ZM-6-17Q-13-37 0-39Q12-37 6-17ZM-8-23H8M-8-23H8',
-        grey,
-        1.6,
-        black,
-      )
-      text(c, 'R', 0, -30, 8, white, 'center')
-      c.restore()
-      dot(c, 251, 140, 5, black, dim)
-      break
-    }
+    case 'Nitro':
+      return nitro(c, values, time, rise)
     case 'Spring': {
       text(c, 'TURNS', 160, 26, 14, green, 'center')
       text(c, 'DAMP', 160, 132, 14, white, 'center')
@@ -246,7 +164,7 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
       // See the original instrument in Dirtyhands from 0:50 to 0:58.
       const vibrate = rise * (1 - d) * Math.sin(time * 14)
       const height = 34 * e * (1 + vibrate * 0.18)
-      const width = (5 + 9 * a) * Math.min(1, e * 2.3)
+      const width = (6.8 + 10 * a) * Math.min(1, e * 2.45)
       const coil = Array.from({ length: 320 }, (_, j): Vertex => {
         const u = j / 319,
           t = u * tau * turns
@@ -256,8 +174,10 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
           80 + height * Math.cos(t) * fall + e * vibrate * 6 * Math.sin(u * 3),
         ]
       })
-      plot(c, [[60, coil[0][1]], ...coil, [253, coil.at(-1)![1]], [255 + e * 5, 80], [268, 80]], grey, 1.6)
-      const size = 2 + 46 * e
+      plot(c, [[60, coil[0][1]], ...coil], grey, 1.6)
+      const last = coil.at(-1)![1]
+      draw(c, 'M241 ' + last + ' Q249 ' + last + ' 253 80 H265', grey, 1.6)
+      const size = 44 * e
       c.setLineDash([2, 3])
       plot(
         c,
@@ -272,205 +192,12 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
       for (const k of [-1, 1]) dot(c, 290, 80 + k * size, 3, red)
       break
     }
-    case 'Phone': {
-      mainDial(c, a, 'TONE', 43, 24, blue)
-      numeric(c, values[1], 'PHONIC', 43, 87, green)
-      numeric(c, values[2], 'BAUD', 269, 24, grey)
-      badge(c, 'TELEMATIC', 269, 86, 52, 13, red)
-      text(c, String(values[3]).padStart(2, '0'), 269, 119, 33, grey, 'center')
-      // Exploded handset. The assembly compresses as the mix increases.
-      const gap = (1 - e) * 5 + Math.sin(phase) * rise * 4
-      c.save()
-      c.translate(0, -gap)
-      draw(c, 'M81 59L144 22L172 37L208 23L231 36L169 76Z', dim, 1.4, black)
-      draw(
-        c,
-        'M111 62L123 48L137 44L168 25L177 15L190 8L207 17L211 30L193 41L182 37L149 56L152 63L132 76L111 68ZM115 58L130 67L149 56M168 25L187 35L207 18M131 67V74M174 20L189 28L202 18',
-        grey,
-        1.65,
-        black,
-      )
-      for (let j = 0; j < 4; j++) draw(c, 'M' + (176 + j * 3) + ' ' + (21 + j * 1.5) + 'l13 -8', white, 1.1)
-      draw(
-        c,
-        'M83 45V35L94 29L106 36V44L94 50ZM83 36L94 42L105 36M94 43V48M91 33V24H96V36H91Z',
-        blue,
-        1.5,
-        black,
-      )
-      draw(c, 'M111 18a4 4 0 0 1 4-7L142 25a4 4 0 0 1-4 7ZM133 27L137 22', grey, 1.5, black)
-      c.restore()
-      draw(
-        c,
-        'M153 74L194 49L209 59L164 85ZM111 107L154 81M130 109L171 85M172 92L194 106L207 114L208 130',
-        grey,
-        1.25,
-      )
-      for (let i = 0; i < 6; i++) {
-        c.save()
-        c.translate(170 + (i % 3) * 9, 72 - (i % 3) * 5 - Math.floor(i / 3) * 8)
-        c.rotate(-0.5)
-        box(c, -3, -2, 6, 4, white, 1, black)
-        c.restore()
-      }
-      for (let i = 0; i < 5; i++) {
-        dot(c, 86 + i * 6, 93 - i * 3, 3, 'transparent', grey, 1.4)
-        plot(
-          c,
-          [
-            [218 + i * 3, 24],
-            [218 + i * 3, 24 + mod(d * 12 + i * 4 + time * 4, 11)],
-          ],
-          dim,
-          1.4,
-        )
-      }
-      c.save()
-      c.translate(0, gap)
-      draw(
-        c,
-        'M111 108L192 60L210 73V82L133 131L111 120ZM113 111L132 122L209 73M135 128V120M155 87L176 95M175 74L197 85M140 115L143 102L171 88',
-        grey,
-        1.55,
-        black,
-      )
-      for (const [x, y, col] of [
-        [129, 93, green],
-        [219, 47, red],
-      ] as const) {
-        c.save()
-        c.translate(x, y)
-        c.scale(1, 0.61)
-        dot(c, 0, 0, 11, black, col)
-        for (let i = 0; i < 4; i++)
-          dot(c, 6 * Math.cos((i * tau) / 4), 6 * Math.sin((i * tau) / 4), 2.8, black, col, 1.2)
-        c.restore()
-      }
-      c.restore()
-      break
-    }
-    case 'Punch': {
-      mainDial(c, a, 'FREQ', 49, 25, violet)
-      numeric(c, values[1], 'PUNCH', 49, 89, violet, green)
-      numeric(c, values[2], 'ROUNDS', 270, 25, green)
-      numeric(c, values[3], 'POWER', 270, 89, green, red)
-      badge(c, 'FX', 219, 136, 22, 13, violet)
-      meter(c, 208, 60, 11, rise)
-      const punch = Math.max(0, Math.sin(phase * 3)) ** 8 * (0.25 + 0.75 * e)
-      c.save()
-      c.translate(0, -punch * 5 + rise)
-      draw(
-        c,
-        'M77 27H99L141 51M77 126H94L145 110M140 30L134 25M157 22L155 15M175 19L176 13M192 29L199 23',
-        violet,
-        1.6,
-      )
-      draw(
-        c,
-        'M144 52L137 56Q122 59 115 74L101 97Q98 105 111 107L129 113L141 109L154 120L178 111L182 85Q198 85 203 79L193 64Q183 57 178 49M118 73Q128 72 132 82Q149 94 165 84Q173 82 172 75M130 82Q139 80 139 77M169 85L181 84M132 62L151 69Q169 78 175 59',
-        green,
-        1.7,
-        black,
-      )
-      draw(
-        c,
-        'M147 52L145 36Q147 26 158 26Q177 22 178 39L176 52L167 66L157 65ZM149 43L157 46M165 46L173 42M159 52L163 53M158 58H166',
-        green,
-        1.6,
-        black,
-      )
-      draw(c, 'M127 117L122 137M135 118L130 141M191 140L173 120M152 144L166 130', grey, 1.55)
-      draw(
-        c,
-        'M184 78Q188 67 193 73Q196 57 207 61L217 65Q224 70 222 86Q221 98 204 98Q193 98 190 88L185 89ZM198 67Q202 79 211 70',
-        red,
-        1.6,
-        black,
-      )
-      c.save()
-      c.translate(-punch * 17, -punch * 15)
-      c.translate(149, 108)
-      c.scale(1 + punch * 0.25, 1 + punch * 0.25)
-      draw(
-        c,
-        'M-16 -10Q-33 -18 -30 -3L-17 7Q-15 15 2 22L18 10Q27-6 11-13Q-1-18 -16-10ZM-16-10L-22-3L-17 7',
-        red,
-        1.65,
-        black,
-      )
-      dot(c, 0, 0, 2.5, violet)
-      c.restore()
-      c.restore()
-      break
-    }
-    case 'CWO': {
-      mainDial(c, a, 'FREQ', 39, 19, blue)
-      numeric(c, values[1], 'DELAY', 39, 63, violet, green)
-      text(c, 'FDBACK', 39, 110, 10, '#bf8568', 'center')
-      text(c, values[2], 39, 132, 25, white, 'center')
-      badge(c, 'SIDEBAND', 271, 22, 50, 13, red)
-      meter(c, 271, 108, 11, e)
-      const brown = '#a46c56'
-      draw(c, 'M66 143H292M84 143L86 139M114 143V140M183 143V136M230 143L234 140', green)
-      draw(
-        c,
-        'M104 60L112 77Q114 92 127 104L130 124L128 137L124 142H135L141 136L138 129L141 101L165 106Q181 109 192 107L201 113L206 111L211 117L217 112L223 116L230 133L225 142H237L240 132L235 100L237 73Q241 40 229 40Q179 44 147 40Q129 41 117 35M230 42Q248 51 240 82L248 105Q235 105 238 92M124 91L131 111M216 95L229 117',
-        brown,
-        1.5,
-        black,
-      )
-      c.save()
-      c.translate(105, 44)
-      c.rotate(0.08 * Math.sin(phase))
-      draw(
-        c,
-        'M11 14Q-1 8 -8 14L-25 14L-27 7L-17 0L-12-8Q-24-9 -21-14L-12-14Q-4-24 2-13Q14-17 13-7L9-4',
-        brown,
-        1.55,
-        black,
-      )
-      dot(c, -6, -6, 1.8, blue)
-      dot(c, -21, 9, 1.3, grey)
-      c.restore()
-      dot(c, 171, 74, 23, black, dim)
-      for (let j = 0; j < 12; j++) {
-        const y = 61 + 10 * Math.floor(j / 4) + Math.sin(j + phase * 3) * 4
-        plot(
-          c,
-          [
-            [163 + (j % 4) * 7, y],
-            [163 + (j % 4) * 7, y + 5],
-          ],
-          led[j % 4],
-        )
-      }
-      draw(c, 'M105 52Q120 53 126 61T143 64M196 65h6q3 0 3-6t4-5t4 5t4 6t4-6t4-5t4 5t4 6', red)
-      for (let i = 0; i < 2; i++) {
-        dot(c, 148, 62 + i * 22, 9, black, i ? green : white)
-        dot(c, 148 + Math.cos(phase) * 4, 62 + i * 22 + Math.sin(phase) * 4, 2.5, i ? green : blue)
-      }
-      dot(c, 208, 83, 9, black, red)
-      for (let j = 0; j < 5; j++)
-        plot(
-          c,
-          [
-            [202, 78 + j * 2.4],
-            [214, 78 + j * 2.4],
-          ],
-          red,
-        )
-      for (let j = 0; j < 4; j++)
-        plot(
-          c,
-          [
-            [75 + j * 5, 87],
-            [82, 100],
-            [75 + j * 5, 116],
-          ],
-          green,
-        )
-      break
-    }
+    case 'Phone':
+      return phone(c, values, time, rise)
+    case 'Punch':
+      return punch(c, values, time, rise)
+    case 'CWO':
+      return cwo(c, values, time, rise)
   }
 }
 function wave(c: Pen, x: number, y: number, color: string, shape = 0, size = 1) {
@@ -589,9 +316,9 @@ function lfo(c: Pen, m: DisplayState, time: number) {
           c,
           [
             [178, y],
-            [226, y],
+            [228, y],
             [226, 80],
-            [226, y],
+            [228, y],
             [251, y],
           ],
           dim,
@@ -808,6 +535,11 @@ export function drawModule(c: Pen, m: DisplayState, now: number, level: number) 
     const name = m.tab === 2 ? fx.effect : m.patch.lfo
     text(c, name, 158, 80, 19, blue, 'right', 108, 1.65)
     text(c, 'OFF', 165, 80, 19, white, 'left', 56, 1.65)
-  } else if (m.tab === 2) effect(c, m, now / 1000, level)
-  else lfo(c, m, now / 1000)
+  } else if (m.tab === 2) {
+    c.save()
+    const inset = { Delay: 4, Grid: 4, Spring: 1, Phone: 2, Punch: 2, CWO: 3, Nitro: 0 }
+    c.translate(0, inset[fx.effect])
+    effect(c, m, now / 1000, level)
+    c.restore()
+  } else lfo(c, m, now / 1000)
 }

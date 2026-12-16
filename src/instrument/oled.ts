@@ -104,8 +104,16 @@ export function text(
   }
   c.restore()
 }
+// Reuse the fixed outlines across animation frames, thumbnails, and the
+// 3D texture. Bound the cache because some curves depend on live controls.
+const outlines = new Map<string, Path2D>()
 export function draw(c: Pen, d: string, color = white, w = 1.5, fill?: string) {
-  const p = new Path2D(d)
+  let p = outlines.get(d)
+  if (!p) {
+    p = new Path2D(d)
+    if (outlines.size >= 384) outlines.delete(outlines.keys().next().value!)
+    outlines.set(d, p)
+  }
   if (fill) {
     c.fillStyle = fill
     c.fill(p)
@@ -169,21 +177,4 @@ export function badge(
   const ink = on ? color : line
   box(c, x - w / 2, y - h / 2, w, h, ink, 1.6, black)
   text(c, v, x, y, h * 0.68, ink, 'center', w - 6)
-}
-export function dial(c: Pen, x: number, y: number, r: number, pos: number, color: string) {
-  for (let j = 0; j < 7; j++) {
-    const d = Math.PI * (j / 6 + 1)
-    const pt = (l: number): Vertex => [x + Math.cos(d) * l, y + Math.sin(d) * l]
-    plot(c, [pt(r * 0.76), pt(r)], j % 2 === 0 ? color : dim, 1.25)
-  }
-  const angle = Math.PI * (1 + pos)
-  plot(
-    c,
-    [
-      [x, y],
-      [x + Math.cos(angle) * r * 0.67, y + Math.sin(angle) * r * 0.67],
-    ],
-    color,
-  )
-  dot(c, x, y, r * 0.1, color)
 }
