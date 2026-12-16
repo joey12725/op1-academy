@@ -58,7 +58,7 @@ import { getBook, useBook, setBook, progress, type TakeMeta } from '../lib/progr
 import { clamp, timeText } from '../lib/music'
 import { transport, useTransport } from '../lib/transport'
 import { stopSpeech, tutor } from '../lib/teacher'
-import { navigate, notify, ui, useUI, panel, showRecipe } from '../lib/ui'
+import { navigate, notify, ui, useUI, panel, showRecipe, rehearseReturn } from '../lib/ui'
 import { Waveform } from '../components/Waveform'
 import { fileTypes } from '../components/Attach'
 import { Timer } from '../components/Controls'
@@ -1299,6 +1299,19 @@ export function Arrangement() {
           {!inspiration && returnNote && <p className="small">Your previous idea · {returnNote}</p>}
           <div className="row wrap">
             {listenButton('Original loop', originalLoop, 'Loop the original')}
+            {!cold && (
+              <button
+                className="chip"
+                disabled={busy || !loaded || cap.busy}
+                onClick={() => {
+                  stop()
+                  rehearseReturn(s, arrangeLesson)
+                }}
+              >
+                <Play />
+                Play the return
+              </button>
+            )}
             <span className="micro">
               {multi ? tracks + ' separate layers' : 'One mixed recording · parts cannot be separated'}
             </span>

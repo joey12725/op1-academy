@@ -18,7 +18,18 @@ import chapters from '../course/manual.json'
 import { course, lessonById } from '../course/course'
 import { studioFirst, missions } from '../course/studio'
 import { setBook, useBook, getBook } from '../lib/progress'
-import { arrangeLoop, ui, useUI, watch, navigate, showRecipe, panel, study, notify } from '../lib/ui'
+import {
+  arrangeLoop,
+  ui,
+  useUI,
+  watch,
+  navigate,
+  showRecipe,
+  panel,
+  study,
+  notify,
+  rehearseReturn,
+} from '../lib/ui'
 import { api, stopSpeech } from '../lib/teacher'
 import { read, write } from '../lib/storage'
 import { timeText } from '../lib/music'
@@ -447,6 +458,18 @@ function Videos({ query }: { query: string }) {
           Add a link
         </button>
       </div>
+      {!query && (topic === 'Jam' || topic === 'All') && (
+        <div className="listen-study between wrap">
+          <div>
+            <strong>How to end a loop</strong>
+            <p className="small">Hear two endings. Try the break and return in six bars.</p>
+          </div>
+          <button className="chip" onClick={() => rehearseReturn()}>
+            <Headphones />
+            Play the return
+          </button>
+        </div>
+      )}
       {adding && (
         <form
           className="card stack"

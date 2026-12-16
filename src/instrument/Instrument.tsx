@@ -41,6 +41,14 @@ import { playableHands } from '../lib/handPlan'
 import { flatModel } from './flat'
 
 export type Guidance = {
+  rehearsal?: {
+    key: string
+    title: string
+    cue: boolean
+    held: boolean
+    press: (down: boolean, id: string) => void
+    screen: import('./machine').DisplayState
+  }
   phrase?: Phrase
   original?: Phrase
   beat?: number
@@ -161,6 +169,18 @@ export function sceneState(g: Guidance, hands: boolean, t: number, camera: typeo
     }
   }
   if ((hands && !style.tips) || !style.numbers) for (const mark of marks.values()) mark.finger = undefined
+  if (g.rehearsal) {
+    const { key, cue, held, screen } = g.rehearsal
+    const show = held || cue
+    return {
+      ...camera,
+      marks: style.notes ? marks : new Map(),
+      pressed: new Set(held ? [key] : []),
+      gestures: hands && show ? [{ key, hand: 'R', finger: 2, weight: 1, touch: held ? 1 : 0 }] : [],
+      lit: show ? [key] : [],
+      preview: screen,
+    }
+  }
   const example =
     g.move && demo && !g.useOwnScreen
       ? { move: g.move, gesture: demo, seconds: g.still ? 1 : Math.max(0, t - (g.began ?? 0)) * 0.001 }
@@ -211,6 +231,7 @@ export function Instrument({
   compact,
 }: Props) {
   const style = useVisual()
+  const rehearsal = guide.rehearsal
   const [appearance, setAppearance] = useState(false)
   const [frozen, freeze] = useState<Freeze>()
   const [trying, tryStep] = useState<Move>()
@@ -353,6 +374,10 @@ export function Instrument({
   function press(id: string, pointerId: number, down: boolean) {
     const part = byId.get(id)
     if (!part) return
+    if (rehearsal) {
+      if (id === rehearsal.key) rehearsal.press(down, 'model:' + pointerId)
+      return
+    }
     if (id === 'display' && example) {
       if (down) panel('example')
       return
@@ -374,6 +399,10 @@ export function Instrument({
   function move(e: PointerEvent<HTMLCanvasElement>) {
     const p = pointers.current.get(e.pointerId)
     const id = pick(e.clientX, e.clientY)
+    if (rehearsal && !p) {
+      e.currentTarget.style.cursor = id === rehearsal.key ? 'pointer' : id ? 'default' : 'grab'
+      return
+    }
     if (!p) {
       if (!id) {
         setTip('')
@@ -390,7 +419,7 @@ export function Instrument({
     } else {
       const dx = e.clientX - p.x,
         dy = e.clientY - p.y
-      if (knob(p.id)) {
+      if (knob(p.id) && !rehearsal) {
         const index = p.id === 'volume' ? 4 : +p.id[1],
           n = Math.trunc((dx - dy) / 4)
         if (n) {
@@ -424,6 +453,7 @@ export function Instrument({
     const p = pointers.current.get(e.pointerId)
     if (p) {
       if (
+        !rehearsal &&
         p.id === 'k1' &&
         m.page === 'input' &&
         m.settings.input[0] === 3 &&
@@ -431,7 +461,7 @@ export function Instrument({
         e.type === 'pointerup'
       )
         m.seek()
-      else if (knob(p.id) && !p.moving && e.type === 'pointerup')
+      else if (!rehearsal && knob(p.id) && !p.moving && e.type === 'pointerup')
         m.turn(p.id === 'volume' ? 4 : +p.id[1], 1)
       press(p.id, e.pointerId, false)
       pointers.current.delete(e.pointerId)
@@ -451,7 +481,7 @@ export function Instrument({
     const c = ref.current!
     const wheel = (e: WheelEvent) => {
       const id = pick(e.clientX, e.clientY)
-      if (knob(id)) {
+      if (knob(id) && !latest.current.guide.rehearsal) {
         e.preventDefault()
         m.turn(id === 'volume' ? 4 : +id[1], -Math.sign(e.deltaY))
         refresh()
@@ -533,6 +563,7 @@ export function Instrument({
           )}
           <button
             className={'frost icon ' + (shortcuts ? 'selected' : '')}
+            hidden={!!rehearsal}
             title="Computer key labels"
             aria-label="Computer key labels"
             aria-pressed={shortcuts}
@@ -558,6 +589,7 @@ export function Instrument({
           <button
             className="frost icon"
             aria-label={full ? 'Exit full screen' : 'Full screen'}
+            hidden={!!rehearsal}
             title="Full screen"
             onClick={() => setFull(!full)}
           >
@@ -573,7 +605,11 @@ export function Instrument({
             className="device"
             ref={ref}
             tabIndex={0}
-            aria-label="Playable original OP-1. Use A S D F G for C D E F G. Drag the background to rotate. Drag encoders up or down."
+            aria-label={
+              rehearsal
+                ? 'OP-1 rehearsal. Hold ' + rehearsal.title + ' on the instrument or use the button below.'
+                : 'Playable original OP-1. Use A S D F G for C D E F G. Drag the background to rotate. Drag encoders up or down.'
+            }
             onPointerDown={start}
             onPointerMove={move}
             onLostPointerCapture={stop}
@@ -584,47 +620,49 @@ export function Instrument({
           />
           <div
             className="assist-keys"
+            hidden={!!rehearsal}
             role="toolbar"
             aria-label="Instrument controls. Use arrow keys to move, Enter to play."
           >
-            {parts.map((p, i) => {
-              const name =
-                p.key === undefined ? m.describe(p.id) : label(p.key + LOW + m.octave * 12, m.kind, true)
-              return (
-                <button
-                  key={p.id}
-                  aria-label={'Instrument ' + name}
-                  tabIndex={focusKey === i ? 0 : -1}
-                  onClick={() => {
-                    press(p.id, 99, true)
-                    press(p.id, 99, false)
-                  }}
-                  onKeyDown={(e) => {
-                    if (
-                      e.key === 'ArrowLeft' ||
-                      e.key === 'ArrowRight' ||
-                      e.key === 'Home' ||
-                      e.key === 'End'
-                    ) {
-                      e.preventDefault()
-                      const index =
-                        e.key === 'Home'
-                          ? 0
-                          : e.key === 'End'
-                            ? parts.length - 1
-                            : mod(i + (e.key === 'ArrowLeft' ? -1 : 1), parts.length)
-                      setFocusKey(index)
-                      e.currentTarget.parentElement?.querySelectorAll('button')[index]?.focus()
-                    } else if (knob(p.id) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-                      e.preventDefault()
-                      m.turn(p.id === 'volume' ? 4 : +p.id[1], e.key === 'ArrowUp' ? 1 : -1)
-                    }
-                  }}
-                >
-                  {name}
-                </button>
-              )
-            })}
+            {!rehearsal &&
+              parts.map((p, i) => {
+                const name =
+                  p.key === undefined ? m.describe(p.id) : label(p.key + LOW + m.octave * 12, m.kind, true)
+                return (
+                  <button
+                    key={p.id}
+                    aria-label={'Instrument ' + name}
+                    tabIndex={focusKey === i ? 0 : -1}
+                    onClick={() => {
+                      press(p.id, 99, true)
+                      press(p.id, 99, false)
+                    }}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === 'ArrowLeft' ||
+                        e.key === 'ArrowRight' ||
+                        e.key === 'Home' ||
+                        e.key === 'End'
+                      ) {
+                        e.preventDefault()
+                        const index =
+                          e.key === 'Home'
+                            ? 0
+                            : e.key === 'End'
+                              ? parts.length - 1
+                              : mod(i + (e.key === 'ArrowLeft' ? -1 : 1), parts.length)
+                        setFocusKey(index)
+                        e.currentTarget.parentElement?.querySelectorAll('button')[index]?.focus()
+                      } else if (knob(p.id) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                        e.preventDefault()
+                        m.turn(p.id === 'volume' ? 4 : +p.id[1], e.key === 'ArrowUp' ? 1 : -1)
+                      }
+                    }}
+                  >
+                    {name}
+                  </button>
+                )
+              })}
           </div>
         </div>
         <div className="scene-info">
@@ -657,7 +695,8 @@ export function Instrument({
             </div>
           ) : (
             <span>
-              {tip ||
+              {rehearsal?.title ||
+                tip ||
                 m.message ||
                 (guide.hide ? 'Playing by ear' : flat ? 'Top view' : 'Drag background to rotate')}
             </span>

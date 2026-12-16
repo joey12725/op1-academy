@@ -118,7 +118,7 @@ function echoTail(data: Float32Array, from: number, to: number, delay: number) {
   }
 }
 /** Render in one pass, with one fixed master gain across sections and short anti-click ramps at edit points. */
-export function arrange(source: LoopSource, sections: Section[], rate = renderRate) {
+export function arrange(source: LoopSource, sections: Section[], rate = renderRate, normalize = true) {
   const duration = durationOf(source, sections)
   if (!Number.isFinite(duration) || duration <= 0 || duration > 360.001)
     throw new Error('Keep the sketch within six minutes. Shorten a section or trim the loop.')
@@ -169,7 +169,7 @@ export function arrange(source: LoopSource, sections: Section[], rate = renderRa
     if (section.move === 'tail') echoTail(dst, from, to, Math.max(1, Math.floor(beat * 0.75)))
     for (let i = from; i < to; i++) peak = Math.max(peak, Math.abs(dst[i]))
   }
-  const gain = 0.96 / Math.max(0.96, peak)
+  const gain = normalize ? 0.96 / Math.max(0.96, peak) : 1
   if (gain < 1) for (let i = 0; i < dst.length; i++) dst[i] *= gain
   return dst
 }

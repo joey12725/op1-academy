@@ -5,6 +5,9 @@ import type { Slice } from '../instrument/patches'
 export const objects = ['Bottle pop', 'Tin lid', 'Paper rip', 'Spring', 'Cupboard', 'Rain stick']
 // Short original foley studies. Each impact uses a fresh attack and resonant body.
 export function foley(index: number, rate = 44100) {
+  return wave([foleySignal(index, rate)], rate)
+}
+export function foleySignal(index: number, rate = 44100) {
   const mono = new Float32Array(Math.round(rate * [0.45, 1.8, 1.1, 1.6, 0.72, 1.45][index]))
   let seed = 8967
   const rand = () => {
@@ -62,7 +65,7 @@ export function foley(index: number, rate = 44100) {
   let max = 0.01
   for (const x of mono) max = Math.max(max, Math.abs(x))
   for (let i = 0; i < mono.length; i++) mono[i] *= 0.91 / max
-  return wave([mono], rate)
+  return mono
 }
 export function splitSample(
   data: Float32Array,

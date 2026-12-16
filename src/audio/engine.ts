@@ -80,6 +80,10 @@ export class Engine {
     this.start()
     return solo ? [this.signal] : includeBacking ? [this.compressor, this.backing] : [this.compressor]
   }
+  get listeningBus() {
+    this.start()
+    return this.master
+  }
   get stream() {
     this.start()
     return this.output.stream

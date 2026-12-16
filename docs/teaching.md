@@ -25,6 +25,12 @@ There is no deadline, lock or streak. The project order is a suggestion. Return 
 
 **A drop.** Make two versions of the return, one after half a beat of silence, one after a longer gap. Keep the entry and listening level fixed. Try a low note that ends before the kick returns. If a silence feels too long, play a tiny pickup leading back in.
 
+## Perform the return
+
+In **Jam → Arrange → Listen**, choose **Play the return**. Choose the part you want to hear when the others disappear. With a single recording, practice leaving a gap. Hear a six-bar example, then try it yourself. Use the model's control, the on-screen button or the number on your computer keyboard. Listen back and try a different last sound on the same performance. Turn off the hints and try with another loop. The rehearsal stays separate from your virtual Tape, and you can save the sound for later.
+
+Two short performances offer different ways to finish. Listen to the last 22 seconds of [Dirtyhands by bgm](https://makertube.net/videos/watch/5965e3e9-38df-4f36-80bb-41826dbf540d?start=54s). What keeps time under the gap? Listen through the silence. Compare the last 21 seconds of [smj’s OP-1 version of Misfigured Balloon](https://toobnix.org/videos/watch/e2a020cf-7225-4a49-83c7-6ca39afdb232?start=43s). Which ending would you want for your own music? The two videos are listening references. Academy teaches its own pattern and one way to perform it on the original instrument.
+
 ## Turn a fifteen-second loop into a song
 
 The arrangement missions start with listening. The curve comes after you hear the result. Separate two judgments, **how full it feels** and **how much you are waiting for something to happen**. Removing the bass might make a section feel smaller and the promise of a return stronger. Loudness alone can't tell you that.

@@ -4,6 +4,7 @@ import chapters from '../course/manual.json'
 import { ChapterReader } from './Library'
 import { Connect, Calibration, Troubleshoot } from './Connect'
 import { Settings } from './Settings'
+import { ReturnPractice } from '../studio/ReturnPractice'
 import { DialogBox } from './Controls'
 import { navigate, panel, showRecipe, useUI, type Dialog } from '../lib/ui'
 import { useMachine } from '../instrument/machine'
@@ -205,6 +206,7 @@ function GuideReader() {
   )
 }
 export function Dialogs({ id }: { id: Dialog }) {
+  if (id === 'return-practice') return <ReturnPractice />
   if (id === 'reference') return <GuideReader />
   if (id === 'settings') return <Settings />
   if (id === 'connect') return <Connect />

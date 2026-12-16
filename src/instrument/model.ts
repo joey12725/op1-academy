@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { type Hand } from '../lib/music'
-import { machine } from './machine'
+import { machine, type DisplayState } from './machine'
 import { engine } from '../audio/engine'
 import { useVisual } from './preferences'
 import {
@@ -21,6 +21,7 @@ import { makeHand } from './hands'
 import type { Gesture } from './fingering'
 
 export type SceneState = {
+  preview?: DisplayState
   example?: ScreenCue
   marks: Map<number, KeyMark>
   lit: string[]
@@ -395,7 +396,7 @@ export function createModel(el: HTMLCanvasElement, gl: WebGL2RenderingContext): 
     update(state, t, dt) {
       project(state, dt)
       if (t - displayAt > 54 || lastRev !== machine.revision || !displayAt) {
-        drawDisplay(ctx, t, exampleScreen(state.example))
+        drawDisplay(ctx, t, state.preview ?? exampleScreen(state.example))
         tex.needsUpdate = true
         displayAt = t
         lastRev = machine.revision

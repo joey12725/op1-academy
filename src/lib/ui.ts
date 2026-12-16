@@ -13,6 +13,7 @@ import type { ClipId, Video } from '../course/videos'
 import type { BeatOffer } from './proposals'
 export type Page = 'practice' | 'course' | 'jam' | 'library' | 'takes'
 export type Dialog =
+  | 'return-practice'
   | 'example'
   | 'settings'
   | 'connect'
@@ -40,6 +41,7 @@ type UI = {
   page: Page
   modal?: Dialog
   chapter?: string
+  rehearsal?: { source?: import('../audio/arrange').LoopSource; lesson?: string }
   clip: ClipId | 'personal'
   videoOverride?: { video: Video; markedTime?: number }
   recipe?: RecipeId
@@ -89,7 +91,15 @@ export const useUI = create<UI>(() => ({
   showTeacher: true,
 }))
 export const ui = useUI.setState
-export const panel = (modal?: Dialog) => ui({ modal, clipSource: undefined })
+export const panel = (modal?: Dialog) => ui({ modal, clipSource: undefined, rehearsal: undefined })
+export function rehearseReturn(source?: import('../audio/arrange').LoopSource, lesson?: string) {
+  if (capture.busy) {
+    notify('Finish the current recording first.')
+    return
+  }
+  stopEverything()
+  ui({ modal: 'return-practice', rehearsal: { source, lesson } })
+}
 let noticeTimer: ReturnType<typeof setTimeout>
 export function notify(message: string) {
   clearTimeout(noticeTimer)
@@ -130,6 +140,7 @@ export function navigate(page: Page, patch: Partial<UI> = {}) {
     earSource: undefined,
     buildGuide: undefined,
     inspiration: undefined,
+    rehearsal: undefined,
     workshop: undefined,
     ...patch,
   })
