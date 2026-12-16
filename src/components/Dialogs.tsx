@@ -17,7 +17,6 @@ import { demonstrate } from '../instrument/demonstration'
 import { recipes } from '../course/recipes'
 import { LOW, shortcutKeys, drumShort } from '../lib/music'
 import { useNoteNames } from '../instrument/noteNames'
-import { Sampler } from '../studio/Sampler'
 import { Album, TapeFiles } from '../studio/TapeLab'
 import { Encoders, ShiftControl, SoundLab } from '../studio/Sound'
 import { EarLab } from '../studio/Keys'
@@ -298,12 +297,8 @@ export function Dialogs({ id }: { id: Dialog }) {
   if (id === 'connect') return <Connect />
   if (id === 'timing') return <Calibration />
   if (id === 'help') return <Troubleshoot />
-  if (id === 'sample')
-    return (
-      <DialogBox title="Sampler" sub="Original OP-1" large>
-        <Sampler />
-      </DialogBox>
-    )
+  if (id === 'sample') return <Settings section={4} />
+  if (id === 'radio-settings') return <Settings section={3} />
   if (id === 'example') return <ExampleDisplay />
   if (id === 'display')
     return (

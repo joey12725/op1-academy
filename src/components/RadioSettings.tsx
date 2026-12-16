@@ -60,13 +60,13 @@ function placeName(p: RadioPlace) {
     : [...new Set([p.name, p.region, p.country].filter(Boolean))].join(', ')
 }
 
-export function setDial(dial: RadioDial | undefined, bank = 0, enabled = !!dial, position?: number) {
-  machine.settings.input[1] = position ?? (dial && enabled ? radioBand(dial, bank).stations[0].index : 29)
-  if (!selectRadio(dial, bank, enabled)) notify('The dial changed for this visit. Browser storage is full.')
+export function setDial(dial: RadioDial | undefined, bank = 0, position?: number) {
+  machine.settings.input[1] = position ?? (dial ? radioBand(dial, bank).stations[0].index : 0)
+  if (!selectRadio(dial, bank)) notify('The dial changed for this visit. Browser storage is full.')
   machine.changed()
 }
 
-export function RadioSettings({ done }: { done?: () => void }) {
+export function RadioSettings() {
   const { dial, bank, band } = useRadio()
   const searchId = useId()
   const [query, setQuery] = useState('')
@@ -93,7 +93,7 @@ export function RadioSettings({ done }: { done?: () => void }) {
         setIssue(
           e instanceof Error && !(e instanceof TypeError)
             ? e.message
-            : 'Can’t reach the radio service. Check the connection or use Practice radio.',
+            : 'Can’t reach the radio service. Check the connection or try again later.',
         )
     } finally {
       if (active.current === c) {
@@ -102,14 +102,13 @@ export function RadioSettings({ done }: { done?: () => void }) {
       }
     }
   }
-  function choose(next: RadioDial | undefined, enabled: boolean, keepStation?: string) {
+  function choose(next: RadioDial | undefined, keepStation?: string) {
     cancel()
     const found = next && keepStation ? stationPosition(next, keepStation) : undefined
-    setDial(next, found?.bank ?? (next === dial ? bank : 0), enabled, found?.index)
+    setDial(next, found?.bank ?? (next === dial ? bank : 0), found?.index)
     setPlaces([])
     setQuery('')
     setIssue('')
-    done?.()
   }
   function search() {
     const q = query.trim()
@@ -126,9 +125,7 @@ export function RadioSettings({ done }: { done?: () => void }) {
     void request('Finding stations in ' + place.name + '…', async (signal) => {
       const formats = await radioFormats()
       if (!formats.mp3 && !formats.aac && !formats.ogg) {
-        setIssue(
-          'This browser needs an audio decoder for live radio. Use Practice radio, or try another browser.',
-        )
+        setIssue('This browser needs an audio decoder for live radio. Try another browser.')
         return
       }
       const payload = { place, refresh, ...formats }
@@ -137,38 +134,31 @@ export function RadioSettings({ done }: { done?: () => void }) {
       const current = useRadio.getState().band
       const keep =
         refresh && current ? receptionAt(machine.settings.input[1], current).nearest.id : undefined
-      choose(dialSchema.parse(result), !refresh || !!current, keep)
+      choose(dialSchema.parse(result), keep)
     })
   }
   return (
     <div className="stack radio-settings">
-      {!done && (
-        <div>
-          <h3>FM radio</h3>
-          <p className="small">
-            Choose what you hear when you tune the virtual OP-1. Use the radio as an input in Jam → Sample
-            or Jam → Tape.
-          </p>
-        </div>
-      )}
+      <div>
+        <h3>FM radio</h3>
+        <p className="small">
+          Choose a city or country for the FM dial. On the OP-1, press Shift + Mic and turn blue to the
+          radio. Turn green to tune or press it to seek.
+        </p>
+      </div>
       <div className="radio-location" aria-live="polite">
         {band ? <Earth /> : <Radio />}
         <div>
-          <strong>{band ? placeName(band.place) : 'Practice radio'}</strong>
+          <strong>{band ? placeName(band.place) : 'Choose a location'}</strong>
           <span className="micro">
             {band && dial
               ? dial.stations.length +
                 ' station' +
                 (dial.stations.length === 1 ? '' : 's') +
                 ' · World radio'
-              : 'Five original loops · Works offline'}
+              : 'FM stays silent until you pick a place.'}
           </span>
         </div>
-        {dial && (
-          <button type="button" className="chip" onClick={() => choose(dial, !band)}>
-            {band ? 'Use Practice radio' : 'Use ' + dial.place.name}
-          </button>
-        )}
       </div>
       {band && dial && !dial.place.countryWide && dial.stations[0].area !== 'local' && (
         <p className="micro">
@@ -254,7 +244,7 @@ export function RadioSettings({ done }: { done?: () => void }) {
           >
             Refresh stations
           </button>
-          <button className="text-link" type="button" onClick={() => choose(undefined, false)}>
+          <button className="text-link" type="button" onClick={() => choose(undefined)}>
             Forget location
           </button>
         </div>
@@ -277,29 +267,5 @@ export function RadioSettings({ done }: { done?: () => void }) {
         needed.
       </p>
     </div>
-  )
-}
-
-export function ChooseRadio({ disabled = false }: { disabled?: boolean }) {
-  const band = useRadio((s) => s.band)
-  const [edit, setEdit] = useState(false)
-  return (
-    <>
-      <button
-        type="button"
-        aria-expanded={edit}
-        disabled={disabled}
-        className="text-link"
-        onClick={() => setEdit(!edit)}
-      >
-        <Earth />
-        {edit
-          ? 'Close radio settings'
-          : band
-            ? band.place.name + ' · Change location'
-            : 'World radio · Choose a location'}
-      </button>
-      {edit && !disabled && <RadioSettings done={() => setEdit(false)} />}
-    </>
   )
 }

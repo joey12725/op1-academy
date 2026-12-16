@@ -228,7 +228,7 @@ The Academy uses independent left and right trims, linked dynamics and a soft sa
 
 Choose **Line in → Find this screen → Show on instrument**. On the [original input page](https://teenage.engineering/guides/op-1/original/recording-external-sources), blue visits the analog input, radio, USB and the ear. The first position changes from the built-in mic to line when a 3.5 mm plug enters the red jack. The adjacent output is for headphones or line out.
 
-Under **Find it yourself**, use Shift + Mic, turn blue to Mic and tap the red plug or **Plug in line cable**. On the playable instrument you can click the jack in the input view. This models the cable and screen change. Choose your actual computer audio source separately in **Connect OP-1** or Sampler.
+Under **Find it yourself**, use Shift + Mic, turn blue to Mic and tap the red plug or **Plug in line cable**. On the playable instrument you can click the jack in the input view. The plugged-in jack plays the loop you chose in **Settings → Sampler**. Set the microphone or USB source there too. The radio location stays in **Settings → Radio**.
 
 ## Compare a real display
 

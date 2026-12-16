@@ -118,18 +118,38 @@ test('record and export an audible radio track with microphone access blocked', 
       throw new Error('Mic is blocked in this test')
     }
   })
+  const stations = ['Station A', 'Station B'].map((name) => ({
+    id: crypto.randomUUID(),
+    name,
+    codec: 'OGG',
+    area: 'local',
+    region: '',
+    tags: '',
+  }))
+  await p.route('**/api/radio-dial', (r) =>
+    r.fulfill({ json: { place: r.request().postDataJSON().place, stations } }),
+  )
+  await p.route('**/api/radio-tune', (r) => r.fulfill({ json: { ticket: r.request().postDataJSON().id } }))
+  const signal = await tone(45)
+  await p.route('**/radio/stream/*', (r) => r.fulfill({ contentType: 'audio/wav', body: signal.buffer }))
+  await btn(p, 'Settings').click()
+  await btn(p, 'Radio').click()
+  await btn(p, 'Tokyo').click()
+  await expect(p.locator('.radio-location')).toContainText('2 stations')
+  await p.keyboard.press('Escape')
   await tab(p, 'Jam')
   await tool(p, 'Tape')
   await btn(p, 'Route radio to Tape').click()
-  await expect(p.locator('.radio-tuner')).toContainText('Midnight keys')
+  await expect(p.locator('.radio-tuner')).toContainText('Station A')
   await btn(p, 'Show input dials').click()
   await btn(p, 'Seek next').click()
-  await expect(p.locator('.radio-tuner')).toContainText('Metal shop')
+  await expect(p.locator('.radio-tuner')).toContainText('Station B')
+  await expect(p.locator('.radio-signal')).toContainText('Live')
   await btn(p, 'Overdub T1').click()
   await expect(btn(p, 'End overdub')).toBeVisible()
   await p.waitForTimeout(1210)
   await btn(p, 'End overdub').click()
-  await btn(p, 'Stop practice radio').click()
+  await btn(p, 'Stop world radio').click()
   await expect(p.locator('.tape-input-live')).toHaveCount(0)
   await expect(p.locator('.take-region')).toHaveCount(1)
   await btn(p, 'Files & backup').click()

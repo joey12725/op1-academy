@@ -23,7 +23,6 @@ import {
 import { useMachine } from '../instrument/machine'
 import { useRadio } from '../lib/radio'
 import { RadioTuner } from '../components/RadioTuner'
-import { ChooseRadio } from '../components/RadioSettings'
 import { engine } from '../audio/engine'
 import { captureError, useCapture } from '../audio/record'
 import { decode, wave } from '../audio/files'
@@ -634,7 +633,13 @@ export function TapeLab() {
                   <button
                     aria-pressed={!!external}
                     className={'chip ' + (external ? 'on' : '')}
-                    onClick={() => (audioId ? toggleTapeInput() : panel('connect'))}
+                    onClick={() =>
+                      external || m.settings.input[0] === 1 || m.settings.input[0] === 4
+                        ? toggleTapeInput('panel')
+                        : audioId
+                          ? toggleTapeInput()
+                          : panel('sample')
+                    }
                   >
                     <Mic />
                     {opening ? 'Cancel input' : external ? 'Stop live input' : 'Route input to Tape'}
@@ -645,11 +650,15 @@ export function TapeLab() {
                     disabled={!!external || opening}
                     onClick={() => {
                       stopSpeech()
+                      if (!band) {
+                        panel('radio-settings')
+                        return
+                      }
                       void toggleTapeInput(true)
                     }}
                   >
                     <Radio />
-                    {radio ? (band ? 'Stop world radio' : 'Stop practice radio') : 'Route radio to Tape'}
+                    {radio ? 'Stop world radio' : 'Route radio to Tape'}
                   </button>
                   <button
                     className="chip"
@@ -667,7 +676,13 @@ export function TapeLab() {
                 {radio ? (
                   <RadioTuner tape listening locked={s.recording} />
                 ) : (
-                  <ChooseRadio disabled={s.recording || opening} />
+                  <button
+                    className="text-link"
+                    disabled={s.recording || opening}
+                    onClick={() => panel('radio-settings')}
+                  >
+                    {band ? band.place.name + ' · Radio settings' : 'Settings → Radio'}
+                  </button>
                 )}
                 <p className="micro">
                   Recording adds to what is already on a track. With Loop on, Lift and Copy use the marked

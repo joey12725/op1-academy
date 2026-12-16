@@ -51,7 +51,7 @@ describe('green radio encoder', () => {
     expect(seekOnDial(50, 1, b)).toEqual({ bank: 0, index: 0 })
     expect(seekOnDial(0, -1, a)).toEqual({ bank: 1, index: 50 })
     expect(seekOnDial(50, -1, b)).toEqual({ bank: 0, index: 99 })
-    expect(seekOnDial(20, 1, { bank: 0 })).toEqual({ bank: 0, index: 29 })
+    expect(seekOnDial(20, 1, { bank: 0 })).toEqual({ bank: 0, index: 20 })
   })
 })
 

@@ -1,10 +1,10 @@
 import { ChevronLeft, ChevronRight, RefreshCw, Square, Volume2 } from 'lucide-react'
 import { memo } from 'react'
-import { radioFrequency, reception, receptionAt } from '../audio/radio'
+import { radioFrequency, receptionAt } from '../audio/radio'
 import { bandSize } from '../audio/radioDial.mjs'
 import { radioBand, stationPosition, useRadio, type RadioDial } from '../lib/radio'
 import { useMachine } from '../instrument/machine'
-import { ChooseRadio, setDial } from './RadioSettings'
+import { setDial } from './RadioSettings'
 
 // Tape updates the playhead many times per second. Keep the directory
 // stable while recording or dragging green, even with six full dials.
@@ -35,7 +35,8 @@ export function RadioTuner({
   const frequency = m.settings.input[1]
   const { dial, band, state, retry, bank } = useRadio()
   const station = band && receptionAt(frequency, band).nearest
-  const name = station?.name ?? reception(frequency).name
+  if (!station || !band || !dial) return <p className="micro">Choose a location in Settings → Radio.</p>
+  const name = station.name
   const status = listening && state?.id === station?.id ? state : undefined
   const change = (n: number) => {
     m.settings.input[1] = n
@@ -47,8 +48,7 @@ export function RadioTuner({
   }
   return (
     <div className="radio-tuner stack">
-      <ChooseRadio disabled={locked} />
-      <div className={band ? 'radio-face' : 'stack'}>
+      <div className="radio-face">
         <div className="between wrap">
           <span className="mono">
             {radioFrequency(frequency)} MHz{station ? ' · virtual' : ' · ' + name}
@@ -98,7 +98,7 @@ export function RadioTuner({
             </div>
           )}
           <input
-            aria-label={tape ? 'Tape radio tuning' : band ? 'World radio tuning' : 'Practice radio tuning'}
+            aria-label={tape ? 'Tape radio tuning' : 'World radio tuning'}
             aria-valuetext={radioFrequency(frequency) + ' megahertz · ' + name}
             type="range"
             min="0"
@@ -165,7 +165,7 @@ export function RadioTuner({
               const next = stationPosition(dial, e.target.value)
               if (!next) return
               if (next.bank === bank) change(next.index)
-              else setDial(dial, next.bank, true, next.index)
+              else setDial(dial, next.bank, next.index)
             }}
           >
             <Stations dial={dial} />
@@ -173,9 +173,7 @@ export function RadioTuner({
         </label>
       )}
       <p className="micro">
-        {band
-          ? 'Sweep with green or press it to seek across dials. Wait for Live before recording. '
-          : 'Five original loops simulate FM reception locally. Turn green to tune. Press it to seek. '}
+        Sweep with green or press it to seek. Wait for Live before recording.{' '}
         {tape
           ? 'Tap Overdub on an empty track. Stop after one bar.'
           : 'Sample a short sound near the edge of a station.'}

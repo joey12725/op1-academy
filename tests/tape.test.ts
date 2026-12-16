@@ -45,6 +45,31 @@ describe('Tape regions and audio', () => {
     expect(end).toBeCloseTo(a.length / rate, 6)
     expect(difference(a, extractTrack(t.snapshot(), 0, 0, end))).toBeLessThan(0.00001)
   })
+  it('the ear records the other tracks without feeding the selected track back into itself', () => {
+    const t = new Tape(8000),
+      signal = input(800)
+    t.control({ set: { track: 0, playing: true, recording: true } })
+    render(t, 800, signal)
+    t.control({ set: { playing: false } })
+    const read = (track: number) => extractTrack(t.snapshot(), track, 0, 0.1)
+    t.control({ earGain: 1 })
+    for (const n of [1, 2]) {
+      t.control({ set: { track: 1, position: 0, playing: true, recording: true } })
+      render(t, 800)
+      t.control({ set: { playing: false } })
+      expect(
+        difference(
+          read(1),
+          signal.map((x) => x * Math.SQRT1_2 * n),
+        ),
+      ).toBeLessThan(0.00001)
+    }
+    t.control({ earGain: 0 })
+    t.control({ set: { track: 2, position: 0, playing: true, recording: true } })
+    render(t, 800)
+    t.control({ set: { playing: false } })
+    expect(read(2).some((x) => x !== 0)).toBe(false)
+  })
   it('layers new audio through several repeats without changing loop length', () => {
     const t = new Tape(44100)
     const data = input(4410)

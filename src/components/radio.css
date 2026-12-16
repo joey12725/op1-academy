@@ -192,3 +192,34 @@
 .radio-location {
   overflow-wrap: anywhere;
 }
+.settings-tabs.segmented {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.sampler-settings.stack,
+.line-source.stack {
+  gap: 12px;
+  min-width: 0;
+}
+.sampler-settings :is(h3, h4) {
+  margin: 0;
+}
+.sampler-settings :is(select, input, .radio-location > div) {
+  min-width: 0;
+  max-width: 100%;
+}
+.sampler-settings .radio-location strong {
+  overflow-wrap: anywhere;
+}
+.sampler-settings .micro {
+  line-height: 1.5;
+}
+.sampler-settings .field > input:not([type='checkbox']) {
+  width: 100%;
+}
+.sampler-settings .line-source .tool-inset {
+  padding: 14px;
+}
+.sampler-settings .line-source .stack {
+  min-width: 0;
+}

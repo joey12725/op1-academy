@@ -18,7 +18,8 @@ import { Course } from './components/Course'
 import { MyTakes, ReviewDialog, CameraDialog, RecordingBar } from './components/Takes'
 import { Logo } from './components/Icons'
 import { useRadio } from './lib/radio'
-import { closeTapeInput, useDevices, toggleTapeInput } from './lib/devices'
+import { listenToSampler, closeSampler } from './lib/samplerInput'
+import { closeTapeInput, portName, useDevices, toggleTapeInput } from './lib/devices'
 import { AttachDialog } from './components/Attach'
 import { machine, useMidi } from './instrument/machine'
 import { useCapture } from './audio/record'
@@ -120,6 +121,7 @@ function Overlays() {
   const c = useCapture()
   const tapeInput = useDevices((s) => s.tapeStream)
   const tapeRadio = useDevices((s) => s.radio)
+  const port = useDevices((s) => s.tapeSource)
   const isClip = c.options?.guide === 'Camera clip' || c.options?.guide === 'Astra sample'
   useEffect(() => {
     if (!c.preview || !['Astra sample', 'Camera clip', 'Hand check'].includes(c.preview.meta.guide)) return
@@ -153,6 +155,8 @@ function Overlays() {
           <span className="red-dot" />
           {tapeRadio ? (
             <TapeRadioStatus />
+          ) : port === 1 || port === 4 ? (
+            portName(port) + ' → Tape'
           ) : simulationName(tapeInput) ? (
             simulationName(tapeInput) + ' → Tape'
           ) : (
@@ -223,6 +227,7 @@ export function App() {
   useEffect(() => {
     const cleanup = setupGlobalKeys()
     const forget = rememberTurns()
+    const sampler = listenToSampler()
     machine.canRemote = () => {
       const state = useUI.getState()
       return (
@@ -233,7 +238,7 @@ export function App() {
       )
     }
     const stop = () => {
-      if (useDevices.getState().radio || simulationName(useDevices.getState().tapeStream)) closeTapeInput()
+      if (useDevices.getState().opening || useDevices.getState().tapeStream) closeTapeInput()
       recentKeys.clear()
       stopSpeech()
       document.querySelectorAll<HTMLMediaElement>('audio,video').forEach((e) => e.pause())
@@ -241,11 +246,11 @@ export function App() {
     window.addEventListener('stop-players', stop)
     const hide = () => {
       if (document.hidden) {
+        closeSampler()
         if (machine.splitOutput) machine.setSplitOutput(false)
         recentKeys.clear()
         recentTurn.clear()
-        if (useDevices.getState().radio || simulationName(useDevices.getState().tapeStream))
-          closeTapeInput()
+        if (useDevices.getState().opening || useDevices.getState().tapeStream) closeTapeInput()
       }
     }
     document.addEventListener('visibilitychange', hide)
@@ -259,20 +264,8 @@ export function App() {
     window.addEventListener('stop-players', stopAlbum)
     machine.onMedia = (id) => {
       if (id === 'audioInput') {
-        if (useDevices.getState().tapeStream || useDevices.getState().opening) closeTapeInput()
-        else if (machine.settings.input[0] === 3) void toggleTapeInput(true)
-        else if (machine.settings.input[0] === 4) {
-          if (useUI.getState().page !== 'jam' || useUI.getState().jam !== 'tape')
-            navigate('jam', { jam: 'tape' })
-          requestAnimationFrame(() => {
-            const bounce = document.querySelector<HTMLDetailsElement>('.tape-bounce')
-            if (bounce) {
-              bounce.open = true
-              bounce.scrollIntoView({ block: 'center' })
-            }
-          })
-          notify('Output to input · Choose a free track to combine one loop.')
-        } else panel('connect')
+        stopSpeech()
+        void toggleTapeInput('panel')
       } else if (id === 'album') void recordAlbum()
       else if (id === 'playAlbum') void playAlbum()
       else if (id === 'stopAlbum') stopAlbum()
@@ -292,6 +285,8 @@ export function App() {
       machine.canRemote = () => false
       cleanup()
       forget()
+      sampler()
+      machine.onMedia = undefined
       unsub()
       window.removeEventListener('stop-players', stopAlbum)
       stopAlbum()

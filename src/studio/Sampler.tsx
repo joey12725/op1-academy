@@ -10,14 +10,20 @@ import {
   Scissors,
   Square,
 } from 'lucide-react'
-import { fileTypes, Level, SourcePicker } from '../components/Attach'
-import { useCapture, getTake, openInput, captureError, stopTracks } from '../audio/record'
-import { sampleInput, type SampleProgress } from '../audio/sampleInput'
-import { simulatedInput, triggerSimulation } from '../audio/simulatedInput'
-import { thresholdDb } from '../audio/sampling'
-import { reception, seekStation } from '../audio/radio'
-import { useRadio, radioName } from '../lib/radio'
-import { RadioTuner } from '../components/RadioTuner'
+import { fileTypes, Level } from '../components/Attach'
+import { useCapture, getTake, captureError } from '../audio/record'
+import {
+  studioSample,
+  stopSample,
+  startSampleNow,
+  useSampling,
+  closeSampler,
+  monitorStudio,
+  closeStudio,
+} from '../lib/samplerInput'
+import { useRadio } from '../lib/radio'
+import { useAux } from '../audio/auxiliary'
+import { inputNames } from '../instrument/inputSources'
 import { engine } from '../audio/engine'
 import { prepareSample } from '../audio/samplePatch'
 import { resample44100, samplePatch, patchName } from '../audio/aiff'
@@ -28,9 +34,8 @@ import type { Slice, Patch } from '../instrument/patches'
 import { clamp, LOW, keyIndex, shortcutKeys, type Voice } from '../lib/music'
 import { useNoteNames } from '../instrument/noteNames'
 import { useBook } from '../lib/progress'
-import { useDevices, receiveRadio } from '../lib/devices'
+import { portName } from '../lib/devices'
 import { useUI, ui, panel, showRecipe, notify, navigate } from '../lib/ui'
-import { stopSpeech, quietForMusic } from '../lib/teacher'
 import { download } from '../lib/storage'
 import { jumpTo, backToLesson } from './state'
 import { lessonById } from '../course/course'
@@ -371,7 +376,7 @@ function SampleEditor({ buf }: { buf: AudioBuffer }) {
   )
 }
 
-export function Sampler() {
+export function Sampler({ settings = false }: { settings?: boolean }) {
   const m = useMachine(),
     cap = useCapture()
   const diskSample = useUI((s) => s.diskSample)
@@ -381,12 +386,16 @@ export function Sampler() {
   useEffect(() => {
     if (diskSample?.kind) setKind(diskSample.kind)
   }, [diskSample])
-  const audioId = useBook((s) => s.preferences.audioId)
-  const samplerPort = useDevices((s) => s.samplerPort)
-  const [which, , threshold, gain] = m.settings.input
-  const selectedSource =
-    which === 3 ? 'practice-radio' : which === 4 ? '' : samplerPort || audioId || 'default'
-  const [source, setSource] = useState(selectedSource)
+  const which = m.settings.input[0]
+  const sample = useSampling()
+  const { mode, stream, meter } = sample
+  const recording = mode === 'recording',
+    armed = mode === 'armed',
+    locked = recording || armed
+  const radio = which === 3
+  const { band, state: broadcast } = useRadio()
+  const auxRevision = useAux((s) => s.revision)
+  const tuning = radio && (!band || broadcast?.phase !== 'live')
   const [editing, editPatch] = useState<Patch>()
   const [slot, setSlot] = useState(() => {
     if (study) {
@@ -395,22 +404,20 @@ export function Sampler() {
     }
     return m.patch.source ? m.settings.slot[m.kind] : 7
   })
-  const [issue, setIssue] = useState('')
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [recording, setRecording] = useState(false)
-  const [stream, setStream] = useState<MediaStream>()
+  const [failure, setIssue] = useState('')
+  const [result, setMessage] = useState('')
+  const [saving, setBusy] = useState(false)
+  const issue = failure || sample.issue,
+    message = result || sample.message
+  const busy = saving || mode === 'opening' || mode === 'loading'
   const takes = useBook((s) => s.takes)
   const [crop, setCrop] = useState<{ name: string; data: DecodedClip; range: Crop }>()
   const file = useRef<HTMLInputElement>(null)
-  const ticket = useRef(0)
-  const rec = useRef<Awaited<ReturnType<typeof sampleInput>> | undefined>(undefined)
-  const owned = useRef<MediaStream | undefined>(undefined)
   const drum = kind === 'drum',
     seconds = drum ? 12 : 6
   const buffer = m.patch.engine === 'Drum' || m.patch.engine === 'Sampler' ? engine.sample : undefined
   const install = async (blob: Blob, name: string, whole = false, select = false) => {
-    off()
+    closeSampler()
     setBusy(true)
     setIssue('')
     setMessage('')
@@ -446,173 +453,19 @@ export function Sampler() {
       setBusy(false)
     }
   }
-  const [meter, level] = useState<SampleProgress>()
-  const [armed, arm] = useState(false)
-  const [listening, listen] = useState(false)
-  const monitor = useRef<ReturnType<typeof receiveRadio> | undefined>(undefined)
-  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const gate = useRef<((id: string) => void) | undefined>(undefined)
-  const radio = source === 'practice-radio'
-  const { band, state: broadcast } = useRadio()
-  const tuning = !!(radio && band && (!listening || broadcast?.phase !== 'live'))
-  const off = () => {
-    monitor.current?.stop()
-    monitor.current = undefined
-    listen(false)
-  }
-  const on = () => {
-    stopSpeech()
-    if (!monitor.current) monitor.current = receiveRadio(true, cancel)
-    listen(true)
-    return monitor.current.stream
-  }
-  const disarm = () => {
-    clearTimeout(pending.current)
-    if (m.sampleTrigger === gate.current) m.sampleTrigger = undefined
-    gate.current = undefined
-    arm(false)
-  }
-  const close = () => {
-    disarm()
-    rec.current?.cancel()
-    rec.current = undefined
-    stopTracks(owned.current)
-    owned.current = undefined
-    setStream(undefined)
-    setRecording(false)
-    off()
-    level(undefined)
-  }
-  const stop = () => {
-    if (!rec.current) return
-    setBusy(true)
-    rec.current.stop()
-  }
-  const cancel = () => {
-    ticket.current++
-    close()
-    setBusy(false)
-  }
   useEffect(() => {
-    window.addEventListener('stop-players', cancel)
-    return () => {
-      window.removeEventListener('stop-players', cancel)
-      cancel()
-    }
-  }, [])
-  useEffect(() => {
-    rec.current?.set(gain, threshold)
-  }, [gain, threshold])
-  useEffect(() => {
-    if (recording || busy || selectedSource === source) return
-    // Never let a previously armed microphone fire after switching inputs in Connect.
-    if (armed) cancel()
-    if (radio) off()
-    setSource(selectedSource)
-  }, [selectedSource, source, recording, busy, armed])
-  const choose = (s: string) => {
-    off()
-    if (s && s !== 'practice-radio') useDevices.setState({ samplerPort: s })
-    setSource(s)
-    const n = s === 'practice-radio' ? 3 : s === '' ? 4 : s === 'default' ? Number(m.lineIn) : 2
-    if (n === 3 && !band && m.settings.input[0] !== 3 && reception(m.settings.input[1]).signal < 0.08)
-      m.settings.input[1] = seekStation(m.settings.input[1])
-    m.settings.input[0] = n
-    if (n === 3 || m.page === 'input') {
-      m.inputFromTape = undefined
-      m.page = 'input'
-    }
-    m.changed()
-  }
-  const record = async (hold: boolean) => {
-    const n = ++ticket.current
-    stopSpeech()
-    const ctx = engine.start()
-    setBusy(true)
+    if (!diskSample && !m.patch.source && !crop && !cap.busy && !settings && !useUI.getState().modal)
+      monitorStudio()
+    return closeStudio
+  }, [which, auxRevision, !!band, settings])
+  const record = (hold: boolean) => {
     setIssue('')
     setMessage('')
-    try {
-      const external = !!source && !radio
-      const s = radio ? on() : external ? await openInput(source, 'armed') : engine.stream
-      if (ticket.current !== n) {
-        if (external) stopTracks(s)
-        return
-      }
-      if (external) owned.current = s
-      setStream(s)
-      const ctrl = await sampleInput(ctx, s, seconds, level, (audio) => {
-        if (n !== ticket.current) return
-        const name = radio
-          ? radioName(m.settings.input[1])
-          : (simulatedInput(source)?.name ?? (source ? 'Found sound' : 'Resample'))
-        close()
-        if (audio instanceof Error) {
-          setIssue(audio.message)
-          setBusy(false)
-        } else void install(audio, name)
-      })
-      if (n !== ticket.current) {
-        ctrl.cancel()
-        return
-      }
-      rec.current = ctrl
-      if (external)
-        s.getAudioTracks().forEach((track) => {
-          track.onended = () => {
-            if (n === ticket.current) {
-              cancel()
-              setIssue('Audio input disconnected.')
-            }
-          }
-        })
-      const start = () => {
-        disarm()
-        ctrl.start(m.settings.input[3], m.settings.input[2])
-        triggerSimulation(s)
-        setRecording(true)
-      }
-      if (hold) {
-        arm(true)
-        gate.current = (id) => {
-          const live = useRadio.getState()
-          if (radio && live.band && live.state?.phase !== 'live') {
-            m.flash('Wait for a live signal')
-            return
-          }
-          m.onSampleRelease(id, () => {
-            if (ctrl === rec.current) stop()
-          })
-          start()
-        }
-        m.sampleTrigger = gate.current
-        pending.current = setTimeout(() => {
-          if (n === ticket.current) {
-            cancel()
-            setIssue('No key pressed for 30 seconds. The input has closed.')
-          }
-        }, 30000)
-      } else start()
-    } catch (e) {
-      if (n === ticket.current) {
-        setIssue(captureError(e))
-        close()
-      }
-    } finally {
-      if (n === ticket.current) setBusy(false)
-    }
+    studioSample(kind, slot, hold)
   }
-  const locked = recording || armed
   const target = m.settings.bank[kind][slot]
   const editingThis = m.kind === kind && m.patch === target && (m.patch.source || editing === m.patch)
   const editable = target.engine === (drum ? 'Drum' : 'Sampler')
-  useEffect(() => {
-    quietForMusic('sampler', locked || listening)
-    return () => quietForMusic('sampler', false)
-  }, [locked, listening])
-  const gainControl = (index: number, v: number) => {
-    m.settings.input[index] = v
-    m.changed()
-  }
   return (
     <div className="stack sampler">
       <div className="between wrap">
@@ -717,45 +570,45 @@ export function Sampler() {
           </>
         ) : (
           <>
-            <SourcePicker value={source} onChange={choose} disabled={busy || locked} radio />
+            <div className="between wrap small">
+              <strong>
+                {inputNames[which]} · {portName(which)}
+              </strong>
+              {!settings && (
+                <button
+                  className="text-link"
+                  disabled={busy || locked}
+                  onClick={() => panel(radio && !band ? 'radio-settings' : 'sample')}
+                >
+                  Input settings
+                </button>
+              )}
+              {mode === 'monitor' && (
+                <button className="chip" onClick={closeStudio}>
+                  Stop input
+                </button>
+              )}
+              {mode === 'off' && !busy && (which === 1 || (radio && !!band)) && (
+                <button className="chip" onClick={monitorStudio}>
+                  Monitor input
+                </button>
+              )}
+            </div>
+            <p className="micro">
+              Shift + Mic opens the OP-1 input screen. Turn blue to choose the source, green to tune FM,
+              white for threshold and orange for gain.
+            </p>
             {radio && (
-              <RadioTuner
-                listening={listening}
-                locked={busy || locked}
-                toggle={() => (listening ? off() : on())}
-              />
+              <span className="micro" role="status">
+                {broadcast?.phase === 'live'
+                  ? 'Live'
+                  : broadcast?.phase === 'failed'
+                    ? 'No signal · press green to seek'
+                    : band
+                      ? 'Waiting for radio'
+                      : 'Choose a location in Settings → Radio.'}
+              </span>
             )}
-            <details className="sample-trigger">
-              <summary>Threshold & gain</summary>
-              <div className="slice-controls">
-                <label className="field">
-                  White · {threshold ? thresholdDb(threshold).toFixed(1) + ' dB' : 'trigger immediately'}
-                  <input
-                    type="range"
-                    aria-label="Sample threshold"
-                    min={0}
-                    max={99}
-                    value={threshold}
-                    onChange={(e) => gainControl(2, +e.target.value)}
-                  />
-                </label>
-                <label className="field">
-                  Orange · {Math.round((gain / 75) * 100)}%
-                  <input
-                    type="range"
-                    aria-label="Sample gain"
-                    min={0}
-                    max={99}
-                    value={gain}
-                    onChange={(e) => gainControl(3, +e.target.value)}
-                  />
-                </label>
-              </div>
-              <p className="micro">
-                Raise white just above room noise to wait for your first tap. Lower orange if loud hits
-                sound crunchy.
-              </p>
-            </details>
             {locked && <Level stream={stream} />}
             {armed && (
               <p className="small" role="status">
@@ -777,18 +630,7 @@ export function Sampler() {
               <button
                 className={'btn small ' + (recording ? 'danger' : 'ink')}
                 disabled={busy || cap.busy || (tuning && !recording)}
-                onClick={
-                  recording
-                    ? stop
-                    : armed
-                      ? () => {
-                          disarm()
-                          rec.current?.start(gain, threshold)
-                          triggerSimulation(owned.current)
-                          setRecording(true)
-                        }
-                      : () => record(false)
-                }
+                onClick={recording ? stopSample : armed ? startSampleNow : () => record(false)}
               >
                 {recording ? (
                   <>
@@ -802,19 +644,19 @@ export function Sampler() {
                       ? 'Start now'
                       : radio
                         ? 'Record radio'
-                        : source
+                        : which !== 4
                           ? 'Record sample'
                           : 'Resample OP-1'}
                   </>
                 )}
               </button>
-              {!locked && !!source && (
+              {!locked && which !== 4 && (
                 <button className="chip" disabled={busy || cap.busy || tuning} onClick={() => record(true)}>
                   Arm for key hold
                 </button>
               )}
               {locked ? (
-                <button className="chip" onClick={cancel}>
+                <button className="chip" onClick={() => closeSampler()}>
                   Cancel
                 </button>
               ) : (
@@ -869,11 +711,13 @@ export function Sampler() {
               )}
             </div>
             <p className="micro">
-              {radio
-                ? 'Radio uses no microphone.'
-                : source
-                  ? 'The input opens while armed or recording.'
-                  : 'Samples your virtual sound and Tape without the click. Play some notes or start Tape.'}{' '}
+              {which === 4
+                ? 'Samples the virtual keys and Tape without the click.'
+                : which === 1
+                  ? 'The red jack plays your saved loop.'
+                  : radio
+                    ? 'Radio uses no microphone.'
+                    : 'Audio opens when you arm or record.'}{' '}
               Long files open a trimmer. Save the destination slot in Sound before replacing it if you want
               to recall it later.
             </p>
@@ -930,7 +774,7 @@ export function Sampler() {
                 className="btn primary"
                 disabled={busy || locked}
                 onClick={() => {
-                  off()
+                  closeSampler()
                   const patch = structuredClone(m.patch)
                   if (kind === 'synth') patch.studyOctave = study.target.octave
                   backToLesson(2)

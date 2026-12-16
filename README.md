@@ -95,7 +95,8 @@ There are 18 core sessions and 36 deeper lessons. **Make an independent piece** 
 
 - **Instrument** — Rotate, zoom or switch to the top view. Toggle **Notes** instantly. If a lesson calls G♯ “A flat,” choose **Use flats** to see A♭ on the same key, in the practice lane and in the sequencer. The arrow beside **Hands** opens model, size, skin tone, opacity, labels and fingertip options. Study a move at quarter speed, step through a crossing and compare mistakes. Fingering is a suggestion.
 - **Studio** — Explore 11 synth engines, two drum engine types, seven effects, seven LFO types and six sequencers. Record to four virtual Tape tracks, mix, resample, export and compare takes.
-- **[World radio](docs/hardware.md#make-a-kit-from-the-radio)** — Pick a city or country in **Settings → Radio**. In **Jam → Sample**, select **World radio** and choose **Tune in**. Turn green to sweep through the stations or press it to seek. When the signal reads **Live**, sample a sound or route the broadcast to virtual Tape. Practice radio works offline.
+- **[Sampler and line in](docs/hardware.md#play-a-loop-into-the-red-jack)**. Load an MP3, a take or audio from a YouTube tab in **Settings → Sampler**. Pick a loop and use the OP-1's own Mic button, encoders and keys to sample it or send it to Tape.
+- **[World radio](docs/hardware.md#make-a-kit-from-the-radio)**. Pick a city or country in **Settings → Radio**. Press **Shift + Mic** on the instrument, turn blue to FM, then turn green to sweep or press it to seek. When you hear the station, hold a key to sample it.
 - **Practice** — Work on timing, scales, chords, ear training and 12 groove templates. Find keys without a time limit, then keep playing through misses and silent bars. Watch the prompts fade.
 - **Library** — Search hardware notes, play guided button combinations or try a creator workshop. A YouTube link or Takeout playlist CSV can become a personal practice prompt.
 - **My takes** — Keep and name recordings, compare two takes without seeing their names, and export a backup with your progress. To [move editable arrangements](docs/hardware.md#move-an-editable-arrangement-to-another-computer), opt in to sketches and their full source audio when you export. Download favorites before changing browsers, computers or ports.
@@ -116,7 +117,7 @@ To rehearse with real buttons, try [CTRL input](docs/hardware.md#use-the-op-1-to
 
 ## Scope and limits
 
-This is a teaching simulator of the original mini-USB model. The 3D body, graphics and synthesis are independently built. Browser audio, effects, controls, sensors, storage and edit behavior can differ from the hardware. No firmware or factory recordings are bundled. Practice radio uses locally generated sounds. Back up your physical Tape before editing.
+This is a teaching simulator of the original mini-USB model. The 3D body, graphics and synthesis are independently built. Browser audio, effects, controls, sensors, storage and edit behavior can differ from the hardware. No firmware or factory recordings are bundled. Back up your physical Tape before editing.
 
 WebGL 2 enables the skinned hands. A playable top view is available without it. Camera feedback uses selected timestamped stills and audio. For a tricky hand change, opt in to one closer look and replay that movement in slow motion beside the feedback. The app cannot verify finger identity or infer a physical tape state from MIDI. USB transfers, device timing and account eligibility depend on real equipment and providers. See [verification and known differences](docs/testing.md) before relying on a workflow.
 

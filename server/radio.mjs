@@ -6,8 +6,7 @@ import { radioAgent, relayStation, stationUrl } from './radioStream.mjs'
 
 const mirrors = ['de1', 'fi1', 'de2'].map((server) => 'https://' + server + '.api.radio-browser.info')
 const names = new Intl.DisplayNames(['en'], { type: 'region' })
-const unavailable = () =>
-  new PublicError(502, 'The radio directory didn’t respond. Try again or use Practice radio offline.')
+const unavailable = () => new PublicError(502, 'The radio directory didn’t respond. Try again in a moment.')
 async function read(url, max, signal, request, timeout) {
   const res = await request(url, {
     headers: { 'User-Agent': radioAgent, Accept: 'application/json' },
@@ -104,7 +103,7 @@ export async function places(body, signal, request = fetch) {
     if (results.length && !found.has(results[0].code)) results.push(country(results[0].code))
     return { places: results }
   } catch {
-    throw new PublicError(502, 'Place search is unavailable. Try a suggested city or use Practice radio.')
+    throw new PublicError(502, 'Place search is unavailable. Try a suggested city.')
   }
 }
 
@@ -267,10 +266,7 @@ export function radioService(request = fetch, relay = relayStation) {
         stations = stationList(rows.values(), input)
       }
       if (!stations.length)
-        throw new PublicError(
-          404,
-          'No compatible broadcasts here. Try another place or use Practice radio.',
-        )
+        throw new PublicError(404, 'No compatible broadcasts here. Try another city or country.')
       return { place: input.place, stations }
     },
     async tune(body, signal) {

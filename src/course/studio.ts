@@ -48,7 +48,7 @@ const tools: Partial<Record<RecipeId, StudyTool>> = {
     tool: 'sample',
     label: 'Radio kit',
     prompt:
-      'Tune Practice radio or a live station on World radio. Capture a few seconds and give two different noises their own keys.',
+      'Choose a location in Settings → Radio. Use Shift + Mic, blue to select FM, then green to tune. Capture a few seconds and give two different noises their own keys.',
   },
   layerSample: {
     tool: 'sample',

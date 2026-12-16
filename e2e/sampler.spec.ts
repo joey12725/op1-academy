@@ -45,29 +45,46 @@ test('trim a long take, export an edited kit and restore every slice boundary', 
   await p.setViewportSize({ width: 375, height: 800 })
   await noOverflow(p, 'kit')
 })
-test('seek a practice station, hold Z to sample audio, release and play the new sound', async ({
+test('load a loop once and sample it on the Drum panel after reload, with no dialog or mic', async ({
   ready: p,
 }) => {
   await p.addInitScript(() => {
-    window.navigator.mediaDevices.getUserMedia = async () => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      document.documentElement.dataset.unexpectedMic = 'yes'
       throw Error('No microphone allowed in this test')
     }
   })
-  await p.reload()
   await tab(p, 'Jam')
-  await tool(p, 'Sample')
-  await p.getByRole('combobox', { name: 'Record from', exact: true }).selectOption('practice-radio')
-  await btn(p, 'Tune in').click()
-  await btn(p, 'Seek next').click()
-  await expect(p.locator('.radio-tuner')).toContainText('Metal shop')
-  await btn(p, 'Arm for key hold').click()
-  await expect(btn(p, 'Start now')).toBeVisible()
+  await btn(p, 'Settings').click()
+  await btn(p, 'Sampler').click()
+  const pcm = Float32Array.from({ length: 8000 }, (_, i) => 0.35 * Math.sin((2 * Math.PI * 440 * i) / 8000))
+  await p.getByLabel('Load line-in audio file').setInputFiles({
+    name: 'Kitchen bell.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from(await wave([pcm], 8000).arrayBuffer()),
+  })
+  await btn(p, 'Use loop').click()
+  await expect(p.locator('.line-source .success')).toContainText('Connected')
+  await p.keyboard.press('Escape')
+  await p.reload()
+  const tap = (id: string) => btn(p, 'Instrument ' + id).evaluate((b) => (b as HTMLButtonElement).click())
+  await tap('Drum')
+  await tap('Mic / input')
+  await expect(p.locator('.scene-info')).toContainText('Hold a key to sample')
+  await expect(p.locator('dialog[open]')).toHaveCount(0)
+  await p.waitForTimeout(1200)
   await p.keyboard.down('z')
-  await expect(btn(p, 'Stop & load')).toBeVisible()
-  await p.waitForTimeout(670)
+  await expect(p.locator('.scene-info')).toContainText('Recording')
+  await p.waitForTimeout(370)
   await p.keyboard.up('z')
-  await expect(p.locator('.sample-editor')).toContainText('Metal shop')
-  await expect(btn(p, 'Tune in')).toBeVisible()
+  await expect(btn(p, 'Unplug line cable')).toHaveCount(0)
+  await tap('Mic / input')
+  await expect(p.locator('.scene-info')).toContainText('Kitchen bell')
+  await tap('Mic / input')
+  await expect(p.locator('dialog[open]')).toHaveCount(0)
+  await expect(p.locator('html')).not.toHaveAttribute('data-unexpected-mic', 'yes')
+  await tool(p, 'Sample')
+  await expect(p.locator('.sample-editor')).toContainText('Kitchen bell')
   const event = p.waitForEvent('download')
   await btn(p, 'Download sample').click()
   const file = await readFile(await (await event).path())
@@ -88,6 +105,10 @@ test('arming and cancelling the sampler closes the test microphone without savin
   const state = () =>
     p.evaluate(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks?.[0].readyState)
   await tab(p, 'Jam')
+  await btn(p, 'Settings').click()
+  await btn(p, 'Sampler').click()
+  await p.getByRole('combobox', { name: 'Input source', exact: true }).selectOption('0')
+  await p.keyboard.press('Escape')
   await tool(p, 'Sample')
   await btn(p, 'Arm for key hold').click()
   await expect(btn(p, 'Start now')).toBeVisible()

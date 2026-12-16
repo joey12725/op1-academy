@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
+import { loopSlice } from '../src/audio/auxiliary'
 import { SampleCapture } from '../src/audio/sampling'
-import { broadcast, reception, seekStation, stations } from '../src/audio/radio'
 import { lfoHz, modulationAmounts } from '../src/audio/modulation'
 import { newPatch } from '../src/instrument/patches'
 test('sampler waits for a hit, keeps its attack and stops on the sample limit', () => {
@@ -24,18 +24,7 @@ test('the sample trigger times out without overwriting the destination', () => {
   expect(rec.timeout).toBe(true)
   expect(rec.cursor).toBe(0)
 })
-test('practice stations are audible, distinct and searchable in a circle', () => {
-  expect(seekStation(99)).toBe(stations[0].index)
-  const fingerprints = new Set<string>()
-  for (let i = -1; i < stations.length; i++) {
-    const pcm = broadcast(i)
-    expect(pcm.every(Number.isFinite)).toBeTruthy()
-    expect(pcm.some((x) => x > 0.1)).toBe(true)
-    fingerprints.add(pcm.filter((_, i) => !(i % 1171)).join())
-    if (i >= 0) expect(reception(stations[i].index).signal).toBe(1)
-  }
-  expect(fingerprints.size).toBe(stations.length + 1)
-})
+
 test('clocked modulation and bender use the chosen controls', () => {
   const p = newPatch('FM')
   p.cycle = 0.5
@@ -45,4 +34,14 @@ test('clocked modulation and bender use the chosen controls', () => {
   p.lfo = 'Bender'
   expect(modulationAmounts(p, [33, 99, 0, 50])).toEqual([0, 0, 0, 0])
   expect(modulationAmounts(p, [33, 99, 99, 50])[1]).toBeCloseTo(0.83)
+})
+
+test('line loops use only the selected audio and reject a silent browser tab', () => {
+  const data = { rate: 8000, mono: new Float32Array(24000) }
+  data.mono.fill(0.2, 8000, 16000)
+  const cut = loopSlice(data, { start: 1, end: 2 })
+  expect(cut.mono).toHaveLength(8000)
+  expect(cut.mono.every((v) => v > 0.1)).toBe(true)
+  expect(() => loopSlice(data, { start: 0, end: 1 })).toThrow(/silent/)
+  expect(() => loopSlice(data, { start: 1, end: 1.01 })).toThrow(/short/)
 })

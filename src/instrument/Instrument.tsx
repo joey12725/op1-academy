@@ -785,7 +785,7 @@ export function Instrument({
           {!m.ctrl && !m.browser && !guide.move && !rehearsal && m.page === 'input' && (
             <button
               className="mini-link"
-              title="Simulate the red input jack. Audio routing is set in Connect."
+              title="Plug in the line loop from Settings → Sampler, or unplug to select the microphone."
               aria-pressed={m.lineIn}
               onClick={() => m.toggleJack()}
             >
@@ -842,6 +842,7 @@ export function Instrument({
               {rehearsal?.title ||
                 tip ||
                 m.message ||
+                (m.page === 'input' && m.inputStatus) ||
                 (guide.hide ? 'Playing by ear' : flat ? 'Top view' : 'Drag background to rotate')}
             </span>
           )}

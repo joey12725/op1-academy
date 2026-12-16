@@ -403,7 +403,7 @@ export class Engine {
       },
     }
   }
-  connectInput(stream?: MediaStream, level = 1, listen = false) {
+  connectInput(stream?: MediaStream, level = 1, listen = false, toTape = true) {
     clearInterval(this.inputMeter)
     if (this.inputNode && this.inputGain) disconnectInput(this.inputNode, this.inputGain)
     this.inputNode = undefined
@@ -415,10 +415,13 @@ export class Engine {
     if (stream) {
       const c = this.start()
       this.inputNode = inputBus(c, stream)
-      this.inputGain = gain(c, this.tapeInput, level)
+      this.inputGain = c.createGain()
+      this.inputGain.gain.value = level
+      if (toTape) this.inputGain.connect(this.tapeInput)
       this.inputNode.connect(this.inputGain)
-      // Only the internal radio bus is safe to monitor without a separate loopback check.
-      if (listen) this.inputGain.connect(this.monitor)
+      // Monitor local sources only. Sampler audition bypasses the record head and
+      // the resampling bus, so listening never adds the source to an overdub.
+      if (listen) this.inputGain.connect(toTape ? this.monitor : this.listeningBus)
       this.inputTap = c.createAnalyser()
       this.inputTap.fftSize = 512
       this.inputGain.connect(this.inputTap)

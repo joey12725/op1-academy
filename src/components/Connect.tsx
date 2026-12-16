@@ -495,10 +495,7 @@ function InputSetup() {
         'Music and sampling',
         (v) => {
           closeTapeInput()
-          machine.settings.input[0] = !v ? 4 : v === 'default' ? Number(machine.lineIn) : 2
-          useDevices.setState({ samplerPort: undefined })
           prefs({ audioId: v })
-          machine.changed()
         },
         true,
       )}

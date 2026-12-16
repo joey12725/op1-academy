@@ -73,6 +73,8 @@ export type Reel = { state: TapeState; rate: number; data: Track[] }
 export type Edit =
   'lift' | 'liftAll' | 'drop' | 'split' | 'join' | 'clear' | 'slide' | 'undo' | 'copy' | 'copyAll'
 export type TapeMessage = {
+  // The ear icon routes other audible tracks to the record head. Never persist a live input.
+  earGain?: number
   order?: number
   sound?: SoundMemory
   readMemory?: 6 | 12
@@ -195,6 +197,7 @@ export function cutRegion(segments: Region[], start: number, end: number) {
   )
 }
 export class Tape {
+  private earGain = 0
   state = tapeState()
   data: Track[] = [new Map(), new Map(), new Map(), new Map()]
   clipboard: Clip[] = []
@@ -419,6 +422,7 @@ export class Tape {
     }
   }
   control(m: TapeMessage) {
+    if (m.earGain !== undefined) this.earGain = clamp(m.earGain, 0, 2)
     const s = this.state
     s.message = ''
     if (m.print) {
@@ -716,18 +720,25 @@ export class Tape {
         : frame
       const k = Math.floor(index),
         f = index - k
-      if (left && right && !s.break)
+      let otherTracks = 0
+      if (((left && right) || (this.earGain && s.recording)) && !s.break)
         for (let t = 0; t < 4; t++) {
           if (s.bouncing && t === s.track) continue
           const v = this.read(t, k) * (1 - f) + this.read(t, k + 1) * f
-          left[i] += v * l[t]
-          right[i] += v * r[t]
-          s.peaks[t] = Math.max(s.peaks[t], Math.abs(v) * levels[t])
+          if (left && right) {
+            left[i] += v * l[t]
+            right[i] += v * r[t]
+            s.peaks[t] = Math.max(s.peaks[t], Math.abs(v) * levels[t])
+          }
+          if (this.earGain && t !== s.track) otherTracks += v * (l[t] + r[t]) * 0.5
         }
       if (s.recording) {
         // A single pass of the audible track sum before the master insert.
         // The destination never feeds its own output back into the recording.
-        const signal = s.bouncing && left && right ? (left[i] + right[i]) * 0.5 : (input?.[i] ?? 0)
+        const signal =
+          s.bouncing && left && right
+            ? (left[i] + right[i]) * 0.5
+            : (input?.[i] ?? 0) + this.earGain * otherTracks
         const x = (signal * s.level) / 80,
           idx = Math.floor(frame)
         const n = this.writeCursor === null ? 1 : Math.abs(idx - this.writeCursor)

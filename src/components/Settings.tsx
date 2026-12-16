@@ -21,6 +21,7 @@ import { useCapture } from '../audio/record'
 import { DialogBox, Toggle } from './Controls'
 import { Astra } from './Icons'
 
+import { SamplerSettings } from './SamplerSettings'
 import { RadioSettings } from './RadioSettings'
 import { FactoryLibrary } from './FactoryLibrary'
 const usage = 'https://chatgpt.com/settings/usage'
@@ -62,13 +63,31 @@ function InstalledBuild() {
     </p>
   ) : null
 }
-export function Settings() {
+export function Settings({ section = 0 }: { section?: number }) {
+  const [tab, setTab] = useState(section)
   const t = useTutor(),
     cfg = t.config
   return (
     <DialogBox title="Settings" sub="OP1 Academy">
-      {cfg ? (
-        <SettingsBody c={cfg} />
+      <div className="segmented settings-tabs">
+        {['Teacher', 'Voice', 'Practice', 'Radio', 'Sampler'].map((name, i) => (
+          <button
+            type="button"
+            key={name}
+            aria-pressed={tab === i}
+            className={tab === i ? 'selected' : ''}
+            onClick={() => setTab(i)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {tab === 3 ? (
+        <RadioSettings />
+      ) : tab === 4 ? (
+        <SamplerSettings radio={() => setTab(3)} />
+      ) : cfg ? (
+        <SettingsBody c={cfg} tab={tab} />
       ) : (
         <>
           <p>
@@ -85,8 +104,12 @@ export function Settings() {
     </DialogBox>
   )
 }
-function SettingsBody({ c }: { c: ProviderStatus }) {
-  const [tab, setTab] = useState(0)
+function SettingsBody({ c, tab }: { c: ProviderStatus; tab: number }) {
+  useEffect(() => {
+    setError('')
+    setSaved('')
+    setConfirm('')
+  }, [tab])
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(!c.hasKey)
   const [error, setError] = useState('')
@@ -182,25 +205,7 @@ function SettingsBody({ c }: { c: ProviderStatus }) {
     )
   return (
     <>
-      <div className="segmented settings-tabs">
-        {['Teacher', 'Voice', 'Practice', 'Radio'].map((s, i) => (
-          <button
-            key={s}
-            className={tab === i ? 'selected' : ''}
-            onClick={() => {
-              setTab(i)
-              setError('')
-              setSaved('')
-              setConfirm('')
-            }}
-          >
-            {s}
-          </button>
-        ))}
-      </div>
-      {tab === 3 ? (
-        <RadioSettings />
-      ) : tab === 0 ? (
+      {tab === 0 ? (
         <>
           <div className="teacher-id">
             <Astra />

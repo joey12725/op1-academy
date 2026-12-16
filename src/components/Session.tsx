@@ -1434,7 +1434,7 @@ function Study({
         {isCreate && l.project === 1 && (
           <button className="chip" onClick={() => panel('sample')}>
             <AudioLines />
-            Open sampler
+            Sampler settings
           </button>
         )}
       </Coach>

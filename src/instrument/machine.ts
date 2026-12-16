@@ -132,8 +132,7 @@ type Page =
   | 'input'
   | 'signal'
   | 'erase'
-type MediaAction =
-  'sample' | 'audioInput' | 'album' | 'playAlbum' | 'stopAlbum' | 'display' | 'connect' | 'files'
+type MediaAction = 'audioInput' | 'album' | 'playAlbum' | 'stopAlbum' | 'display' | 'connect' | 'files'
 export type PerformanceEvent = {
   duration?: number
   note: number
@@ -156,7 +155,7 @@ const init = () => ({
   sequences: { synth: newSequences('synth'), drum: newSequences('drum') },
   seqName: { synth: 'Endless' as SeqName, drum: 'Pattern' as SeqName },
   mix: defaultMix(),
-  input: [0, 20, 0, 75] as Quad,
+  input: [1, 20, 0, 75] as Quad,
   album: 0,
 })
 type Settings = ReturnType<typeof init>
@@ -231,10 +230,16 @@ class Machine {
   oneLoopArmed = false
   private recordingLoop = false
   inputEnabled = false
-  lineIn = this.settings.input[0] === 1
+  inputPending = false
+  inputStatus = ''
+  lineIn = this.settings.input[0] === 1 || (this.settings.input[0] > 1 && read('aux-cable.1', false))
+  setJack(connected: boolean) {
+    this.lineIn = connected
+    write('aux-cable.1', connected)
+    if (this.settings.input[0] < 2) this.settings.input[0] = Number(connected)
+  }
   toggleJack() {
-    this.lineIn = !this.lineIn
-    if (this.settings.input[0] < 2) this.settings.input[0] = Number(this.lineIn)
+    this.setJack(!this.lineIn)
     this.changed()
     this.flash(this.lineIn ? 'Line in · virtual cable' : 'Cable removed · mic')
   }
@@ -253,8 +258,12 @@ class Machine {
   seek(direction: 1 | -1 = 1) {
     const radio = useRadio.getState()
     const next = seekOnDial(this.settings.input[1], direction, radio)
+    if (!radio.band) {
+      this.flash('Set location · Settings / Radio')
+      return
+    }
     this.settings.input[1] = next.index
-    if (next.bank !== radio.bank) selectRadio(radio.dial, next.bank, true)
+    if (next.bank !== radio.bank) selectRadio(radio.dial, next.bank)
     this.changed()
   }
   recordingSample = false
@@ -536,6 +545,7 @@ class Machine {
       ...(this.shift ? ['shift'] : []),
       ...(this.browser ? [this.browser.button] : []),
       ...(this.seq.on ? ['seq'] : []),
+      ...(this.page === 'input' || this.inputEnabled || this.recordingSample ? ['mic'] : []),
       ...(this.tape.playing ? ['play'] : []),
       ...(this.tape.recording || this.tapeArmed ? ['rec'] : []),
       ...(this.page === 'tape'
@@ -1019,6 +1029,10 @@ class Machine {
     this.emit()
   }
   private waitingForRadio() {
+    if (this.inputPending) {
+      this.flash('Waiting for audio input')
+      return true
+    }
     if (!this.inputEnabled || this.settings.input[0] !== 3) return false
     const { band, state } = useRadio.getState()
     if (!band || state?.phase === 'live') return false
@@ -1223,7 +1237,10 @@ class Machine {
           else if (this.isTape || (this.page === 'input' && this.inputFromTape)) {
             if (this.page === 'input' && this.inputFromTape) this.page = this.inputFromTape
             this.onMedia?.('audioInput')
-          } else this.onMedia?.('sample')
+          } else if (this.page === 'input') {
+            this.page = this.kind
+            this.tab = 0
+          } else this.openInputPage()
           break
         case 'seq':
           if (this.shift) this.open('sequence', seqNames, this.seq.name, 'seq')
@@ -1468,7 +1485,8 @@ class Machine {
       if (i === 0) s.input[0] = turnInput(s.input[0], d, this.lineIn)
       else if (i === 1) s.input[1] = clamp99(Math.round(s.input[1] + d))
       else increase(s.input)
-      if (i === 3) engine.setInputGain(s.input[3] / 75)
+      if (i === 3)
+        engine.setInputGain((s.input[3] / 75) * (s.input[0] === 3 && this.inputEnabled ? 0.41 : 1))
     } else if (this.page === 'tools') {
       this.clockOffset = turnToolClock(this.time, i, d).getTime() - Date.now()
     } else if (this.page === 'com') {

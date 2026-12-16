@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { z } from 'zod'
 import { bandSize, dialSchema, placeSchema, stationSchema } from '../audio/radioDial.mjs'
-import { reception, receptionAt, seekStation } from '../audio/radio'
+import { receptionAt } from '../audio/radio'
 import { read, write } from './storage'
 
 export type RadioPlace = z.infer<typeof placeSchema>
@@ -28,7 +28,7 @@ export function stationPosition(dial: RadioDial, id: string) {
   return { bank, index: radioBand(dial, bank).stations[i % bandSize].index }
 }
 const settings = z
-  .object({ dial: dialSchema, bank: z.int().min(0).max(5), enabled: z.boolean() })
+  .object({ dial: dialSchema, bank: z.int().min(0).max(5) })
   .refine((v) => v.bank * bandSize < v.dial.stations.length)
 const key = 'world-radio.1'
 const initial = settings.safeParse(read(key, null)).data
@@ -43,12 +43,12 @@ type RadioSettings = {
 export const useRadio = create<RadioSettings>(() => ({
   dial: initial?.dial,
   bank: initial?.bank ?? 0,
-  band: initial?.enabled ? radioBand(initial.dial, initial.bank) : undefined,
+  band: initial ? radioBand(initial.dial, initial.bank) : undefined,
 }))
 
-export function selectRadio(dial: RadioDial | undefined, bank: number, enabled: boolean) {
-  const next = dial && settings.parse({ dial, bank, enabled })
-  const band = next?.enabled ? radioBand(next.dial, bank) : undefined
+export function selectRadio(dial: RadioDial | undefined, bank: number) {
+  const next = dial && settings.parse({ dial, bank })
+  const band = next ? radioBand(next.dial, bank) : undefined
   useRadio.setState({ dial: next?.dial, bank, band })
   return write(key, next ?? null)
 }
@@ -60,7 +60,7 @@ export function seekOnDial(
   direction: 1 | -1,
   { dial, bank, band }: Pick<RadioSettings, 'dial' | 'bank' | 'band'>,
 ) {
-  if (!band || !dial) return { bank, index: seekStation(n) }
+  if (!band || !dial) return { bank, index: n }
   const next =
     direction === -1 ? band.stations.findLast((s) => s.index < n) : band.stations.find((s) => s.index > n)
   if (next) return { bank, index: next.index }
@@ -71,5 +71,5 @@ export function seekOnDial(
 }
 export function radioName(n: number) {
   const band = useRadio.getState().band
-  return band ? receptionAt(n, band).nearest.name : reception(n).name
+  return band ? receptionAt(n, band).nearest.name : 'Set location in Settings → Radio'
 }

@@ -10,10 +10,10 @@ These steps use the virtual instrument in **Jam**. Save sounds and back up Tape 
 2. **Set a length.** Choose the tempo before recording. Open **Jam → Tape**, select T1 and choose **4 bars → Loop from this bar**. **Arm one loop** waits for a key or Play, records from the left marker once and stops at the right marker. You can hold a sequencer key past the end. This shortcut is an Academy aid. Ordinary Loop and Record keep overdubbing on each trip around.
 3. **Lay down the drums.** Pick a drum sound and Finger. Try a white key. When you like the pattern, arm one loop on T1 and hold that key. For a second rhythm halfway through, hold another white key with the first. Listen to the loop before moving on.
 4. **Add a bass part.** Switch to Synth and choose a low sound. Try Endless. Hold Shift and enter notes with the keys, using → for rests. Record the sequence onto T2. Give it a different effect and listen for space between the kick and bass.
-5. **Sample an object.** In **Jam → Sample**, choose **Drum · 12 s**, a spare sound slot and **Simulated · Kitchen kit** under **Record from**. Try **Hear test input**, then **Arm for key hold**. Hold any piano key for two seconds and release it. Tap the first four keys separately. Build a Pattern with the sounds you like and record it to T3. For a pitched sound, try **Synth · 6 s** and **Simulated · Glass note**.
+5. **Sample an object.** In **Settings → Sampler**, set the source to **Line in** and choose **Kitchen kit**. On the instrument, press Drum and choose a spare sampled kit. Press Mic. Hold a musical key through a few hits and release it. Play the first four keys separately. Build a Pattern with the sounds you like and record it to T3. For a pitched sound, try **Glass note** with a Synth Sampler slot.
 6. **Give it an ending.** Record a synth chord through Arpeggio on T4. Play all four tracks, take one away with Mute, then bring it back. Try holding 6 for a moment on Tape. Record your live mix in **Tape → Album**, then save your take. **Files & backup** exports an individual track or its loop as WAV or AIFF.
 
-**Connect OP-1 → Audio & camera → Music and sampling** also lets you try any of the three simulated signals. **Pulse · 120 BPM** gives four beats every two seconds. Try **Check level**, then turn on **Route input to virtual Tape** to print the signal to a track. Switch the route off when you finish and choose **Virtual OP-1** to record the simulator again. Choosing a test sound in Sample alone keeps the rest of the studio on your existing input. Test signals run locally without asking for microphone access. Spoken questions use a separate microphone.
+**Connect OP-1 → Audio & camera → Music and sampling** also lets you try any of the three simulated signals. **Pulse · 120 BPM** gives four beats every two seconds. Try **Check level**, then turn on **Route input to virtual Tape** to print the signal to a track. Switch the route off when you finish and choose **Virtual OP-1** to record the simulator again. Setting up a loop in Settings leaves your input for takes alone. Test signals run locally without asking for microphone access. Spoken questions use a separate microphone.
 
 ## Match your sound to the picture
 
@@ -144,18 +144,29 @@ On the other computer, choose **Open backup**. Check the listed sketches, then *
 
 **To sampler** waits for you to pick the slot. A complete drum patch can carry its 24 slice boundaries. A trimmed selection starts fresh. Choose **Review for Astra** to preview a mix of enabled parts, or **WAV** to save it. The loop and bar counts are estimates for study. Mixer levels, edits, effects, markers and tempo from a physical Tape are not reconstructed.
 
+## Play a loop into the red jack
+
+Set the source once in **Settings → Sampler**. **Kitchen kit** and **Glass note** work offline. You can load an MP3 or other supported audio file, choose a saved take, or record audio from a playing browser tab.
+
+1. For YouTube, select **YouTube or tab**, paste a link and open the video. You can also use a tab you already have open. Play the part you want, return to Academy and choose **Capture tab audio**. In a desktop browser with tab sound sharing, select the playing tab and turn on **Share tab audio**. Leave the settings open and choose **Stop & trim** when you have the sound. The browser asks to share the tab. Academy keeps only the audio.
+2. Drag the edges of the waveform or type the start and end. Preview it, name it and choose **Use loop**. Up to ten minutes stay in this browser. That loop is now plugged into the red line jack. Changing it leaves existing sampler slots untouched. **Remove** deletes the saved input loop.
+3. Press **Drum** and choose a spare sampled kit, or **Synth** and choose a spare **Sampler** slot. If necessary, use **Shift + T1**, turn blue and confirm with **T1**. Press **Mic**. Your line input plays on repeat. White sets the trigger threshold and orange sets gain. Hold a musical key while the bit you like goes by. Release to load it into the current slot. Play the keys to hear it. A Drum kit can hold 12 seconds and a Synth Sampler can hold six.
+4. For a longer take, press **Tape** and select an empty track. Toggle **Mic** on, then hold Record and press Play. Press Stop, then Mic again before the next overdub. In **Mixer**, Mic also toggles input. **Shift + Mic** lets you choose the source with blue. The ear routes the other audible tracks into your recording without feeding the destination back into itself.
+
+The input screen stays on the virtual instrument. Use **Settings → Sampler** to connect a different loop or enable the microphone. Plugging in the virtual cable replaces the microphone icon with line in. A physical microphone and USB input use browser permission and are metered without speaker monitoring. For a direct file import into a sound slot, expand **Import, record or edit a sound slot**.
+
 ## Make a kit from the radio
 
 Choose a station in another city and turn one sound into a kit. You need no microphone, GPS, account or physical OP-1.
 
 1. Open **Settings → Radio**. Pick a suggested city or search for a city or country and choose a result. Academy remembers this dial in your browser. It waits for you to start listening.
-2. In **Jam → Sample**, choose a spare Drum slot and set **Record from** to **World radio**. Press **Tune in**. You can also change location here. For offline practice, choose **Use Practice radio** to hear five original loops.
-3. Turn the green encoder or drag the tuner. Pause on a mark until **Live** appears. Press green to seek to the next station, including the next group of 16, or choose one by name. The frequencies and static are simulated. Location and distance come from directory listings. If coverage is sparse, look for nearby, regional or country listings.
-4. Press **Arm for key hold**. Hold a virtual key or **Z** through a sound and release to load it. You can also use **Record radio → Stop & load**. Try three short slices from the same recording. Pitch a thump down for the kick, take a little hiss for the hat and use a vowel for the hook.
+2. Select a sampled Drum slot you can spare, press **Shift + Mic** and turn blue to the radio. The receiver opens on the instrument. No location means silence.
+3. Turn green to tune. Press green to seek to the next station, including the next group of 16. Listen for the station to start. Dial positions are virtual, and the directory may include nearby or national listings.
+4. Hold a virtual key or **Z** through a sound and release it. Listen to the new kit. Try pitching one hit down for the kick, keeping a short burst for the hat and using a vowel for the hook.
 
-For a longer pass, use **Jam → Tape → Route radio to Tape**. Wait for **Live**, choose a spare track and press **Overdub**. Turn green slowly to add a little static at the edge of the station. End the overdub and stop the radio to hear the recording alone. Both radios also work as the external signal for the Element LFO.
+For a longer pass, press **Tape** and toggle **Mic** on. Wait for the broadcast to start before recording. Switch Mic off after the take. The input also works as the external signal for the Element LFO.
 
-**No signal?** Use **Retry station** or **Seek next**. A station may be offline, blocked in your region or using an unsupported stream. **Refresh stations** rebuilds your dial. **Forget location** clears the saved listing and switches to Practice radio. Hiding the tab stops the receiver.
+**No signal?** Press green to seek or reopen Mic to retry. A station may be offline, blocked in your region or use an unsupported stream. **Refresh stations** rebuilds your dial. **Forget location** clears the saved listing. Hiding the tab stops the receiver.
 
 **Network use.** A place search sends the terms you submit to [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api). The local server asks [Radio Browser](https://docs.radio-browser.info/) for listings by country and sometimes by region or city name. It connects to the selected broadcaster and reports a sustained play to the directory. Direct MP3, AAC and Ogg streams depend on browser support. The radio needs no teacher connection.
 

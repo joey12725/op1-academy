@@ -23,6 +23,7 @@ export type Dialog =
   | 'setup'
   | 'review'
   | 'sample'
+  | 'radio-settings'
   | 'camera'
   | 'display'
   | 'files'

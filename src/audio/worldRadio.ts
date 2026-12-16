@@ -12,7 +12,7 @@ export async function radioFormats() {
   }
 }
 
-// Feed the same audio bus as practice radio, with only one station open at
+// Feed a shared sampler/Tape bus, with only one station open at
 // a time. Audio playback events alone don't guarantee a recordable signal.
 export function worldRadio(c: AudioContext, mix: AudioNode, report: (s?: BroadcastState) => void) {
   let active: { id: string; cancel: () => void } | undefined
@@ -91,7 +91,9 @@ export function worldRadio(c: AudioContext, mix: AudioNode, report: (s?: Broadca
               station.codec
             ]
             if (!audio.canPlayType(type))
-              return fail('This browser can’t play that format. Refresh stations or try Practice radio.')
+              return fail(
+                'This browser can’t play that format. Refresh stations or seek another broadcast.',
+              )
           }
           const data = await api<{ ticket: string }>('radio-tune', { code, id }, controller.signal)
           if (stopped()) return
