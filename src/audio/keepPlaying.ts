@@ -41,11 +41,11 @@ export async function rememberJam(
   }
   try {
     signal.throwIfAborted()
-    const mix = device && opts.includeBacking ? engine.withBacking(device) : undefined
-    if (mix) cleanup.push(mix.dispose)
-    const stream = mix?.stream ?? device ?? (opts.includeBacking ? engine.mixStream : engine.stream)
+    // Stay on the instrument's audio clock. Going through a MediaStream
+    // destination and back can lag or lose blocks under rendering load.
+    const input = device ? c.createMediaStreamSource(device) : undefined
     if (device) device.getAudioTracks()[0].onended = lost
-    const input = c.createMediaStreamSource(stream)
+    const nodes = engine.recordingNodes(false, opts.includeBacking, input)
     const tap = new AudioWorkletNode(c, 'op1-jam-memory', {
       numberOfInputs: 1,
       numberOfOutputs: 1,
@@ -54,18 +54,20 @@ export async function rememberJam(
       outputChannelCount: [1],
     })
     cleanup.push(() => {
-      input.disconnect()
+      for (const node of nodes) node.disconnect(tap)
       tap.disconnect()
       tap.port.postMessage({ stop: true })
       tap.port.close()
     })
-    input.connect(tap)
+    for (const node of nodes) node.connect(tap)
     tap.connect(c.destination)
     const notes: Hit[] = [],
       held = new Map<string, Hit>()
     cleanup.push(
       machine.listen((e) => {
-        const time = c.currentTime + (e.at - performance.now()) / 1000
+        // A virtual key sounds on dispatch. Its DOM timestamp can precede
+        // dispatch by a long frame. MIDI and sequencers have their own clock.
+        const time = c.currentTime + (e.origin === 'keys' ? 0 : (e.at - performance.now()) / 1000)
         while (notes.length && (notes[0].time < time - bufferSeconds - 2 || notes.length > 4000))
           notes.shift()
         if (e.down) {
@@ -133,6 +135,9 @@ export async function rememberJam(
             guide: 'Jam memory',
             type: audio.type,
             kit: [...midi.prefs.drumMap],
+            includesBacking: opts.includeBacking,
+            downbeat: clip.aligned ? 0 : undefined,
+            latencyMs: midi.prefs.latency,
             seconds: clip.pcm.length / c.sampleRate,
             notes: capturedHits(notes, clip.start, clip.end),
           },

@@ -26,7 +26,23 @@ export class AudioRing {
   }
   push(block: Float32Array, at: number) {
     const size = this.data.length
-    if (at !== this.end) this.length = 0
+    if (this.length && at !== this.end) {
+      const gap = at - this.end
+      // Under load an output callback can skip several render quanta.
+      // Keep the clock and prior events. Only pad frames actually missed.
+      if (gap > 0 && gap <= Math.min(size, this.rate * 0.5)) {
+        const cursor = this.end % size
+        this.data.fill(0, cursor, Math.min(size, cursor + gap))
+        if (cursor + gap > size) this.data.fill(0, 0, cursor + gap - size)
+        this.length = Math.min(size, this.length + gap)
+      } else if (gap < 0 && -gap < block.length) {
+        // Adjacent callbacks can also report an overlapping start frame.
+        block = block.subarray(-gap)
+        at = this.end
+      } else if (gap === -block.length && at > 0) {
+        return
+      } else this.length = 0
+    }
     const from = Math.max(0, block.length - size)
     const i = (at + from) % size
     const first = Math.min(block.length - from, size - i)

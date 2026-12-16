@@ -44,3 +44,30 @@ test('notes sustained across the beginning are clipped without inventing an atta
     { ...hit, time: 2, length: 1 },
   ])
 })
+test('a brief clock dropout cannot evict the first three attacks or slide the remaining music early', () => {
+  const ring = new AudioRing(1000, 3)
+  const phrase = new Float32Array(1410)
+  const times = [0.98, 1.11, 1.25]
+  for (const t of times) phrase[Math.round(t * 1000)] = 1
+  ring.push(phrase, 0)
+  ring.push(new Float32Array(449).fill(0.25), 1451)
+  const clip = ring.recent({ bpm: 80, bars: 4 })!
+  expect(clip.pcm).toHaveLength(1900)
+  expect(clip.pcm.slice(1410, 1451).every((v) => v === 0)).toBe(true)
+  expect(clip.pcm[1451]).toBe(0.25)
+  const events = times.map((time) => ({ time, note: 60, velocity: 1, length: 0.1 }))
+  expect(
+    capturedHits(events, clip.start, clip.end).map((n) => clip.pcm[Math.round(n.time * 1000)]),
+  ).toEqual([1, 1, 1])
+})
+test('short gaps wrap with zeroes and an overlapping callback does not repeat or erase samples', () => {
+  const ring = new AudioRing(10, 1)
+  const grab = () => Array.from(ring.recent({ bpm: 120, bars: 4 })!.pcm)
+  ring.push(Float32Array.of(1, 2, 3, 4, 5, 6, 7, 8), 0)
+  ring.push(Float32Array.of(9, 10, 11), 12)
+  expect(grab()).toEqual([6, 7, 8, 0, 0, 0, 0, 9, 10, 11])
+  ring.push(Float32Array.of(11, 12, 13), 14)
+  expect(grab()).toEqual([8, 0, 0, 0, 0, 9, 10, 11, 12, 13])
+  ring.push(Float32Array.of(12, 13), 15)
+  expect(grab()).toEqual([8, 0, 0, 0, 0, 9, 10, 11, 12, 13])
+})

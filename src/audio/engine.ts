@@ -124,13 +124,13 @@ export class Engine {
   get time() {
     return this.context?.currentTime ?? 0
   }
-  recordingNodes(solo = false, includeBacking = false): AudioNode[] {
+  recordingNodes(solo = false, includeBacking = false, input?: AudioNode): AudioNode[] {
     this.start()
     return solo
       ? [this.signal]
       : includeBacking
-        ? [this.masterBus.output, this.backing]
-        : [this.masterBus.output]
+        ? [input ?? this.masterBus.output, this.backing]
+        : [input ?? this.masterBus.output]
   }
   get listeningBus() {
     this.listen()
