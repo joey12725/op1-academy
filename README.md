@@ -40,7 +40,7 @@ Type **“Teach me the drums from Take On Me by a-ha”** in Astra chat, paste a
 
 When Astra plays a good example, choose **Make this a lesson** or type “Turn that into a lesson.” Replay the selected notes first. Keep them with their screen demonstrations on this device, or ask Astra to turn them into a guided exercise.
 
-For a particular gesture, crop the view to the hands or screen. Ask for focus ideas and listen to the moment behind each suggestion. Choose **Use this moment** before creating the lesson. With your own audio, choose **Use excerpt in Sampler** to [turn that moment into an instrument](docs/personal-lessons.md#turn-the-moment-into-an-instrument).
+For a particular gesture, crop the view to the hands or screen. Turn on **Let Astra look closer at movements** if you want the teacher to [look between the selected frames](docs/personal-lessons.md#watch-a-quick-movement). Ask for focus ideas and listen to the moment behind each suggestion. Choose **Use this moment** before creating the lesson. With your own audio, choose **Use excerpt in Sampler** to [turn that moment into an instrument](docs/personal-lessons.md#turn-the-moment-into-an-instrument).
 
 If the song has separate parts, switch between **Everyone**, **Just my part** and **Without me** as it plays. Fill the gap, record your own answer, then send your take and up to three supporting parts to Arrange. Use **Hear with band** to play your recording against the other instruments or download a mix. In Arrange, choose which pass to keep, pull out a part for one section and hear the difference on virtual Tape.
 

@@ -1,3 +1,4 @@
+import { inspectClipMovement, type CloseLook, type Inspector } from './movement'
 import { keepScreens, type ChatExample } from './fromChat'
 import { useVisual } from '../instrument/preferences'
 import { api } from '../lib/teacher'
@@ -16,6 +17,7 @@ export type Prepared = {
   target?: Passage
   audio?: Blob
   frames?: CameraFrame[]
+  watch?: Inspector
   observations?: Heard[]
   // Session-only comparison media. Kept separately if the student opts in.
   narrow?: (idea: Focus, signal: AbortSignal) => Promise<import('./media').ExcerptData>
@@ -38,8 +40,19 @@ function previewSeconds(prepared: Prepared) {
   if (!prepared.preview || !(prepared.audio || prepared.frames?.length)) return
   return Math.min(30, (prepared.preview.size - 44) / 48000)
 }
-export type Plan = { question: string; role: PartRole; prepared: Prepared; prior?: StudyWork }
-async function send<T>({ question, role, prepared, prior }: Plan, signal: AbortSignal, listen = false) {
+export type Plan = {
+  question: string
+  role: PartRole
+  prepared: Prepared
+  prior?: StudyWork
+  status?: (center: number, count: number) => void
+  viewed?: (looks: CloseLook[]) => void
+}
+async function send<T>(
+  { question, role, prepared, prior, status, viewed }: Plan,
+  signal: AbortSignal,
+  listen = false,
+) {
   const { source, target, audio, frames, observations } = prepared
   // Only the reviewed portion is transferred. URLs, video files, catalog
   // metadata and the other instruments in a MIDI arrangement stay local.
@@ -78,13 +91,22 @@ async function send<T>({ question, role, prepared, prior }: Plan, signal: AbortS
     ...(audio ? { audio: await dataURL(audio), observations } : {}),
   }
   signal.throwIfAborted()
-  return api<T>('lesson', request, signal)
+  if (!prepared.watch || prior || !frames?.length || !audio)
+    return { result: await api<T>('lesson', request, signal), looks: [] }
+  const response = await inspectClipMovement<T>(
+    prepared.watch,
+    (watch) => api('lesson', { ...request, watch }, signal),
+    signal,
+    status,
+  )
+  viewed?.(response.looks)
+  return response
 }
 export const explore = (request: Plan, signal: AbortSignal) =>
-  send<{ focuses: Focus[] }>(request, signal, true)
+  send<{ focuses: Focus[] }>(request, signal, true).then((r) => r.result)
 export async function author(request: Plan, signal: AbortSignal) {
   const { role, prepared, prior } = request
-  const result = await send<Reply>(request, signal)
+  const { result, looks } = await send<Reply>(request, signal)
   signal.throwIfAborted()
   const written = prepared.target
     ? { target: prepared.target, changes: [] }
@@ -95,6 +117,11 @@ export async function author(request: Plan, signal: AbortSignal) {
     audio: !!prepared.audio,
     region: prepared.source.region ?? result.region,
     frames: prepared.frames?.map((f) => f.seconds),
+    inspections: looks.length
+      ? looks
+          .filter((v) => v.frames.length)
+          .map((v) => ({ center: v.center, from: v.from, to: v.to, count: v.frames.length }))
+      : undefined,
     changes: [...prepared.source.changes, ...written.changes],
   }
   const target = { ...written.target }

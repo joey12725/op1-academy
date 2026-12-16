@@ -63,7 +63,13 @@ export function cropStill(input: CanvasImageSource, width: number, height: numbe
   cnv.width = Math.max(1, Math.round(w * ratio))
   cnv.height = Math.max(1, Math.round(h * ratio))
   c.drawImage(input, width * area.x, height * area.y, w, h, 0, 0, cnv.width, cnv.height)
-  return cnv.toDataURL('image/jpeg', 0.8)
+  // Leave space for the whole approved clip and both movement windows
+  // in one request, even when camera noise is hard to compress.
+  for (const quality of [0.8, 0.67, 0.55]) {
+    const url = cnv.toDataURL('image/jpeg', quality)
+    if (url.length <= 375000) return url
+  }
+  return cnv.toDataURL('image/jpeg', 0.38)
 }
 export function still(video: HTMLVideoElement, seconds: number, crop?: FrameCrop): CameraFrame {
   if (!video.videoWidth || !video.videoHeight || video.readyState < 2 || video.seeking)

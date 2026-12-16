@@ -102,6 +102,16 @@ One run uses a single tempo, keyboard position and meter, with up to three other
 7. If the playing is hard to pick out of a mix, choose **Keep excerpt & use MIDI for notes**. Choose the matching bars in a score. Academy uses the score for the keys and timing. Astra can listen to the excerpt to suggest a sound and study visible gestures. Only the part you chose and the reviewed excerpt go into the lesson request. A local lesson keeps the excerpt for comparison without sending it.
 8. Choose **Hear both in order** or play the selected source and the study separately, all the way through. Is the highest note in the same place? Did the silence survive? Use **One note is off** to repair a note or change its timing. Choose **Sounds close** when you recognize the part. Score feedback stays off for an unchecked estimate. This is your listening judgment, with no claim of exact transcription.
 
+### Watch a quick movement
+
+Crop the view to the hands or display first. With an audio-capable teacher, turn on **Let Astra look closer at movements**. Try asking “How does the left hand land on the new chord?” or “What changes on screen when the drums return?” If you prefer to handpick every picture, leave the switch off.
+
+On each send, Astra can choose up to two moments by ear or sight. For each, the browser samples up to 18 pictures within two seconds of music, inside the chosen trim and crop. Each closer look can repeat the excerpt and earlier images in another billable request. Short clips of 2.2 seconds or less allow one look. Removing a picture or changing the selection switches the option off. The option also appears next to a MIDI file when you bring an approved reference along.
+
+Expand **Astra looked closer** in the result and choose **Replay movement**. Check which pictures support the advice. The extra images are temporary. The lesson keeps the times and counts. The separate options to keep audio and three reference stills apply to your selection.
+
+A tab recording can miss quick motion. Academy marks a gap in the available pictures before you send. Import the video file if the gesture falls in that gap. Use the audio and MIDI to judge timing.
+
 ### Check a single note
 
 After listening to both versions, choose **One note is off**. For a clear solo line, Academy can look for one different, missing or extra note on your device. It checks whether the surrounding notes agree in rhythm and relative pitch, even if you are learning in a new key or at a slower tempo. A chord or an uncertain match leaves the editor in your hands.

@@ -7,7 +7,7 @@ export type Workspace =
   | { page: 'shelf' }
   | { page: 'connect'; id: string }
   | { page: 'create'; seed: RequestSeed; fromChat?: boolean }
-  | { page: 'review'; id: string; clip?: Blob; fresh?: boolean }
+  | { page: 'review'; id: string; clip?: Blob; fresh?: boolean; looks?: import('./movement').CloseLook[] }
 export const useWorkspace = create<{ screen?: Workspace }>(() => ({}))
 export function openWorkshop(screen?: Workspace) {
   if (screen && !useWorkspace.getState().screen) {

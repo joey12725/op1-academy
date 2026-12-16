@@ -11,6 +11,8 @@ import {
 } from 'lucide-react'
 import { ask, useTutor, tutor, threadKey, postLesson } from '../lib/teacher'
 import { panel } from '../lib/ui'
+import { MovementReplay } from './MovementReplay'
+import type { CloseLook } from './movement'
 import { FocusChoice } from './FocusChoice'
 import { ClipPicker } from './ClipPicker'
 import { SongPicker } from './SongPicker'
@@ -50,6 +52,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
   }
   const [selection, prepare] = useState<Prepared>()
   const [reference, attach] = useState<Prepared>()
+  const [allowPaired, allow] = useState(false)
   const listener = useListen()
   const pair = () => {
     if (!selection?.preview) return
@@ -59,6 +62,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
     const next = scoreFromVideo(hint, description, role, s.video, s.start ?? 0)
     // Keep only the exact reviewed media, with the chosen exclusions. A
     // pitch estimate or notes from the clip can't replace the score.
+    allow(!!selection.watch)
     attach({ ...selection, target: undefined, observations: undefined })
     switchTo(next)
   }
@@ -66,6 +70,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
     [error, report] = useState('')
   const [angles, show] = useState<Focus[]>([])
   const [checking, setChecking] = useState(false)
+  const [focusLooks, showLooks] = useState<CloseLook[]>([])
   const focusSource = useRef<Prepared>(undefined)
   const active = useRef<AbortController>(undefined)
   const context = useRef(threadKey())
@@ -96,6 +101,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
           preview: reference.preview,
           audio: reference.audio,
           frames: reference.frames,
+          watch: allowPaired ? reference.watch : undefined,
           keep: reference.keep,
           keepPictures: reference.keepPictures,
         }
@@ -111,7 +117,17 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
     clear()
     const c = new AbortController()
     active.current = c
-    const request = { question, role, prepared }
+    let looks: CloseLook[] | undefined
+    const request = {
+      question,
+      role,
+      prepared,
+      status: (at: number, i: number) =>
+        status('Astra is checking movement ' + i + ' at ' + at.toFixed(2) + ' s…'),
+      viewed: (value: CloseLook[]) => {
+        looks = value
+      },
+    }
     window.dispatchEvent(new Event('stop-players'))
     try {
       if (mode === 'listen') {
@@ -119,6 +135,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
         const result = await explore(request, c.signal)
         if (!c.signal.aborted) {
           focusSource.current = prepared
+          showLooks(looks ?? [])
           show(result.focuses)
         }
         return
@@ -140,7 +157,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
         postLesson(context.current, study, question)
         if (useTutor.getState().draft.trim() === seed.question || !chat) tutor({ draft: '' })
       }
-      openWorkshop({ page: 'review', id: study.id, clip: prepared.preview, fresh: true })
+      openWorkshop({ page: 'review', id: study.id, clip: prepared.preview, fresh: true, looks })
     } catch (e) {
       if (!c.signal.aborted)
         report(e instanceof Error ? e.message : 'Could not create that lesson. Try a different part.')
@@ -331,6 +348,18 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
               {reference.audio ? 'Astra can listen for a similar OP-1 sound.' : 'The audio stays here.'}{' '}
               {reference.frames?.length ? reference.frames.length + ' selected stills.' : ''}
             </p>
+            {reference.watch && (
+              <label className="my-check">
+                <input type="checkbox" checked={allowPaired} onChange={(e) => allow(e.target.checked)} />
+                Let Astra look closer at movements in this reference
+              </label>
+            )}
+            {reference.watch && allowPaired && (
+              <span className="small">
+                Up to two extra requests can repeat this excerpt and include up to 18 more frames each,
+                inside the same crop.
+              </span>
+            )}
             {listener.problem && <small role="alert">{listener.problem}</small>}
           </section>
         )}
@@ -384,6 +413,9 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
               Send excerpt to Astra for focus ideas
             </button>
             {!!angles.length && prepared && focusSource.current === prepared && (
+              <MovementReplay looks={focusLooks} clip={prepared.preview} player={listener} />
+            )}
+            {!!angles.length && prepared && focusSource.current === prepared && (
               <FocusChoice
                 input={prepared}
                 choices={angles}
@@ -431,6 +463,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
               ...(media ? [media.hits.length + ' selected notes'] : []),
               ...(prepared.audio ? ['selected audio'] : []),
               ...(prepared.frames?.length ? [prepared.frames.length + ' stills'] : []),
+              ...(prepared.watch ? ['up to 2 closer looks'] : []),
             ].join(' · ')}
           </span>
         </div>

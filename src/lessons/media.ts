@@ -1,5 +1,5 @@
 import { renderOffline } from '../audio/offline'
-import { liveStills, pickStills } from './tabFrames'
+import { liveStills, pickStills, frameGaps } from './tabFrames'
 import { decode, wave } from '../audio/files'
 import { engine } from '../audio/engine'
 import {
@@ -85,7 +85,13 @@ export async function inspectClip(
           image.src = frame.url
           await image.decode()
           signal.throwIfAborted()
-          if (!crop && image.naturalWidth <= 768 && image.naturalHeight <= 576) return frame
+          if (
+            !crop &&
+            image.naturalWidth <= 768 &&
+            image.naturalHeight <= 576 &&
+            frame.url.length <= 375000
+          )
+            return frame
           return {
             seconds: frame.seconds,
             url: cropStill(image, image.naturalWidth, image.naturalHeight, crop),
@@ -108,18 +114,7 @@ export async function inspectClip(
         })
       : []
   signal.throwIfAborted()
-  if (media.liveFrames && !frames.length)
-    issue = 'No video frames landed in the selection. Try another section or use the audio.'
-  if (
-    media.liveFrames &&
-    frames.length > 0 &&
-    (frames.length < Math.min(3, Math.floor((range.end - range.start) * 2)) ||
-      frames.some(
-        (f, i) => f.seconds - (frames[i - 1]?.seconds ?? 0) > Math.max(1, (range.end - range.start) / 4),
-      ))
-  )
-    issue =
-      'Only a few moments were captured. Use the sound for timing. For hand motion, try a shorter clip or import the video.'
+  if (media.liveFrames) issue = frameGaps(media.liveFrames, range)
   return { blob, hearing, silent, frames, issue }
 }
 export const tailSeconds = 10
@@ -210,10 +205,10 @@ export async function startRecording(
       finish: async () => {
         if (done) throw Error('Recording has stopped.')
         done = true
-        const liveFrames = snapshots?.stop()
+        const collected = snapshots?.finish()
         const files = stop()
         cleanup()
-        const [sound, movie] = await files
+        const [[sound, movie], liveFrames] = await Promise.all([files, collected])
         signal.throwIfAborted()
         const media = await readClip(
           sound,

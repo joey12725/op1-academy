@@ -355,3 +355,17 @@ test('technique questions stay in chat and a quoted sample belongs to a creative
   ])
     expect(lessonRequest(question), question).toMatchObject({ tab: 'describe', question })
 })
+import { frameGaps } from '../src/lessons/tabFrames'
+test('a warning uses the camera collection, including the start and end of the trim', () => {
+  const shots = Array.from({ length: 21 }, (_, i) => ({ seconds: 2 + i * 0.2, url: 'still' }))
+  expect(frameGaps(shots, { start: 2, end: 6 })).toBeUndefined()
+  expect(frameGaps(shots, { start: 1, end: 5 })).toContain('1.0 seconds of pictures at 0.0 s')
+  expect(frameGaps(shots, { start: 3.5, end: 6.6 })).toContain('0.6 seconds of pictures at 2.5 s')
+  expect(
+    frameGaps(
+      shots.filter((f) => f.seconds < 3.1 || f.seconds > 4.2),
+      { start: 2, end: 6 },
+    ),
+  ).toContain('1.4 seconds of pictures at 1.0 s')
+  expect(frameGaps(shots, { start: 1, end: 2 })).toContain('No video')
+})

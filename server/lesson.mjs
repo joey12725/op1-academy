@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { inspectMovement } from './inspection.mjs'
 import { readVisual, screenNames } from '../src/instrument/displayProtocol.mjs'
 import { moves, styles, respond } from './teacher.mjs'
 import { chapters, referenceFor } from './guide.mjs'
@@ -52,6 +53,13 @@ const locked = z
       .max(96),
   })
   .refine((p) => p.hits.every((h) => h.beat < p.beats && h.beat + h.length <= p.beats + 0.00002))
+const frame = z.object({
+  url: z
+    .string()
+    .max(980000)
+    .regex(/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/),
+  seconds: ms,
+})
 const request = z
   .object({
     action: z.enum(['create', 'listen', 'revise']).default('create'),
@@ -80,18 +88,11 @@ const request = z
       .max(2030000)
       .regex(/^data:audio\/wav;base64,UklGR[a-zA-Z0-9+/]{75,}={0,2}$/)
       .optional(),
-    frames: z
-      .array(
-        z.object({
-          url: z
-            .string()
-            .max(980000)
-            .regex(/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/),
-          seconds: ms,
-        }),
-      )
-      .max(12)
-      .default([]),
+    frames: z.array(frame).max(12).default([]),
+    watch: z
+      .object({ ticket: z.uuid().optional(), reads: z.array(z.array(frame).max(18)).max(2) })
+      .strict()
+      .optional(),
     observations: z
       .array(z.object({ seconds: ms, pitch: note.optional() }))
       .max(64)
@@ -100,6 +101,15 @@ const request = z
   .strict()
 export function validateLesson(input) {
   const req = request.parse(input)
+  if (
+    req.watch &&
+    (!req.audio ||
+      !req.frames.length ||
+      !req.source.duration ||
+      req.source.duration < 0.3 ||
+      req.action === 'revise')
+  )
+    throw new PublicError(400, 'Choose a reviewed clip with sound and frames to inspect movement.')
   if (
     req.example &&
     (req.action !== 'create' || req.source.kind !== 'request' || req.audio || req.frames.length)
@@ -147,6 +157,8 @@ export function validateLesson(input) {
     )
       throw new PublicError(400, 'Choose up to 30 seconds of audio and preview it first.')
     const end = (data.length - 44) / 48000
+    if (req.watch && Math.abs(end - req.source.duration) > 0.00005)
+      throw new PublicError(400, 'Inspect only the selected audio and frame range.')
     if ([...req.frames, ...(req.observations ?? [])].some((f) => f.seconds > end + 0.02))
       throw new PublicError(400, 'Use frames and observations from within the selected audio.')
   }
@@ -274,7 +286,7 @@ const synth =
 const kits =
   '0 Studio kit, 1 D-Box, 2 Attic, 3 Breaks, 4 Soft room, 5 Galactic D-Box, 6 Click kit, 7 Low end'
 export function lessonPrompt(req, extracts = []) {
-  const { audio, frames, observations, ...params } = req
+  const { audio, frames, observations, watch, ...params } = req
   const drum = req.role === 'Drums' || req.target?.kind === 'drum'
   const common = [
     'The app sets a slower practice tempo automatically. Say “practice speed” and “song speed” instead of prescribing a different BPM. For a sampling task select recipe sample for a sliced drum kit (12 seconds) or melodicSample for a pitched Synth sound (6 seconds). The learner can open their own excerpt in Sampler, trim or slice it, and use it in a take. Teach one clear cut and one musical use. A numbered preset is a fallback for practice before loading the sound. For other Sound tasks a T2 attack (blue synth) or release (white drum) comparison is available. For Arrangement, there is an audible three-pass gap and return experiment. Match your guided task to the selected role and save variations for the two takes.',
@@ -390,6 +402,12 @@ export async function authorLesson(input, signal, c = getConfig()) {
       'Use an audio-capable API or share only the description and selected frames.',
     )
   const extracts = await referenceFor({ question: req.question + ' ' + req.role })
-  const answer = await respond(c, lessonPrompt(req, extracts), signal, 'personal lesson')
+  const prompt = lessonPrompt(req, extracts)
+  if (req.watch) {
+    const result = await inspectMovement(req, c, prompt, signal, respond)
+    if (result.inspect) return result
+    return readLesson(result.answer, req)
+  }
+  const answer = await respond(c, prompt, signal, 'personal lesson')
   return readLesson(answer, req)
 }

@@ -183,6 +183,19 @@ export const sourceSchema = z.object({
     .refine((v) => v.from < v.to)
     .optional(),
   frames: z.array(time).max(16).optional(),
+  inspections: z
+    .array(
+      z
+        .object({
+          center: z.number().min(0).max(30),
+          from: z.number().min(0).max(30),
+          to: z.number().min(0).max(30),
+          count: z.int().positive().max(18),
+        })
+        .refine((r) => r.from <= r.center && r.center <= r.to && r.to - r.from <= 2.001 && r.to > r.from),
+    )
+    .max(2)
+    .optional(),
   changes: z.array(line(260)).max(16).default([]),
 })
 export type LessonSource = z.infer<typeof sourceSchema>
@@ -244,15 +257,16 @@ export const personalSchema = workSchema.extend({
 export type PersonalStudy = z.infer<typeof personalSchema>
 export function evidence(s: StudyWork) {
   const src = s.source
+  const count = (src.frames?.length ?? 0) + (src.inspections ?? []).reduce((n, f) => n + f.count, 0)
   if (src.keyed) return 'Your key presses' + (src.audio ? ' · heard audio' : '')
   if (src.kind === 'midi' || src.kind === 'score') {
     return (
       (src.kind === 'midi' ? 'MIDI arrangement' : 'Community score') +
       (src.audio ? ' · Heard audio' : '') +
-      (src.frames?.length ? ' · ' + src.frames.length + ' stills' : '')
+      (src.frames?.length ? ' · ' + count + ' stills' : '')
     )
   }
-  if (src.audio && src.frames?.length) return 'Heard audio · ' + src.frames.length + ' video frames'
+  if (src.audio && src.frames?.length) return 'Heard audio · ' + count + ' video frames'
   if (src.audio) return 'Heard audio'
   if (src.frames?.length) return 'Frames only · no audio'
   if (src.changes.some((c) => c.startsWith('Pitch estimate'))) return 'Local pitch estimate · no audio sent'

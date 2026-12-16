@@ -4,6 +4,7 @@ import { useBook } from '../lib/progress'
 import { api, useTutor } from '../lib/teacher'
 import { captureError, getTake, type Take } from '../audio/record'
 import { SourcePicker, Level, fileTypes } from '../components/Attach'
+import { movementReader } from './movement'
 import { FrameLens } from './FrameLens'
 import type { FrameCrop, ReviewRange } from '../audio/signal'
 import { ClipEditor } from '../components/Excerpt'
@@ -56,11 +57,12 @@ function ClipReview({
   const [crop, frame] = useState<FrameCrop>()
   const omit = useRef<number[] | 'all'>([])
   const [selection, set] = useState<ExcerptData>()
+  const [watching, allow] = useState<ExcerptData>()
   const [moment, confirmMoment] = useState<{
     focus: Focus
     selection: ExcerptData
     previous: typeof range
-    muted: number[]
+    muted: number[] | 'all'
   }>()
   const notice = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -71,13 +73,13 @@ function ClipReview({
   const [keep, remember] = useState(false)
   const updateRange = (next?: ReviewRange) => {
     if (!next) return
-    if (muted.length) omit.current = 'all'
+    if (muted.length || moment?.muted.length) omit.current = 'all'
     onChange(undefined)
     confirmMoment(undefined)
     trim(next)
   }
   const updateCrop = (next?: FrameCrop) => {
-    omit.current = muted.length ? (moment ? 'all' : muted) : []
+    omit.current = moment?.muted.length || (moment && muted.length) ? 'all' : muted
     onChange(undefined)
     confirmMoment(undefined)
     frame(next)
@@ -93,6 +95,7 @@ function ClipReview({
   useEffect(() => {
     const c = new AbortController()
     set(undefined)
+    allow(undefined)
     onChange(undefined)
     exclude([])
     retain(false)
@@ -171,22 +174,32 @@ function ClipReview({
       end: Math.min(range.end, range.start + f.to),
     })
     onChange({
+      watch:
+        watching === selection && permitted && frames.length && !muted.length && !moment?.muted.length
+          ? movementReader(media, range, (selection.blob.size - 44) / 48000, crop)
+          : undefined,
       keepPictures: keep && keepPictures && !!frames.length,
       narrow: async (idea, signal) => {
         // After an exclusion, only already approved images may be included
         // in a narrower range. Never repopulate frames that were removed.
-        const subset = muted.length
+        const limited = muted.length || moment?.muted.length
+        const subset = limited
           ? {
               ...media,
               video: undefined,
               liveFrames: frames.map((f) => ({ ...f, seconds: range.start + f.seconds })),
             }
           : media
-        return inspectClip(subset, inside(idea), signal, true, muted.length ? undefined : crop)
+        return inspectClip(subset, inside(idea), signal, true, limited ? undefined : crop)
       },
       confirm: (idea, excerpt) => {
         onChange(undefined)
-        confirmMoment({ focus: idea, selection: excerpt, previous: range, muted })
+        confirmMoment({
+          focus: idea,
+          selection: excerpt,
+          previous: moment?.previous ?? range,
+          muted: moment ? (muted.length ? 'all' : moment.muted) : muted,
+        })
         trim(inside(idea))
       },
       source: {
@@ -211,6 +224,7 @@ function ClipReview({
     })
   }, [
     selection,
+    watching,
     permitted,
     muted,
     keep,
@@ -247,7 +261,7 @@ function ClipReview({
             type="button"
             onClick={() => {
               onChange(undefined)
-              omit.current = moment.muted
+              omit.current = muted.length ? 'all' : moment.muted
               trim(moment.previous)
               confirmMoment(undefined)
             }}
@@ -297,7 +311,10 @@ function ClipReview({
                 <button
                   className="mini-link"
                   type="button"
-                  onClick={() => exclude(muted.length === frames.length ? [] : frames.map((_, i) => i))}
+                  onClick={() => {
+                    allow(undefined)
+                    exclude(muted.length === frames.length ? [] : frames.map((_, i) => i))
+                  }}
                 >
                   {muted.length === frames.length ? 'Include all' : 'Remove all'}
                 </button>
@@ -308,23 +325,47 @@ function ClipReview({
                     type="button"
                     key={i}
                     aria-pressed={!muted.includes(i)}
-                    onClick={() =>
+                    onClick={() => {
+                      allow(undefined)
                       exclude(muted.includes(i) ? muted.filter((n) => n !== i) : [...muted, i])
-                    }
+                    }}
                   >
                     <img src={f.url} alt="" />
                     <span>{f.seconds.toFixed(2)} s</span>
                   </button>
                 ))}
               </div>
-              <p className="small">
-                Tap a frame to leave it out. Only the selected stills go to Astra. The video stays here.
-              </p>
+              <p className="small">Tap a frame to leave it out. The original video stays on this device.</p>
+              {permitted && range.end - range.start >= 0.31 && !muted.length && !moment?.muted.length && (
+                <>
+                  <label className="my-check">
+                    <input
+                      type="checkbox"
+                      aria-describedby="lesson-motion-details"
+                      checked={watching === selection}
+                      onChange={(e) => allow(e.target.checked ? selection : undefined)}
+                    />
+                    Let Astra look closer at movements
+                  </label>
+                  <p id="lesson-motion-details" className="small">
+                    {watching === selection
+                      ? 'Astra can request up to two close looks within this trim and crop. Each can send 18 more frames and repeat the approved audio and frames in another billable request. Removing a frame turns this off.'
+                      : 'Only the selected stills will be sent. Turn this on for a quick hand change or dial move.'}
+                  </p>
+                </>
+              )}
             </>
           )}
           {config?.audio && !selection.silent ? (
             <label className="my-check">
-              <input type="checkbox" checked={useAudio} onChange={(e) => include(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={useAudio}
+                onChange={(e) => {
+                  allow(undefined)
+                  include(e.target.checked)
+                }}
+              />
               Share the selected audio with Astra
             </label>
           ) : (

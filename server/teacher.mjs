@@ -595,13 +595,14 @@ const message = (response) =>
     ?.filter((item) => item.type === 'message')
     .flatMap((item) => item.content?.map((c) => (c.type === 'output_text' ? c.text : '')) ?? [])
     .join('')
-export async function readResponse(r) {
+export async function readResponse(r, withCalls = false) {
   if (!r.headers.get('content-type')?.includes('text/event-stream')) {
     const obj = await r.json()
     if (obj.status === 'failed' || obj.status === 'incomplete' || obj.error)
       throw new PublicError(502, 'The model stopped before completing its response.')
-    return message(obj)
+    return withCalls ? { answer: message(obj), output: obj.output } : message(obj)
   }
+  let items
   let buffer = '',
     result = '',
     completed = false
@@ -619,15 +620,16 @@ export async function readResponse(r) {
       if (e.type === 'response.completed') {
         completed = true
         result = message(e.response) || result
+        if (withCalls) items = e.response?.output
       }
       if (['response.failed', 'response.incomplete', 'error'].includes(e.type))
         throw new PublicError(502, 'The model could not complete its response.')
     }
   }
   if (!completed) throw new PublicError(502, 'The stream ended early. Please try the question again.')
-  return result
+  return withCalls ? { answer: result, output: items } : result
 }
-export async function respond(c, body, signal, kind = 'a question') {
+export async function respond(c, body, signal, kind = 'a question', withCalls = false) {
   const plan = c.mode === 'chatgpt'
   if (!plan && !c.apiKey) throw new PublicError(409, 'Set up your teacher in Settings.')
   const token = plan ? await access() : c.apiKey
@@ -650,7 +652,7 @@ export async function respond(c, body, signal, kind = 'a question') {
     kind,
     signal,
   )
-  return readResponse(response)
+  return readResponse(response, withCalls)
 }
 export async function teach(input, signal, c = getConfig()) {
   const req = validateMedia(input)

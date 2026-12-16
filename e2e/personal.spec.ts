@@ -1540,3 +1540,128 @@ test('@portable the chat drum grid becomes a saved exercise with no lesson API c
   await expect(p.locator('h1')).toContainText('Pocket swap')
   expect(requests).toEqual([])
 })
+test('opt-in teacher movement reads stay inside one approved crop and the extra pictures leave after review', async ({
+  ready: p,
+}) => {
+  test.setTimeout(54000)
+  const firstPass = await teacher(p)
+  const requests: {
+    watch: { reads: { seconds: number; url: string }[][]; ticket?: string }
+    audio: string
+    frames: { seconds: number; url: string }[]
+  }[] = []
+  await p.route('**/api/lesson', (route) => {
+    const input = route.request().postDataJSON()
+    requests.push(input)
+    const n = requests.length
+    return route.fulfill({
+      json: n < 3 ? { inspect: { ticket: 'demo' + n, center: n === 1 ? 0.5 : 2.9 } } : invented,
+    })
+  })
+  await mockMusicTab(p)
+  const workers: string[] = []
+  p.on('worker', (w) => workers.push(w.url()))
+  await ask(p, 'Teach me this video https://youtu.be/abcd1234def?t=44')
+  const d = sheet(p)
+  await click(p, 'Record a tab')
+  await expect(choose(p, 'Stop & review')).toBeVisible()
+  await p.waitForTimeout(4100)
+  await click(p, 'Stop & review')
+  expect(workers.some((url) => url.includes('tab.worker'))).toBe(true)
+  const look = d.getByLabel('Let Astra look closer at movements')
+  await expect(look).not.toBeChecked()
+  await look.check()
+  await d.locator('.my-lens summary').first().click()
+  await d.getByLabel('Scrub local recording').fill('0.40')
+  await click(p, 'Start here')
+  await expect(look).not.toBeChecked()
+  await look.check()
+  await click(p, 'Crop to center')
+  await expect(look).not.toBeChecked()
+  await look.check()
+  const frame = d.locator('.my-frames button').last()
+  await frame.click()
+  await expect(look).toHaveCount(0)
+  await frame.click()
+  await expect(look).not.toBeChecked()
+  await look.check()
+  await expect(d.locator('.my-summary')).toContainText('up to 2 closer looks')
+  expect(requests).toHaveLength(0)
+  await click(p, 'Create & save with Astra')
+  await expect(choose(p, 'Start lesson')).toBeVisible({ timeout: 13000 })
+  expect(firstPass).toHaveLength(0)
+  expect(requests).toHaveLength(3)
+  expect(requests[0].watch.reads).toEqual([])
+  expect(requests[1].watch.ticket).toBe('demo1')
+  expect(requests[1].watch.reads).toHaveLength(1)
+  expect(requests[2].watch.reads).toHaveLength(2)
+  expect(requests[2].audio === requests[0].audio).toBe(true)
+  const [first, second] = requests[2].watch.reads
+  expect(first.length).toBeGreaterThanOrEqual(6)
+  expect(
+    first.every((f, i) => f.seconds >= 0 && f.seconds < 2 && (!i || f.seconds > first[i - 1].seconds)),
+  ).toBe(true)
+  expect(second.length).toBeGreaterThanOrEqual(6)
+  expect(await p.evaluate(() => Reflect.get(window, 'shareCount'))).toBe(1)
+  const panel = d.locator('.my-movement')
+  await panel.locator('summary').click()
+  await expect(panel).toContainText('0.50 s and 2.90 s')
+  await expect
+    .poll(() => panel.locator('img').evaluate((el: HTMLImageElement) => el.naturalWidth))
+    .toBe(288)
+  await d.getByLabel('Movement frame').fill('0')
+  await expect(panel.locator('img')).toHaveAttribute('src', first[0].url)
+  await click(p, 'Replay movement')
+  await expect(choose(p, 'Stop replay')).toBeVisible()
+  await click(p, '2.90 s')
+  await d.getByLabel('Movement frame').fill('0')
+  await expect(panel.locator('img')).toHaveAttribute('src', second[0].url)
+  await p.setViewportSize({ width: 360, height: 820 })
+  await noOverflow(p, 'close movement preview')
+  await choose(p, 'Start lesson').click({ timeout: 15000 })
+  await p.setViewportSize({ width: 1400, height: 980 })
+  await p.reload()
+  await stage(p, 1)
+  await btn(p, 'Listen & edit').click()
+  await expect(panel.locator('summary')).toBeVisible()
+  await expect(panel.locator('img')).toHaveCount(0)
+  await expect(d.locator('.saved-stills')).toHaveCount(0)
+  expect(requests).toHaveLength(3)
+})
+test('a video paired with MIDI can revoke movement review and still share only the selected frames without worker support', async ({
+  ready: p,
+}) => {
+  test.setTimeout(50000)
+  const calls = await teacher(p)
+  await mockMusicTab(p)
+  await p.evaluate(
+    () =>
+      Object.defineProperty(window, 'OffscreenCanvas', { value: undefined, configurable: true }) && true,
+  )
+  const d = sheet(p)
+  await ask(p, 'Make a melody lesson from this jam https://youtu.be/abc12345678?t=42')
+  await click(p, 'Record a tab')
+  await expect(choose(p, 'Stop & review')).toBeVisible()
+  await p.waitForTimeout(2600)
+  await click(p, 'Stop & review')
+  await expect(d.locator('.my-frames img').nth(1)).toBeVisible()
+  const frames = await d.locator('.my-frames img').count()
+  await d.getByLabel('Let Astra look closer at movements', { exact: true }).check()
+  await click(p, 'Keep excerpt & use MIDI for notes')
+  const permit = d.getByLabel('Let Astra look closer at movements in this reference')
+  await expect(permit).toBeChecked()
+  await d
+    .getByLabel('MIDI or score file')
+    .setInputFiles({ name: 'Porch.mid', mimeType: 'audio/midi', buffer: Buffer.from(ensembleFile()) })
+  await expect(d.locator('.my-summary')).toContainText('up to 2 closer looks')
+  await permit.uncheck()
+  await expect(d.locator('.my-summary')).not.toContainText('closer looks')
+  expect(calls).toEqual([])
+  await click(p, 'Create & save with Astra')
+  await expect(d).toContainText('MIDI arrangement · Heard audio')
+  expect(calls).toHaveLength(1)
+  expect(calls[0].frames).toHaveLength(frames)
+  expect(calls[0]).not.toHaveProperty('watch')
+  expect((calls[0].target as typeof invented.phrase).hits).toHaveLength(8)
+  expect(await p.evaluate(() => Reflect.get(window, 'testStream').active)).toBe(false)
+})

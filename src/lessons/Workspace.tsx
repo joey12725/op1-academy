@@ -157,6 +157,7 @@ export default function Workspace({ screen }: { screen: Location }) {
           record={record}
           temporary={screen.clip}
           fresh={screen.fresh}
+          looks={screen.looks}
         />
       ) : (
         <MyLessons />

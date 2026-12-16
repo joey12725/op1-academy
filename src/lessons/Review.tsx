@@ -1,3 +1,4 @@
+import { MovementReplay } from './MovementReplay'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import {
   Archive,
@@ -206,10 +207,12 @@ export function EventEditor({
 export function Review({
   record: s,
   temporary,
+  looks,
   fresh,
 }: {
   record: PersonalStudy
   temporary?: Blob
+  looks?: import('./movement').CloseLook[]
   fresh?: boolean
 }) {
   const rows = useShelf((s) => s.studies)
@@ -379,6 +382,7 @@ export function Review({
           {s.source.focus.idea}
         </p>
       )}
+      <MovementReplay clip={clip} looks={looks} history={s.source.inspections} player={player} />
       {!!stills.length && (
         <div className="my-stack">
           <div className="moment-stills saved-stills">
