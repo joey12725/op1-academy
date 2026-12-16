@@ -1,4 +1,4 @@
-import { demonstrate, span } from './demonstration'
+import { demonstrate, moveContacts, span } from './demonstration'
 import { blankScreen } from './exampleScreen'
 import type { DisplayState } from './machine'
 import type { Movie, ScreenSpec } from './movie'
@@ -85,6 +85,16 @@ export function signalMovie(spec: ScreenSpec, point: BreakPoint): Movie {
     guide: 'mix',
     request: spec,
     setup: notices[point],
+    contacts: moveContacts(grips).map((c) => {
+      const rate = movement / (duration * 0.84)
+      const start = duration * 0.08
+      return {
+        ...c,
+        from: start + c.from / rate,
+        until: start + c.until / rate,
+        turn: c.turn ? (t) => c.turn!((t - start) * rate) : undefined,
+      }
+    }),
     sample(seconds) {
       const fraction = clamp(seconds / duration)
       const gesture = demonstrate(move, clamp((fraction - 0.08) / 0.84) * (movement - 0.0001))

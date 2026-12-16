@@ -272,10 +272,16 @@ dialog.display-sheet.with-instrument {
   width: 100%;
   aspect-ratio: 1.83;
 }
-.screen-instrument .row {
+.screen-instrument > .row {
   justify-content: flex-end;
   padding: 12px 14px 0;
   gap: 7px;
+}
+.screen-instrument > .hand-menu {
+  left: auto;
+  right: 12px;
+  top: 51px;
+  max-height: calc(100% - 59px);
 }
 .screen-instrument .chip svg {
   width: 15px;
@@ -302,7 +308,7 @@ dialog.display-sheet.with-instrument {
   .screen-instrument canvas {
     aspect-ratio: 2;
   }
-  .screen-instrument .row {
+  .screen-instrument > .row {
     padding: 6px 8px 0;
   }
   .screen-instrument .chip {

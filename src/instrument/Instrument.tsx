@@ -156,7 +156,16 @@ export function sceneState(g: Guidance, hands: boolean, t: number, camera: typeo
     }
     pressed.add('n' + keyIndex(n))
   }
-  if (hands && !g.hide && !demo && !g.phrase) cues.push(...liveHands(live))
+  if (hands && !g.hide && !demo && !g.phrase) {
+    const a = m.lastAction
+    const dial =
+      a?.amount && t - a.time < 245 && (a.id === 'volume' || /^k[0-3]$/.test(a.id))
+        ? { id: a.id, angle: clamp(a.amount * 0.118, -0.6, 0.6) }
+        : undefined
+    const keys = [...m.held]
+    if (m.shift && !m.held.has('shift')) keys.push('shift')
+    cues.push(...liveHands(live, keys, dial))
+  }
   if (m.seq.on && m.seq.name === 'Finger' && !g.keys && !style.notes) {
     for (const [bank, i] of whites.entries()) {
       const existing = marks.get(i)

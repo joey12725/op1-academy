@@ -71,7 +71,7 @@ it('holds one finger on the first white key when the second Finger pattern joins
     })),
   }
   const touched = (t: number) =>
-    moveHands(film, t, [0, 0, 0, 0])
+    moveHands(film, t)
       .filter((g) => g.touch > 0.9)
       .map((g) => [g.key, g.hand, g.finger])
   const [first] = touched(0.8)
@@ -80,7 +80,7 @@ it('holds one finger on the first white key when the second Finger pattern joins
   expect(touched(1.35)).toHaveLength(2)
   expect(touched(1.7)).toEqual([first])
   expect(touched(2.6)).toEqual([
-    ['shift', 'L', 5],
+    ['shift', 'L', 1],
     ['k3', 'R', 2],
   ])
 })

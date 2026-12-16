@@ -18,7 +18,7 @@ export const initialVisuals: Visuals = {
   style: 'female',
   skin: skinTones[1],
   opacity: 85,
-  handScale: 90,
+  handScale: 100,
   numbers: true,
   tips: false,
   notes: false,
@@ -27,9 +27,16 @@ export const initialVisuals: Visuals = {
   clearLabels: true,
   shadow: true,
 }
+// The original 90% default represented an undersized view. Keep deliberate
+// size changes and all other appearance preferences when upgrading.
+const saved = read<Partial<Visuals> & { calibrated?: boolean }>('view', {})
 export const useVisual = create<Visuals>(() => ({
   ...initialVisuals,
-  ...read<Partial<Visuals>>('view', {}),
+  ...saved,
+  handScale:
+    saved?.handScale && (saved.calibrated || saved.handScale !== 90)
+      ? saved.handScale
+      : initialVisuals.handScale,
 }))
 export const visual = useVisual.setState
-useVisual.subscribe((v) => write('view', v))
+useVisual.subscribe((v) => write('view', { ...v, calibrated: true }))

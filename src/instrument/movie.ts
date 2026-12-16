@@ -53,6 +53,8 @@ export type ScreenFrame = {
   gesture?: ReturnType<typeof demonstrate>
 }
 export type Movie = {
+  contacts?: import('./gripPlan').Contact[]
+  performance?: import('./screenScore').ScreenNote[]
   sampleAudio?: AudioBuffer
   title: string
   setup: string
@@ -118,6 +120,28 @@ function setKeys(m: State, notes: number[]) {
   m.keys.clear()
   notes.forEach((n, i) => m.keys.set(String(i), n))
 }
+function sketchGrips(ink: InkPoint[], lead: number): import('./gripPlan').Contact[] {
+  const point = (t: number) => ink[clamp(Math.floor((t / lead) * ink.length), 0, ink.length - 1)]
+  const turns: import('./gripPlan').Contact[] = [
+    { key: 'k0', from: 0, until: lead, hand: 'L', turn: (t) => point(t)[0] / 60 - 0.5 },
+    { key: 'shift', from: lead - 0.02, until: lead + 0.71 },
+    { key: 'k3', from: lead, until: lead + 0.52, turn: (t) => t - lead - 0.26 },
+  ]
+  let from = 0
+  for (const [i, p] of ink.entries()) {
+    if (i === 0 || !p[2]) continue
+    const at = (i * lead) / ink.length
+    if (at - 0.14 > from)
+      turns.push({ key: 'k1', from, until: at - 0.14, hand: 'R', turn: (t) => (point(t)[1] - 64) * 0.05 })
+    if (at > from + 0.1)
+      turns.push({ key: 'k2', from: at - 0.05, until: at + 0.08, hand: 'R', turn: (t) => (t - at) * 2 })
+    from = at + 0.2
+  }
+  if (from < lead - 0.1)
+    turns.push({ key: 'k1', from, until: lead - 0.1, hand: 'R', turn: (t) => (point(t)[1] - 64) * 0.05 })
+  return turns
+}
+
 function prepareSequence(v: ScreenSpec, m: State): Movie {
   const s = m.seq
   const quarter = 60 / m.tempo
@@ -358,6 +382,8 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
     return {
       ...common,
       duration,
+      // One hand on each axis. Lift to reach white between strokes.
+      contacts: sketchGrips(ink, lead),
       sample(seconds) {
         const count = Math.min(ink.length, 1 + Math.floor((seconds / lead) * ink.length))
         const point = ink[count - 1],

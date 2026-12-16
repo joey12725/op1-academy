@@ -86,7 +86,13 @@ const mask = z.string().regex(/^[.x]{16}$/)
 const suggestion = z.discriminatedUnion('type', [
   z.object({ type: z.literal('recipe'), label, recipe: z.enum(moves) }),
   z.object({ type: z.literal('tempo'), label, bpm }),
-  z.object({ type: z.enum(['demo', 'practice']), label, phrase, bpm: bpm.optional() }),
+  z.object({
+    type: z.enum(['demo', 'practice']),
+    label,
+    phrase,
+    technique: z.boolean().optional(),
+    bpm: bpm.optional(),
+  }),
   z.object({
     type: z.literal('studio'),
     label,
@@ -369,8 +375,8 @@ function instructions(req) {
       '. Optional bpm 35–220, swing 50–75, drop off/half/break/reverse (a half beat/two beat gap/rising pickup before bar five, then a low note). Omit rows for an unchanged style. Change just one thing if comparing.',
     'previousExamples lists playable offers, not evidence the student played them. Use the last example when the student asks for a revision. A take with includesBacking may contain other parts. Only attribute the recorded key events to the player. If there are no notes, discuss heard rhythm or contour without claiming exact pitch transcription.',
     'If you see a nextMove from the player, build on that intention. When a beginner is stuck after repeated tries, change the task, e.g. let your backing hold the beat and invite just one clap. Encourage one transfer to their own music.',
-    '{"type":"demo","label":"Hear my answer","bpm":80,"phrase":{"kind":"synth","beats":4,"hits":[{"note":60,"beat":0,"length":0.8,"finger":1,"hand":"R"},{"note":62,"beat":1,"length":0.7,"finger":2,"hand":"R"},{"note":60,"beat":3,"length":0.9,"finger":1,"hand":"R"}]}}.',
-    'Use type practice for a playable follow-along instead of demo when useful. Phrase is 1–32 beats (4/4), zero-based beats, melody or drum not both. Use MIDI notes 53 through 76 on F3 to E5 only. Drum uses 53 kick, 55 snare, 58 clap, 61 closed hat, 63 open hat. End every hit inside the phrase. Each hit needs note, beat and length in beats. Finger numbers 1 thumb to 5 pinky, hand R or L. Optional swap number for a finger replacement. At most 96 hits. Offer 2–8 to a novice.',
+    '{"type":"demo","label":"Hear my answer","bpm":80,"phrase":{"kind":"synth","beats":4,"hits":[{"note":60,"beat":0,"length":0.8},{"note":62,"beat":1,"length":0.7},{"note":60,"beat":3,"length":0.9}]}}.',
+    'Use type practice for a playable follow-along instead of demo when useful. Phrase is 1–32 beats (4/4), zero-based beats, melody or drum not both. Use MIDI notes 53 through 76 on F3 to E5 only. Drum uses 53 kick, 55 snare, 58 clap, 61 closed hat, 63 open hat. End every hit inside the phrase. Each hit needs note, beat and length in beats. Leave hand, finger and swap OUT of ordinary music examples. The app plans the entire phrase for the compact OP-1, normally led by the right index. Only when explicitly teaching a specific fingering or hand, set technique:true on the action and mark the intended digits on hits (1 thumb, 2 index through 5 little finger, hand R or L, swap for a finger replacement). Prefer a long finger on the rear row. Avoid reaching the thumb behind the index for an ordinary two-key figure. At most 96 hits. Offer 2–8 to a novice.',
     'Reference for the original model. ' + guide.map((c) => c.title + ' — ' + c.summary).join('\n'),
   ].join('\n')
 }

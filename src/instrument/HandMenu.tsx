@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Check, RotateCcw, X } from 'lucide-react'
+import { handLength } from './dimensions'
 import { skinTones, useVisual, initialVisuals, visual } from './preferences'
 
 export function HandMenu({ close }: { close: () => void }) {
@@ -93,6 +94,7 @@ export function HandMenu({ close }: { close: () => void }) {
             />
             <span>{p.handScale}%</span>
           </label>
+          <small>Wrist to fingertip · {(handLength(p) / 10).toFixed(1)} cm at OP-1 scale</small>
           <div className="row">
             <label>
               <input

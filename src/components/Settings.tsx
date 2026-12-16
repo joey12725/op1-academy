@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
   AudioLines,
@@ -24,6 +24,44 @@ import { Astra } from './Icons'
 import { RadioSettings } from './RadioSettings'
 import { FactoryLibrary } from './FactoryLibrary'
 const usage = 'https://chatgpt.com/settings/usage'
+// The entry asset is content addressed. Compare it to the HTML served now,
+// without interrupting an active recording or assuming a Git checkout.
+function InstalledBuild() {
+  const [state, setState] = useState('Checking this tab…')
+  const current = document
+    .querySelector('script[type="module"][src^="/assets/index-"]')
+    ?.getAttribute('src')
+  useEffect(() => {
+    if (!current) return
+    const controller = new AbortController()
+    const check = async () => {
+      try {
+        const page = await fetch('/index.html', { cache: 'no-store', signal: controller.signal })
+        if (!page.ok) throw new Error()
+        const latest = (await page.text()).match(/src="(\/assets\/index-[\w-]+\.js)"/)?.[1]
+        if (!latest) throw new Error()
+        setState(
+          latest === current
+            ? 'This tab matches the local install.'
+            : 'Update ready. Save your work, then refresh this tab.',
+        )
+      } catch {
+        if (!controller.signal.aborted) setState('Couldn’t check the local install.')
+      }
+    }
+    void check()
+    window.addEventListener('focus', check)
+    return () => {
+      controller.abort()
+      window.removeEventListener('focus', check)
+    }
+  }, [current])
+  return current ? (
+    <p className="small" role="status">
+      Build <code>{current.slice(14, -3)}</code> · {state}
+    </p>
+  ) : null
+}
 export function Settings() {
   const t = useTutor(),
     cfg = t.config
@@ -43,6 +81,7 @@ export function Settings() {
           </button>
         </>
       )}
+      <InstalledBuild />
     </DialogBox>
   )
 }

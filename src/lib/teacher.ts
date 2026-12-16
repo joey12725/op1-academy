@@ -18,6 +18,7 @@ import { type SeqName } from '../instrument/sequencers'
 import { useDesk, audibleGrid, jumpTo } from '../studio/state'
 import { compactBeat, proposeBeat, type BeatOffer, type GrooveRequest } from './proposals'
 import { useUI, notify, panel, ui, showRecipe, navigate, arrangeLoop, type JamTool } from './ui'
+import { chatFingering } from './handPlan'
 import { type Phrase } from './music'
 import { type RecipeId, recipes } from '../course/recipes'
 import type { Score } from './scoring'
@@ -56,7 +57,13 @@ export type ProviderStatus = {
   status?: string
 }
 export type Suggestion = { label: string; band?: Accompaniment } & (
-  | { type: 'demo' | 'recipe' | 'tempo' | 'practice'; phrase?: Phrase; recipe?: RecipeId; bpm?: number }
+  | {
+      type: 'demo' | 'recipe' | 'tempo' | 'practice'
+      phrase?: Phrase
+      technique?: boolean
+      recipe?: RecipeId
+      bpm?: number
+    }
   | { type: 'studio'; tool: JamTool; sequence?: SeqName; tab?: 'engine' | 'envelope' | 'effect' | 'lfo' }
   | ({ type: 'groove'; offer?: BeatOffer } & GrooveRequest)
 )
@@ -90,8 +97,23 @@ type TutorState = {
   mic?: MediaStream
   recorder?: ReturnType<typeof makeRecorder>
 }
+// Normalize only once at the chat boundary. Play/Stop uses the identity
+// of the same phrase object, even across re-renders and subsequent replies.
+function prepareReply(message: ChatMessage) {
+  const { action, example } = message
+  if (action && 'phrase' in action && action.phrase)
+    action.phrase = chatFingering(action.phrase, action.technique)
+  if (example?.phrase) example.phrase = chatFingering(example.phrase)
+}
+function storedChat() {
+  const saved = read<Record<string, ChatMessage[]>>('dialogue', {})
+  for (const thread of Object.values(saved)) {
+    if (Array.isArray(thread)) for (const m of thread) if (m?.role === 'coach') prepareReply(m)
+  }
+  return saved
+}
 export const useTutor = create<TutorState>(() => ({
-  messages: read('dialogue', {}),
+  messages: storedChat(),
   busy: false,
   error: '',
   talking: false,
@@ -694,6 +716,7 @@ export async function ask(
         if (step && step.screen === sampler.screen.screen) rememberSound(step, localSound(sampler.screen))
       }
     }
+    prepareReply(message)
     setConversation(key, [...history, entry, message])
     if (!trade && key === threadKey() && getBook().preferences.voice && canSpeak())
       void say(message.text, message.tone, true)

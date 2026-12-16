@@ -45,7 +45,7 @@ function costOfGrip(notes: number[], slots: number[]) {
     }
     const fingers = s - left
     cost += Math.abs(fingers - gap) * 1.8
-    const maxReach = fingers * 1.42 + (f === 1 || finger(left) === 1 ? 1.65 : 0.3)
+    const maxReach = fingers * 1.68 + (f === 1 || finger(left) === 1 ? 2.2 : 0.45)
     cost += Math.max(0, gap - maxReach) * 6
     if (fingers === 1 && Math.abs(gap - 1) < 0.01) cost -= 0.2
   }
@@ -65,7 +65,7 @@ function bestGrip(notes: number[]) {
 }
 
 type Choice = { previous?: Choice; score: number; active: Hit[]; onset: Hit[] }
-function movement(prior: Hit[], now: Hit[]) {
+function movement(prior: Hit[], now: Hit[], running = false) {
   let cost = 0
   for (const hand of ['L', 'R'] as const) {
     const old = prior.filter((h) => h.hand === hand)
@@ -88,10 +88,21 @@ function movement(prior: Hit[], now: Hit[]) {
       const turn =
         (target === 1 && f >= 2 && f <= 4 && shift > 0) ||
         (f === 1 && target >= 2 && target <= 4 && shift < 0)
-      if (turn) cost += 1.5 + Math.abs(shift) * 0.4
-      else {
-        cost += Math.min(5, Math.abs(shift - delta) * 1.15)
-        if (!delta) cost += 3
+      if (turn) {
+        // A thumb pass makes sense in a run. For the same two-key
+        // riff it would twist the palm back and forth on every repeat.
+        cost +=
+          (running && (f >= 3 || target >= 3) ? 1.6 : 4.75) +
+          Math.abs(shift) * 0.48 +
+          Math.max(0, Math.abs(shift) - 1.2) * 2.3
+      } else {
+        cost += Math.min(
+          8,
+          Math.abs(shift - delta) * 0.85 +
+            Math.max(0, Math.abs(shift) - Math.abs(delta) * 1.5 - (f === 1 || target === 1 ? 2.1 : 0.45)) *
+              1.8,
+        )
+        if (!delta) cost += target === 2 || target === 3 ? 1.85 : 3
         if (shift * delta < 0) cost += 5
       }
     }
@@ -151,6 +162,56 @@ function plan(hits: Hit[]) {
   return result.reverse().flat()
 }
 
+// For short hooks it is more useful to learn where the fingers rest
+// than to re-solve each pair of keys. Try a stable one-hand shape first.
+// A thumb can land near the lip of a long white key while the other
+// fingers reach the rear row. It pays dearly for reaching a black key.
+function compactLine(hits: Hit[]) {
+  const pitches = [...new Set(hits.map((h) => h.note))].sort((a, b) => x(a) - x(b))
+  const size = pitches.length
+  if (!size || size > 5 || x(pitches[size - 1]) - x(pitches[0]) > 6.5) return
+  const position = [-2.8, -1.32, 0, 1.24, 2.44]
+  let best = Infinity,
+    selected: number[] | undefined
+  for (const slots of grips[size]) {
+    if (slots[0] < 5) continue
+    const digits = slots.map(finger)
+    let score = 0
+    const centers: number[] = []
+    for (const [i, n] of pitches.entries()) {
+      const f = digits[i]
+      const black = blacks.includes(keyIndex(n))
+      if (f === 1 && black) {
+        score = Infinity
+        break
+      }
+      if (f === 5 && black) score += 1.8
+      centers.push(x(n) - position[f - 1])
+      if (f === 1) score += 0.85
+      if (f === 5) score += 0.56
+      if (n === hits[0].note) {
+        score += Math.abs(f - 2) * 0.32
+        if (f === 2) score -= 0.74
+        if (f === 1 && hits[1]?.note === n) score += 0.82
+      }
+      if (!i) continue
+      const gap = x(n) - x(pitches[i - 1])
+      const fingers = f - digits[i - 1]
+      if (gap > fingers * 1.85 + (digits[i - 1] === 1 ? 2.05 : 0.21)) score = Infinity
+      score += Math.abs(gap - fingers * 1.25) * 0.68
+    }
+    const travel = Math.max(...centers) - Math.min(...centers)
+    if (travel > 2.45) continue
+    score += travel * 0.68
+    if (score < best) {
+      best = score
+      selected = digits
+    }
+  }
+  if (selected)
+    return hits.map((h) => ({ ...h, hand: 'R' as const, finger: selected![pitches.indexOf(h.note)] }))
+}
+
 // For an unmarked solo line, plan each hand through the entire phrase.
 // A cheap hand change at a leap must not send the left wrist across
 // the right, or make a resting hand hover over the other hand's notes.
@@ -163,14 +224,19 @@ function melody(hits: Hit[]) {
     )
   )
     return plan(hits)
+  const compact = compactLine(hits)
+  if (compact) return compact
   const xs = hits.map((h) => x(h.note))
   const range = [...new Set(xs)].sort((a, b) => a - b)
   const lo = range[0],
     hi = range.at(-1)!
   let split = -Infinity,
     best = Infinity
-  // Short tunes and a one-octave scale are comfortable on a single hand.
-  if (hi - lo > 7) {
+  // A low starting note by itself is no reason to switch hands.
+  // A white-key pitch on the original is 15.3 mm. Nine such spaces
+  // (138 mm) can be covered with one hand. Keep the left free to operate
+  // Tape unless there is a genuinely wide split or an independent part.
+  if (hi - lo > 9.5) {
     for (let i = 1; i < range.length; i++) {
       const l = range[i - 1],
         r = range[i]
@@ -195,19 +261,30 @@ function melody(hits: Hit[]) {
     const center = (Math.max(...positions) + Math.min(...positions)) / 2
     let previous: { score: number; note: Hit; last?: number }[] = []
     const path: number[][] = []
-    for (const h of own) {
+    for (const [k, h] of own.entries()) {
       const row = Array.from({ length: 5 }, (_, i) => {
         const note = { ...h, hand, finger: i + 1 }
-        const wrist = x(h.note) - (i - 2) * (hand === 'R' ? 1 : -1)
+        const wrist = x(h.note) - [-2.7, -1.3, 0, 1.25, 2.5][i] * (hand === 'R' ? 1 : -1)
         const place = Math.abs(wrist - center)
-        const height = blacks.includes(keyIndex(h.note)) ? (i === 0 ? 2.5 : i === 4 ? 1.2 : 0) : 0
+        const height = blacks.includes(keyIndex(h.note)) ? (i === 0 ? 10 : i === 4 ? 2.1 : 0) : 0
         const inner = hand === 'L' ? Math.max(...positions) - x(h.note) : x(h.note) - Math.min(...positions)
         const crowd = Number.isFinite(split) && inner < 1 ? Math.max(0, i - 1) * 0.72 : 0
-        const cost = height + crowd + Math.abs(i - 1) * 0.12 + Math.min(3, place) * 0.33
+        const cost =
+          height +
+          crowd +
+          Math.abs(i - 1) * 0.12 +
+          Math.min(3, place) * 0.33 +
+          (k === 0 && i === 1 ? -0.75 : 0) +
+          (k === 0 && i === 0 && own[1]?.note === h.note ? 1.2 : 0)
         let last = -1,
           score = Infinity
         for (const [index, before] of previous.entries()) {
-          const travel = movement([before.note], [note])
+          const direction = h.note - before.note.note
+          const run = [
+            own[k - 2] && before.note.note - own[k - 2].note,
+            own[k + 1] && own[k + 1].note - h.note,
+          ].some((n) => n * direction > 0)
+          const travel = movement([before.note], [note], run)
           const distance = Math.max(0, h.beat - before.note.beat - before.note.length)
           const combined = before.score + travel / Math.max(1, 1 + distance * 0.6)
           if (combined < score) {
@@ -229,6 +306,26 @@ function melody(hits: Hit[]) {
   return hits.map((h) => fingers.get(h)!)
 }
 
+/**
+ * Model digits on a general musical example are guesses. Leave unmarked
+ * notes to the local planner (lazy, as the learner opens a saved reply).
+ * Explicit technique studies and finger substitutions keep their markings.
+ * Never rewrite a score, a course exercise or the player's performance.
+ */
+export function chatFingering(phrase: Phrase, technique = false): Phrase {
+  if (
+    technique ||
+    phrase.kind !== 'synth' ||
+    !Array.isArray(phrase.hits) ||
+    phrase.hits.some((h) => h?.swap) ||
+    !phrase.hits.some((h) => h?.hand || h?.finger)
+  )
+    return phrase
+  return {
+    ...phrase,
+    hits: phrase.hits.map(({ hand: _hand, finger: _finger, ...music }) => music),
+  }
+}
 const cache = new WeakMap<Phrase, Phrase>()
 export function playableHands(phrase: Phrase): Phrase {
   const cached = cache.get(phrase)

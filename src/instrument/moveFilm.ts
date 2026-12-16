@@ -198,7 +198,7 @@ export function movePose(
       })
   }
   const angles = m.angles.slice()
-  const gestures = hands ? moveHands(film, t, angles) : []
+  const gestures = hands ? moveHands(film, t) : []
   return {
     panel,
     angles,

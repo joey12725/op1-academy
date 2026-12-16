@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Hand, Music2 } from 'lucide-react'
+import { HandMenu } from '../instrument/HandMenu'
+import { Hand, Music2, SlidersHorizontal } from 'lucide-react'
 import { movieActor } from '../instrument/movieActor'
 import type { Movie } from '../instrument/movie'
 import { flatModel } from '../instrument/flat'
@@ -31,6 +32,9 @@ export function ScreenInstrument({
   const [hands, show] = useState(true),
     [notes, label] = useState(useVisual.getState().notes)
   const [flat, top] = useState(false)
+  const [appearance, configure] = useState(false)
+  // Rerender even when a paused example is being inspected.
+  useVisual()
   const settings = useRef({ movie, head, hands, notes, interaction, replay })
   settings.current = { movie, head, hands, notes, interaction, replay }
   useEffect(() => {
@@ -200,11 +204,27 @@ export function ScreenInstrument({
             Hands
           </button>
         )}
+        {!flat && interaction?.showHands !== false && (
+          <button
+            type="button"
+            className="chip hand-control"
+            aria-label="Hand appearance"
+            title="Hand appearance"
+            aria-expanded={appearance}
+            onClick={() => {
+              show(true)
+              configure((v) => !v)
+            }}
+          >
+            <SlidersHorizontal />
+          </button>
+        )}
         <button className="chip" onClick={() => label(!notes)} aria-pressed={notes}>
           <Music2 />
           Notes
         </button>
       </div>
+      {appearance && <HandMenu close={() => configure(false)} />}
       <canvas
         ref={canvas}
         role="img"
