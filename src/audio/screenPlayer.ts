@@ -10,14 +10,19 @@ import { practiceInput } from '../instrument/followLfo'
 import { exampleRate, exampleSignal } from './crate'
 import { mod, keyIndex } from '../lib/music'
 
-export type ScreenPlayback = { stop: () => void; position: () => number }
+export type ScreenPlayback = {
+  stop: () => void
+  position: () => number
+  // Same scene and beat grid, one control changed. Keep the running audio clock.
+  adjust?: (next: Movie, bypass?: boolean) => void
+}
 
 // The monitor bus is downstream of the recorder. A loop never goes to
 // virtual tape, MIDI, the student's selected patch or a take's audio.
 export function playScreen(movie: Movie, speed: number, fraction: number): ScreenPlayback | undefined {
   if (hasDeckAudio(movie))
     return playScreenDeck(movie, engine.start(), engine.listeningBus, speed, fraction)
-  const score = screenScore(movie)
+  let score = screenScore(movie)
   if (!score.length) return
   const c = engine.start()
   const safe = c.createDynamicsCompressor()
@@ -28,7 +33,7 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
   const effects = new Map<Patch['effect'], ReturnType<typeof effect>>()
   // Re-sample the demonstrated control on the audio clock. Give it a
   // private clock so the lookahead cannot move the player's OLED.
-  const sweep = movie.targets && movie.request ? screenMovie(movie.request) : undefined
+  let sweep = movie.targets && movie.request ? screenMovie(movie.request) : undefined
   const modulator = modulationState()
   modulator.tempo = movie.request?.bpm ?? 88
   let previousFx = ''
@@ -95,7 +100,12 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
       const hit = score[index]
       const when = from + (lap * movie.duration + hit.at - offset) / speed
       if (when > now + 0.105) return
-      if (when >= now - 0.032) {
+      const tied =
+        hit.legato &&
+        active.findLast(({ voice }) => voice.note === hit.fromNote && voice.ends > when && voice.at < when)
+      if (tied && hit.fromNote !== undefined && when >= now - 0.032) {
+        tied.voice.slide((hit.note - hit.fromNote) * 100, Math.max(when, now), hit.patch.glide * 0.006)
+      } else if (when >= now - 0.032) {
         const p = sweep ? structuredClone(hit.patch) : hit.patch
         if (p.fxOn && !effects.has(p.effect)) effects.set(p.effect, effect(c, bus, p.effect, p.fx))
         if (active.length > 36) active.shift()?.voice.stop(now, true)
@@ -108,7 +118,7 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
           hit.strength,
           at,
           buffer,
-          undefined,
+          hit.fromNote,
           modulator,
         )
         if (hit.glide?.length) voice.glide(hit.glide, hit.gate / speed / hit.glide.length)
@@ -141,5 +151,20 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
     stop()
     throw e
   }
-  return { position, stop }
+  const adjust = (next: Movie) => {
+    if (
+      ended ||
+      !sweep ||
+      !next.targets ||
+      !next.request ||
+      next.title !== movie.title ||
+      next.duration !== movie.duration
+    )
+      return
+    const notes = screenScore(next)
+    if (notes.length !== score.length || notes.some((v, i) => v.at !== score[i].at)) return
+    score = notes
+    sweep = screenMovie(next.request)
+  }
+  return { position, stop, adjust }
 }

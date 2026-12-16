@@ -11,6 +11,8 @@ export type ScreenNote = {
   strength: number
   patch: Patch
   glide?: number[]
+  fromNote?: number
+  legato?: boolean
 }
 export const hasDeckAudio = (movie: Movie) =>
   !!movie.request &&
@@ -92,7 +94,22 @@ export function screenScore(view: Movie) {
       const patch = structuredClone(m.patch)
       if (patch.engine === 'D-Box')
         Object.assign(boxVoice(patch, keyIndex(m.current)), structuredClone(m.dbox))
-      add(at, m.current, 1.02, 0.74, patch)
+      if (movie.title === 'Play mode') {
+        const root = m.current,
+          fifth = root > 69 ? root - 5 : root + 7
+        // Overlap keys. Poly keeps both attacks, Mono cuts the held voice,
+        // Legato continues it without a new attack. Unison thickens one note.
+        add(at, root, patch.play === 'Mono' || patch.play === 'Unison' ? 0.56 : 1.22, 0.64, patch)
+        events.push({
+          at: at + 0.56,
+          note: fifth,
+          gate: 0.66,
+          strength: 0.64,
+          patch,
+          fromNote: root,
+          legato: patch.play === 'Legato',
+        })
+      } else add(at, m.current, 1.02, 0.74, patch)
     }
   }
   return events.sort((a, b) => a.at - b.at)

@@ -9,6 +9,7 @@ export type Sound = {
   stop: (time: number, fast?: boolean) => void
   bend: (cents: number) => void
   glide: (cents: number[], seconds: number) => void
+  slide: (cents: number, time: number, seconds: number) => void
   at: number
   note: number
   readonly ends: number
@@ -560,6 +561,13 @@ export function sound(
       if (timbre !== next) {
         for (const set of setters) set(v)
         timbre = next
+      }
+    },
+    slide: (cents, time, seconds) => {
+      for (const t of detunes) {
+        t.param.cancelScheduledValues(time)
+        t.param.setValueAtTime(t.param.value, time)
+        t.param.linearRampToValueAtTime(t.start + cents, time + Math.max(0.003, seconds))
       }
     },
     glide: (cents, seconds) => {

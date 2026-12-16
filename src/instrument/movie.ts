@@ -1,4 +1,5 @@
 import { midiPositions, setMidiPosition } from '../audio/targets'
+import { dialTargets, dialValue, otherPosition } from './dialLimits'
 import { newController } from '../lib/controller'
 import { entryMovie, type EntryAction } from './entryMovie'
 import { setSketch, type InkPoint } from './sketch'
@@ -37,6 +38,7 @@ export type Movie = {
   guide?: RecipeId
   step?: number
   targets?: Quad
+  startValue?: number
   entry?: EntryAction[]
   playAt?: number
   run?: Movie
@@ -695,18 +697,19 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
   const spring = name === 'Spring' || (name === 'Master effect' && mix.effect === 'Spring')
   if (spring && index < 0) dial = 3
   if (spring && !v.values) defaultValues = [65, 53, 62, 70]
-  const values = [...(v.values ?? defaultValues ?? target)]
   const adjust = !m.browser && ['synth', 'drum', 'mixer'].includes(m.page) && !name.endsWith(' off')
+  const raw = v.values ?? defaultValues ?? target
+  const values = adjust ? dialTargets(v, raw) : [...raw]
+  if (adjust && !screenDials(m).labels[dial]) dial = 0
   if (name === 'Tempo') {
     values[0] = m.tempo
     values[1] = v.clock ?? 1
   }
   const goal = values[dial]
-  const from =
-    v.from ??
-    (spring && dial === 3
-      ? 0
-      : name === 'Tempo' && dial === 1
+  const from = adjust
+    ? dialValue(v, dial, values, v.from ?? otherPosition(v, dial, values))
+    : (v.from ??
+      (name === 'Tempo' && dial === 1
         ? goal === 0
           ? 1
           : 0
@@ -714,7 +717,7 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
           ? Math.max(35, goal - 22)
           : goal > 40
             ? goal - 35
-            : goal + 36)
+            : goal + 36))
   const release = name === 'Master effect' && v.bypass
   if (name === 'Master effect')
     setup = 'Mixer · Shift + T3 · ' + mix.effect + ' · T3' + (release ? ' · tap T3 on the next one' : '')
@@ -724,7 +727,8 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     duration,
     guide,
     setup,
-    targets: adjust ? (values.map((n) => clamp(Math.round(n), 0, 99)) as Quad) : undefined,
+    targets: adjust ? (values as Quad) : undefined,
+    startValue: adjust ? from : undefined,
     sample(seconds) {
       const progress = smooth((seconds / duration - 0.09) / (release ? 0.33 : 0.51))
       if (release) mix.fxOn = seconds < duration / 2
@@ -782,6 +786,11 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
       const key = m.current
       const pressed = mod(seconds, 1.6) < 1.02
       setKeys(m, pressed ? [key] : [])
+      if (name === 'Play mode') {
+        const t = mod(seconds, 1.6)
+        const fifth = key > 69 ? key - 5 : key + 7
+        setKeys(m, t < 0.56 ? [key] : t < 0.85 ? [key, fifth] : t < 1.22 ? [fifth] : [])
+      }
       if (m.page === 'help') {
         m.current = pressed ? (v.key ?? 60) : 64
         m.tip = label(m.current, m.kind, true)

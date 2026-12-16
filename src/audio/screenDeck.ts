@@ -43,7 +43,7 @@ export function playScreenDeck(
   speed: number,
   fraction: number,
 ): ScreenPlayback {
-  const movie = screenMovie(view.request!)
+  let movie = screenMovie(view.request!)
   const initial = movie.sample(0).state
   const { tracks, rate } = demoTracks(movie, initial.tempo, initial.tape.track)
   const out = gain(c, to, 0.72)
@@ -55,8 +55,9 @@ export function playScreenDeck(
   balance.connect(dynamics)
   const drive = gain(c, balance, 0.82)
   const release = movie.request?.bypass === true
-  const processed = release ? gain(c, drive, fraction < 0.5 ? 1 : 0) : drive
-  const plain = release ? gain(c, drive, fraction < 0.5 ? 0 : 1) : undefined
+  const withFx = movie.title === 'Master effect'
+  const processed = withFx ? gain(c, drive, !release || fraction < 0.5 ? 1 : 0) : drive
+  const plain = withFx ? gain(c, drive, !release || fraction < 0.5 ? 0 : 1) : undefined
   const fx =
     movie.title === 'Master effect'
       ? effect(c, processed, initial.settings.mix.effect, initial.settings.mix.fx)
@@ -84,7 +85,7 @@ export function playScreenDeck(
   const ramp = (param: AudioParam, v: number) => param.setTargetAtTime(v, c.currentTime, 0.018)
   let nextEdge = fraction < 0.5 ? 0.5 : 1
   const adjust = () => {
-    if (plain) {
+    if (plain && release) {
       // Schedule the dry downbeat on the audio clock, independently of paint.
       const half = (movie.duration * 0.5) / speed
       const elapsed = ((c.currentTime - from) * speed) / movie.duration + fraction
@@ -105,11 +106,11 @@ export function playScreenDeck(
       ramp(pan.pan, t.pans[i])
       ramp(fader.gain, t.volumes[i] / 100)
     })
-    const [left, right, amount, release] = m.master
+    const [left, right, amount, releaseTime] = m.master
     ramp(balance.pan, clamp((right - left) / 100, -1, 1))
     ramp(drive.gain, ((left + right) / 200) * (1 + amount / 28))
     ramp(dynamics.threshold, -9 - amount * 0.13)
-    ramp(dynamics.release, 0.03 + release / 360)
+    ramp(dynamics.release, 0.03 + releaseTime / 360)
     ;[lo, mid, hi].forEach((n, i) => ramp(n.gain, ((m.eq[i] - 50) * 0.3 * m.eq[3]) / 99))
     fx?.change(m.fx)
   }
@@ -119,6 +120,22 @@ export function playScreenDeck(
   let done = false
   return {
     position,
+    adjust(next, bypass = false) {
+      if (
+        !done &&
+        movie.targets &&
+        next.targets &&
+        next.request &&
+        next.title === movie.title &&
+        next.duration === movie.duration
+      ) {
+        movie = screenMovie(next.request)
+        if (plain && !release) {
+          ramp(plain.gain, bypass ? 1 : 0)
+          ramp(processed.gain, bypass ? 0 : 1)
+        }
+      }
+    },
     stop() {
       if (done) return
       done = true

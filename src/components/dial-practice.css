@@ -1,0 +1,190 @@
+.dial-study h4 {
+  margin: 2px 0 4px;
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+.dial-study p {
+  font-size: 14px;
+  margin: 4px 0;
+  line-height: 1.5;
+}
+.dial-study .setting-hint {
+  font-size: 13px;
+  margin: 10px 0;
+}
+.dial-study > .between {
+  margin: 12px 0 17px;
+  gap: 12px;
+}
+.dial-lesson {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: clamp(16px, 2vw, 26px);
+  align-items: center;
+}
+.dial-lesson .screen-instrument canvas {
+  aspect-ratio: 2.16;
+}
+.dial-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dial-sides > div {
+  border-radius: 11px;
+  background: #050609;
+  overflow: hidden;
+  border: 2px solid #050609;
+}
+.dial-sides > div[data-active='true'] {
+  border-color: #12caaa;
+}
+.dial-sides .between {
+  background: #1a1e20;
+  color: white;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  min-height: 32px;
+  font-size: 13px;
+}
+.dial-sides output {
+  color: #7ff2d8;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.dial-sides canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2;
+  margin: 5px 0;
+}
+.dial-blind {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: white;
+  font-size: 14px;
+  aspect-ratio: 2;
+}
+.dial-ears {
+  margin: 14px 0;
+  gap: 7px;
+}
+.dial-lesson .chip svg {
+  height: 15px;
+  width: 15px;
+}
+.dial-move {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.dial-move label {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 102px;
+  align-items: stretch;
+  gap: 4px;
+  line-height: 1.25;
+  font-size: 13px;
+  font-weight: 650;
+}
+.dial-move input {
+  width: 100%;
+  accent-color: #1284ee;
+  margin: 0;
+  min-width: 0;
+}
+.dial-move[data-dial='1'] input {
+  accent-color: #079760;
+}
+.dial-move[data-dial='2'] input {
+  accent-color: #585f6d;
+}
+.dial-move[data-dial='3'] input {
+  accent-color: #f34e15;
+}
+.dial-hint {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 12px;
+  background: #f1f4f6;
+  padding: 12px 14px;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.dial-hint[data-done='true'] {
+  background: #dff9ed;
+  color: #116244;
+}
+.dial-hint svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.dial-hardware {
+  border-left: 3px solid #1fbf96;
+  padding-left: 12px;
+  margin-top: 9px;
+  font-size: 13px;
+}
+.dial-study footer {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  gap: 8px;
+}
+@media (min-width: 840px) {
+  .dial-sides {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .dial-sides > div {
+    display: flex;
+    align-items: center;
+  }
+  .dial-sides .between {
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    min-width: 80px;
+    flex: 1;
+    align-self: stretch;
+  }
+  .dial-sides .between output {
+    font-size: 16px;
+    text-align: center;
+  }
+  .dial-sides canvas,
+  .dial-blind {
+    width: 72%;
+  }
+}
+@media (max-width: 839px) {
+  .dial-lesson {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dial-sides {
+    gap: 8px;
+  }
+  .dial-study footer .btn {
+    flex: 1 0 100%;
+    white-space: normal;
+  }
+  .dial-lesson > div {
+    min-width: 0;
+  }
+  .dial-sides .between {
+    font-size: 12px;
+  }
+  .dial-study .setting-hint {
+    font-size: 12px;
+  }
+}

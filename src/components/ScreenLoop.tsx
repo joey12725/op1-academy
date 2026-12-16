@@ -17,6 +17,7 @@ import {
 import { playScreen, type ScreenPlayback } from '../audio/screenPlayer'
 import { engine } from '../audio/engine'
 import { capture } from '../audio/record'
+import { dialLimits, toggleDial } from '../instrument/dialLimits'
 import { entryAt, previewTime } from '../instrument/entryMovie'
 import { canHear } from '../instrument/screenScore'
 import { notify } from '../lib/ui'
@@ -33,6 +34,8 @@ import { screenSettings } from '../instrument/screenSettings'
 import { machine, screenDials } from '../instrument/machine'
 import { clamp, mod } from '../lib/music'
 import { showRecipe, ui } from '../lib/ui'
+import { DialPracticeBoard } from './DialPracticeBoard'
+import { canRehearseDial } from '../instrument/dialPractice'
 import { OriginalLab } from './OriginalLab'
 import { ScreenCompare } from './ScreenCompare'
 import { ScreenInstrument } from './ScreenInstrument'
@@ -425,14 +428,7 @@ function Choices({
   const altControls = ['Drum', 'Sampler', 'D-Box', 'D-Synth', 'Tremolo', 'Value', 'Bender'].includes(
     spec.screen,
   )
-  const maxValue = (i: number) =>
-    spec.screen === 'Play mode' && i === 0
-      ? 3
-      : spec.screen === 'Drum' && i === 3 && !spec.shift
-        ? 2
-        : spec.shift && ['Tremolo', 'Value'].includes(spec.screen) && i === 3
-          ? 4
-          : 99
+  const limits = (i: number) => dialLimits(spec, i, scene.targets!)
   const slide = (i: number, n: number) => {
     if (!scene.targets) return
     const values = scene.targets.slice() as NonNullable<Movie['targets']>
@@ -645,9 +641,10 @@ function Choices({
                   <input
                     type="range"
                     aria-label={encoderColors[i] + ' · ' + label}
-                    min="0"
-                    max={maxValue(i)}
-                    value={Math.min(scene.targets![i], maxValue(i))}
+                    min={limits(i)[0]}
+                    max={limits(i)[1]}
+                    step={toggleDial(spec, i) ? 99 : 1}
+                    value={scene.targets![i]}
                     onChange={(e) => slide(i, e.currentTarget.valueAsNumber)}
                   />
                   <output>{readings[i]}</output>
@@ -729,6 +726,19 @@ function Inspector({
           initialCrop={still}
           back={() => compare(false)}
           finish={close}
+        />
+      </Sheet>
+    )
+  if (rehearsal && canRehearseDial(movie))
+    return (
+      <Sheet wide title={'Practice ' + spec.screen} close={() => rehearse(false)}>
+        <DialPracticeBoard
+          movie={movie}
+          close={() => rehearse(false)}
+          use={(next) => {
+            change(next)
+            rehearse(false)
+          }}
         />
       </Sheet>
     )
@@ -835,7 +845,7 @@ function Inspector({
           <Camera />
           Compare my screen
         </button>
-        {canEditSteps(spec.screen) && (
+        {(canEditSteps(spec.screen) || canRehearseDial(movie)) && (
           <button
             className="chip"
             onClick={() => {

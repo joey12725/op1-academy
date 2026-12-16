@@ -55,6 +55,16 @@ After the last release press the speaker to hear the steps you entered. Choose *
 
 Can you put the gap somewhere else and get back to the first beat by ear?
 
+## Match one dial by ear
+
+1. Choose **Spring** and press **Try these moves**. Listen to the example. Compare **Hear mine**. Switch between them without restarting the music. Which version sounds farther away?
+2. Drag the orange knob or the slider. The bracket keys turn the dial in small steps. The screen on the 3D model shows your setting. If you need two hands for a secondary control, latch **Hold Shift** or hold Shift on your keyboard.
+3. **Try by ear** hides the example. Turn the dial until you like the sound. **Reveal setting** shows how close you got. A small tolerance is built into continuous controls. Trust your ears when choosing a sound for your music.
+4. Pick **Use my setting in the example** to bring the new value back into the viewer. It only enters chat if you choose **Add to chat**. Your virtual patch and Tape remain untouched.
+5. Switch to **Play mode** and choose Glide. Two overlapping pitches let you hear the slide. Try listening to the same pair with different play modes. Can you hear the second attack? Then play two new notes on your OP-1.
+
+The numeric scale is a simulator aid. The real instrument often shows a symbol or motion. The 3D rehearsal uses a local instrument or a four-part demo mix. Some settings take effect at the next note. Moving a knob during the comparison switches the sound to your version.
+
 ## Watch one knob move another
 
 Choose **Value** and switch on **See what it moves**. You can watch the routing diagram on T4 and the thing it changes at the same time. On the physical OP-1, switch pages with T1, T2 or T3 while you play. The [original LFO guide](https://teenage.engineering/guides/op-1/original/lfo) explains the lit and dim dots.
