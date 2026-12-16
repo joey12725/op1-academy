@@ -125,6 +125,7 @@ export async function renderProbes() {
   const rack = []
   for (const name of effects) rack.push(await tone(name))
   return {
+    overlap: await legatoProbe(),
     routing: await destinationProbe(),
     timbre: await sweepProbes(),
     sync: await syncProbe(),
@@ -222,4 +223,32 @@ async function destinationProbe() {
     return Math.sqrt(sum / (rate * (stop - start)))
   }
   return { initial: difference(0.03, 0.13), active: difference(0.3, 0.55), bypass: difference(0.84, 0.98) }
+}
+async function legatoProbe() {
+  const context = new OfflineAudioContext(1, rate * 2, rate)
+  const patch = patchFor('synth', 0)
+  patch.engine = 'FM'
+  patch.params = [0, 0, 0, 0]
+  patch.adsr = [0, 0, 99, 5]
+  patch.play = 'Legato'
+  patch.modOn = false
+  const voice = sound(context, context.destination, patch, 60, 0.8, 0)
+  voice.slide(700, 0.52, 0.04)
+  voice.slide(0, 1.1, 0.04)
+  voice.stop(1.65)
+  const data = (await context.startRendering()).getChannelData(0)
+  const ratio = (start: number, f: number, other: number) => {
+    const window = data.subarray(Math.floor(start * rate))
+    return bin(window, f) / Math.max(1e-6, bin(window, other))
+  }
+  const unison = await dry({ ...patch, play: 'Unison' })
+  const poly = await dry({ ...patch, play: 'Poly' })
+  return {
+    first: ratio(0, 261.63, 392),
+    fifth: ratio(0.55, 392, 261.63),
+    returned: ratio(1.1, 261.63, 392),
+    quiet: power(data.subarray(1.8 * rate)),
+    unison: power(unison),
+    difference: power(poly.map((n, i) => n - unison[i])),
+  }
 }

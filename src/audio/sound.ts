@@ -71,6 +71,38 @@ export function sound(
   fromNote?: number,
   controller = modulationState(),
 ): Sound {
+  if (p.play !== 'Unison' || p.engine === 'Drum' || p.engine === 'D-Box')
+    return oneVoice(c, dest, p, note, velocity, at, sample, fromNote, controller, 0)
+  // Six copies of the selected engine. A small symmetric spread is an
+  // audible approximation. All six share one gate and the same gestures.
+  const voices = [-10, -5, -1.5, 1.5, 5, 10].map((offset) =>
+    oneVoice(c, dest, p, note, velocity, at, sample, fromNote, controller, offset),
+  )
+  return {
+    note,
+    at,
+    get ends() {
+      return Math.max(...voices.map((v) => v.ends))
+    },
+    update: (patch) => voices.forEach((v) => v.update(patch)),
+    glide: (path, seconds) => voices.forEach((v) => v.glide(path, seconds)),
+    slide: (cents, time, seconds) => voices.forEach((v) => v.slide(cents, time, seconds)),
+    bend: (cents) => voices.forEach((v) => v.bend(cents)),
+    stop: (time, fast) => voices.forEach((v) => v.stop(time, fast)),
+  }
+}
+function oneVoice(
+  c: Ctx,
+  dest: AudioNode,
+  p: Patch,
+  note: number,
+  velocity: number,
+  at: number,
+  sample: AudioBuffer | undefined,
+  fromNote: number | undefined,
+  controller: ReturnType<typeof modulationState>,
+  spread: number,
+): Sound {
   const owner = p
   // At note-on, use the patch at that instant. Keep the original for
   // later sweeps and bypass, including when the player switches pages.
@@ -88,7 +120,7 @@ export function sound(
   const [attack, decay, sustain, release] = p.adsr.map((n) => n / 99)
   const sources: AudioScheduledSourceNode[] = [],
     detunes: { param: AudioParam; start: number }[] = []
-  const out = gain(c, dest, clamp(velocity) ** 0.7 * (drum ? 0.67 : 0.345))
+  const out = gain(c, dest, clamp(velocity) ** 0.7 * (drum ? 0.67 : spread ? 0.086 : 0.345))
   const env = gain(c, out, 0)
   const low = filter(c, env, 'lowpass', Math.max(hz * 4, 17200))
   const bus = gain(c, low)
@@ -469,9 +501,19 @@ export function sound(
         break
       }
     }
-  if (!drum && p.play === 'Unison') {
-    osc('triangle', hz, 0.4, bus, -11)
-    osc('triangle', hz, 0.4, bus, 11)
+  // Add pitch movement independently of oscillator tuning, live patch
+  // edits and the LFO. A bend must not undo a legato interval.
+  let transpose: ConstantSourceNode | undefined
+  let slideFrom = spread,
+    slideTo = spread,
+    slideStart = at,
+    slideEnd = at
+  if (!drum && (spread || p.play === 'Legato')) {
+    transpose = c.createConstantSource()
+    transpose.offset.value = spread
+    for (const t of detunes) transpose.connect(t.param)
+    transpose.start(at)
+    sources.push(transpose)
   }
   const attackTime = drum ? 0.001 : 0.002 + attack ** 2 * 1.5
   env.gain.setValueAtTime(0.0001, at)
@@ -564,11 +606,22 @@ export function sound(
       }
     },
     slide: (cents, time, seconds) => {
-      for (const t of detunes) {
-        t.param.cancelScheduledValues(time)
-        t.param.setValueAtTime(t.param.value, time)
-        t.param.linearRampToValueAtTime(t.start + cents, time + Math.max(0.003, seconds))
-      }
+      if (!transpose) return
+      const param = transpose.offset
+      // Explicitly anchor each overlap. A future ramp with no starting
+      // event otherwise bends the note before the finger reaches the key.
+      const moving = time < slideEnd
+      const before = moving
+        ? slideFrom + (slideTo - slideFrom) * clamp((time - slideStart) / (slideEnd - slideStart))
+        : slideTo
+      param.cancelScheduledValues(time)
+      if (moving) param.linearRampToValueAtTime(before, time)
+      param.setValueAtTime(before, time)
+      slideStart = time
+      slideEnd = time + Math.max(0.003, seconds)
+      slideFrom = before
+      slideTo = spread + cents
+      param.linearRampToValueAtTime(slideTo, slideEnd)
     },
     glide: (cents, seconds) => {
       if (!cents.length) return

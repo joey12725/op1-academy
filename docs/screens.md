@@ -65,6 +65,12 @@ Can you put the gap somewhere else and get back to the first beat by ear?
 
 The numeric scale is a simulator aid. The real instrument often shows a symbol or motion. The 3D rehearsal uses a local instrument or a four-part demo mix. Some settings take effect at the next note. Moving a knob during the comparison switches the sound to your version.
 
+### Two fingers, one connected sound
+
+In **Jam → Sound**, open T2 and choose Legato. Hold C, add G, release G and finally release C. Compare it with Mono and Poly. Try Unison on a one-note bass part, then leave a rest before the next note. On the original instrument, use Shift on the envelope page to find [play mode and portamento](https://teenage.engineering/guides/op-1/original/synthesizer-mode).
+
+The Academy keyboard uses last-held-key priority for the single-note modes. Legato retains the envelope through an overlap. Unison stacks six copies of the selected synth voice. These interpretations draw on [OP-1 player observations](https://op-forums.com/t/what-are-the-legato-and-unison-play-modes-doing/20009). The detuning and glide curves are approximations.
+
 ## Watch one knob move another
 
 Choose **Value** and switch on **See what it moves**. You can watch the routing diagram on T4 and the thing it changes at the same time. On the physical OP-1, switch pages with T1, T2 or T3 while you play. The [original LFO guide](https://teenage.engineering/guides/op-1/original/lfo) explains the lit and dim dots.

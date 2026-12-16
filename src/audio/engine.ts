@@ -1,4 +1,5 @@
 import { clamp, type Voice } from '../lib/music'
+import { HeldLine } from './heldLine'
 import { mediaStore } from '../lib/storage'
 import { patchFor, type Patch, type Quad, type Fx } from '../instrument/patches'
 import { gain, sound, type Sound, filter } from './sound'
@@ -47,11 +48,21 @@ export class Engine {
         !id.startsWith('bg:') && patch === this.patch && voice.at <= now && voice.ends > now,
     )
   }
+  get heldPitch() {
+    return this.line.pitch
+  }
   get playingPatch() {
     if (!this.patch.modOn) return this.patch
     const item = this.hearable()
     return item
-      ? soundingPatch(this.patch, this.modulation, this.time, item.voice.at, item.voice.note, item.velocity)
+      ? soundingPatch(
+          this.patch,
+          this.modulation,
+          this.time,
+          item.voice.at,
+          item.voice === this.line.current ? (this.line.pitch ?? item.voice.note) : item.voice.note,
+          item.velocity,
+        )
       : this.patch
   }
   private followControl() {
@@ -84,6 +95,7 @@ export class Engine {
   private masterKey = ''
   private ready?: Promise<void>
   private lastNote?: number
+  private line = new HeldLine((id, n, velocity) => this.play(id, n, velocity))
   private tapeNode?: AudioWorkletNode
   private queue: TapeMessage[] = []
   private pendingMemory: ((clip: TapeMemory | null) => void)[] = []
@@ -248,6 +260,8 @@ export class Engine {
     this.send({ set })
   }
   setPatch(p: Patch) {
+    this.line.select(p, this.time)
+    if (this.patch !== p) this.lastNote = undefined
     this.patch = p
     this.refreshModulation()
     if (p.source && !this.sampleBuffers.has(p.source)) void this.restoreSample(p.source)
@@ -414,8 +428,7 @@ export class Engine {
         item.voice.ends > at &&
         item.kind === (drum ? 'drum' : 'synth'),
     )
-    if (!drum && patch.play !== 'Poly' && patch.play !== 'Unison')
-      sounding.forEach((item) => item.voice.stop(at, true))
+    if (!drum && patch.play !== 'Poly') sounding.forEach((item) => item.voice.stop(at, true))
     if (drum && (note === 61 || note === 63))
       sounding.forEach((item) => {
         if (item.voice.note === 63) item.voice.stop(at, true)
@@ -432,7 +445,7 @@ export class Engine {
       velocity,
       at,
       buffer,
-      !drum && !backing ? this.lastNote : undefined,
+      !drum && !backing && patch.play !== 'Legato' ? this.lastNote : undefined,
       this.modulation,
     )
     if (duration !== undefined) v.stop(at + duration)
@@ -444,13 +457,25 @@ export class Engine {
     }
     return v
   }
+  pressKey(id: string, note: number, velocity: number) {
+    const p = this.patch
+    if (p.play === 'Poly' || p.engine === 'Drum' || p.engine === 'D-Box') {
+      this.play(id, note, velocity)
+      return
+    }
+    this.line.down(p, id, note, velocity, this.time)
+  }
   release(id: string, time = this.time) {
-    for (const item of this.active) if (item.id === id) item.voice.stop(time)
+    if (this.line.up(id, time)) return
+    for (const item of this.active)
+      if (item.id === id && item.voice !== this.line.current) item.voice.stop(time)
   }
   bend(cents: number) {
     for (const s of this.active) if (s.kind === 'synth') s.voice.bend(cents)
   }
   silence(prefix = '') {
+    this.line.clear(this.time, prefix)
+    if (!prefix) this.lastNote = undefined
     this.active = this.active.filter((item) => {
       if (item.id.startsWith(prefix)) {
         item.voice.stop(this.time, true)

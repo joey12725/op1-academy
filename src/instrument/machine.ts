@@ -1419,12 +1419,13 @@ class Machine {
         this.beginSeq()
       } else {
         if (!isMidi) midi.liveKey(id, actual, velocity, this.kind)
-        if (!isMidi || midi.monitor) engine.play(id, actual, velocity)
+        if (!isMidi || midi.monitor) engine.pressKey(id, actual, velocity)
         this.events.forEach((fn) => fn(event))
       }
     } else {
       this.keys.delete(id)
       engine.release(id)
+      if (engine.heldPitch !== undefined) this.current = engine.heldPitch
       if (this.noteHeldForSeq.delete(id)) {
         this.emit()
         return

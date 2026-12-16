@@ -20,6 +20,12 @@ test('render every voice, drum pad, modulation and effect in Chromium', async ({
   const result = await page.evaluate(() =>
     (window as unknown as { probe: { renderProbes: typeof renderProbes } }).probe.renderProbes(),
   )
+  expect(result.overlap.first).toBeGreaterThan(10)
+  expect(result.overlap.fifth).toBeGreaterThan(10)
+  expect(result.overlap.returned).toBeGreaterThan(10)
+  expect(result.overlap.quiet).toBeLessThan(0.001)
+  expect(result.overlap.unison).toBeGreaterThan(0.01)
+  expect(result.overlap.difference).toBeGreaterThan(0.02)
   expect(result.routing.initial).toBeLessThan(0.0001)
   expect(result.routing.active).toBeGreaterThan(0.025)
   expect(result.routing.bypass).toBeLessThan(0.0002)

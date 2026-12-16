@@ -300,7 +300,16 @@ export function SoundLab() {
             engineTips[p.engine],
             drum
               ? 'Change the start, middle and end levels. Try a sharp start with a quiet tail. Region sets how long that shape lasts.'
-              : 'Raise Attack and play a long note. Raise Release to hear it linger after your finger leaves.',
+              : p.play === 'Poly' && !m.shift
+                ? 'Raise Attack and hold two notes. Raise Release to hear them linger. Shift shows playing style and glide.'
+                : {
+                    Poly: 'Hold C. Add G without lifting C. Both notes can sound together.',
+                    Mono: 'Hold C, add G and let G go. Listen for a new attack at each change.',
+                    Legato:
+                      'Hold C, add G and let G go. Can you hear one continuous sound? Hold Shift and raise the green Glide control to stretch the slide.',
+                    Unison:
+                      'Several voices play the same pitch. Compare one bass note with Mono, then leave room for it in your beat.',
+                  }[p.play],
             fxTips[p.effect],
             lfoTips[p.lfo],
           ][tab]
