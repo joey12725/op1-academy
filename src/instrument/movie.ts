@@ -622,22 +622,23 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     m.tab = name === 'Equalizer' ? 1 : name === 'Master effect' ? 2 : name === 'Drive' ? 3 : 0
     guide = 'mix'
     setup = name === 'Signal flow' ? 'Shift + Mixer' : 'Mixer · T' + (m.tab + 1)
-    m.shift = name === 'Pan'
+    m.shift = name === 'Pan' || (name === 'Drive' && !!v.shift && index < 2)
     t.playing = true
     mix.effect = effects.find((n) => n === v.effect) ?? 'Punch'
     mix.fx = [...fxDefaults[mix.effect]]
     mix.fxOn = true
     target = m.tab === 1 ? mix.eq : m.tab === 2 ? mix.fx : m.tab === 3 ? mix.master : t.volumes
-    defaultValues = m.shift
-      ? [46, 78, 32, 50]
-      : m.tab === 0
-        ? [74, 42, 51, 65]
-        : m.tab === 1
-          ? [31, 63, 51, 81]
-          : m.tab === 3
-            ? [65, 65, 28, 68]
-            : undefined
-    if (index < 0) dial = !m.tab ? (v.track ?? 2) - 1 : m.tab === 3 ? 2 : 1
+    defaultValues =
+      name === 'Pan'
+        ? [46, 78, 32, 50]
+        : m.tab === 0
+          ? [74, 42, 51, 65]
+          : m.tab === 1
+            ? [31, 63, 51, 81]
+            : m.tab === 3
+              ? [65, 65, 28, 68]
+              : undefined
+    if (index < 0) dial = !m.tab ? (v.track ?? 2) - 1 : m.tab === 3 ? (m.shift ? 0 : 2) : 1
     if (m.shift) setup += ' · hold Shift'
   } else if (input >= 0) {
     m.page = 'input'
@@ -832,6 +833,8 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
         if (p.lfo === 'Tremolo' || p.lfo === 'Value') p.shape = clamp(target[3], 0, 4)
       }
       if (m.page === 'input') settings.input[0] = inputAt(target[0], m.lineIn)
+      if (name === 'Drive' && m.shift && dial < 2)
+        target[1 - dial] = clamp(values[1 - dial] + value - goal, 0, 99)
       if (name === 'Pan') {
         t.pans = target.map((x) => clamp((x - 50) / 50, -1, 1))
         t.volumes = [71, 58, 83, 42]
@@ -883,6 +886,13 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
         return {
           state: m,
           cue: seconds < duration * 0.6 ? 'T3 · switch off on one' : 'Bar 2 · hear the dry loop',
+        }
+      if (name === 'Drive' && m.shift && dial < 2)
+        return {
+          state: m,
+          dial,
+          cue: 'Shift + ' + names[dial].toLowerCase() + ' · L ' + target[0] + ' · R ' + target[1],
+          direction: Math.sign(goal - from),
         }
       const content = [names[dial], readout.labels[dial], readout.values[dial]]
         .filter((x) => x !== '' && x !== undefined)

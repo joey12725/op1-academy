@@ -132,6 +132,14 @@ Watch [Dirtyhands by bgm, 0:50–0:59](https://makertube.net/videos/watch/5965e3
 
 Try the gesture in Mixer with your own loop. Choose an unused moment where a single sound can ring out. Raise the orange send, then tap T3 to bypass Spring as the next part enters. Try it a beat earlier. The app’s spring shape and reverb are approximations based on the [original reference](https://teenage.engineering/guides/op-1/original/reference) and the player’s visible gesture.
 
+## Hear the master controls
+
+Choose **Drive** in the screen picker. Play the example and try the green encoder. What happens to the right speaker? Choose **Shift**, then turn blue or green. Both master levels move by the same amount until one reaches an end. On the [original mixer](https://teenage.engineering/guides/op-1/original/mixer), press Mixer and T4 to try it.
+
+For a second experiment, match the left and right levels. Bring the white Drive control up and listen to the sound between kick hits. Set the orange release short, then long, while the beat repeats. Can you hear the music swell back between hits? Keep the output level comfortable.
+
+The Academy uses independent left and right trims, linked dynamics and a soft saturation curve. With AudioWorklet, the release readout shows the time for gain to recover by 90% after a hit. This curve and dial mapping are estimates. The meter columns show output peaks and gain reduction. Silent examples use illustrative meters. The basic browser fallback uses a native compressor with release capped at one second.
+
 ## Follow a cable change
 
 Choose **Line in → Find this screen → Show on instrument**. On the [original input page](https://teenage.engineering/guides/op-1/original/recording-external-sources), blue visits the analog input, radio, USB and the ear. The first position changes from the built-in mic to line when a 3.5 mm plug enters the red jack. The adjacent output is for headphones or line out.

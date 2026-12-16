@@ -1,6 +1,7 @@
 import { drawCom } from './comScreen'
 import { exampleSignal } from '../audio/crate'
 import { drawSynth, drawEnvelope, drawSample } from './synthesisScreen'
+import type { OutputLevels } from '../audio/dynamics'
 import { drawTape, drawTempo, drawMixer, drawAlbum, drawSignal, drawInput } from './deckScreen'
 import { drawFingerScreen } from './fingerScreen'
 import { drawModule } from './screens'
@@ -113,7 +114,7 @@ function clock(c: Pen, t: Date) {
   }
   text(c, t.toTimeString().slice(0, 5), 176, 105, 37, grey, 'center', 156, 1.55)
 }
-export function drawDisplay(c: Pen, now: number, m: DisplayState = machine) {
+export function drawDisplay(c: Pen, now: number, m: DisplayState = machine, levels?: OutputLevels) {
   const example = m !== machine
   const level = example ? (m.keys.size || m.tape.playing ? 0.26 : 0.055) : engine.level
   c.save()
@@ -151,7 +152,7 @@ export function drawDisplay(c: Pen, now: number, m: DisplayState = machine) {
       badge(c, 'T' + (i + 1), 43 + i * 78, 121, 54, 27, m.confirmed?.includes(i) ? red : white)
   } else if (m.page === 'tape') drawTape(c, m)
   else if (m.page === 'tempo') drawTempo(c, m)
-  else if (m.page === 'mixer' && m.tab !== 2) drawMixer(c, m, level)
+  else if (m.page === 'mixer' && m.tab !== 2) drawMixer(c, m, level, example ? levels : engine.outputLevels)
   else if (m.page === 'album') drawAlbum(c, m)
   else if (m.page === 'tools') clock(c, m.time)
   else if (m.page === 'signal') drawSignal(c, m, now)

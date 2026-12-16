@@ -1,4 +1,5 @@
 import { clamp, type Voice } from '../lib/music'
+import { MasterBus } from './master'
 import { HeldLine } from './heldLine'
 import { mediaStore } from '../lib/storage'
 import { patchFor, type Patch, type Quad, type Fx } from '../instrument/patches'
@@ -32,9 +33,11 @@ export class Engine {
   private clickBus!: GainNode
   private full!: MediaStreamAudioDestinationNode
   private insert!: GainNode
-  private pan!: StereoPannerNode
+  private masterBus!: MasterBus
+  get outputLevels() {
+    return this.masterBus?.levels
+  }
   private eq!: BiquadFilterNode[]
-  private compressor!: DynamicsCompressorNode
   private output!: MediaStreamAudioDestinationNode
   private direct!: MediaStreamAudioDestinationNode
   private fft!: AnalyserNode
@@ -119,7 +122,11 @@ export class Engine {
   }
   recordingNodes(solo = false, includeBacking = false): AudioNode[] {
     this.start()
-    return solo ? [this.signal] : includeBacking ? [this.compressor, this.backing] : [this.compressor]
+    return solo
+      ? [this.signal]
+      : includeBacking
+        ? [this.masterBus.output, this.backing]
+        : [this.masterBus.output]
   }
   get listeningBus() {
     this.start()
@@ -154,18 +161,12 @@ export class Engine {
       this.fft = c.createAnalyser()
       this.fft.fftSize = 256
       this.master.connect(this.fft)
-      this.compressor = c.createDynamicsCompressor()
-      this.compressor.threshold.value = -9
-      this.compressor.ratio.value = 7
-      this.compressor.knee.value = 8
-      this.compressor.attack.value = 0.003
-      this.compressor.release.value = 0.11
-      this.compressor.connect(this.master)
-      this.compressor.connect(this.output)
-      this.compressor.connect(this.full)
-      this.pan = c.createStereoPanner()
-      this.pan.connect(this.compressor)
-      this.playback = gain(c, this.pan, 0.77)
+      this.masterBus = new MasterBus(c, this.mix.master)
+      this.playback = this.masterBus.input
+      const out = this.masterBus.output
+      out.connect(this.master)
+      out.connect(this.output)
+      out.connect(this.full)
       this.insert = gain(c, this.playback)
       const hi = filter(c, this.insert, 'highshelf', 5300)
       const mid = filter(c, hi, 'peaking', 1070)
@@ -297,10 +298,7 @@ export class Engine {
     if (!c) return
     const ramp = (p: AudioParam, n: number) => p.setTargetAtTime(n, c.currentTime, 0.016)
     ramp(this.master.gain, m.volume / 100)
-    ramp(this.pan.pan, clamp((m.master[1] - m.master[0]) / 100, -1, 1))
-    ramp(this.playback.gain, ((m.master[0] + m.master[1]) / 200) * (1 + m.master[2] / 28))
-    ramp(this.compressor.threshold, -9 - m.master[2] * 0.13)
-    ramp(this.compressor.release, 0.03 + m.master[3] / 360)
+    this.masterBus.set(m.master)
     this.eq.forEach((n, i) => ramp(n.gain, ((m.eq[i] - 50) * 0.3 * m.eq[3]) / 99))
     const key = JSON.stringify([m.fxOn, m.effect, m.fx])
     if (this.masterKey === key) return

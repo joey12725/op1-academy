@@ -125,11 +125,17 @@ export function DialPracticeBoard({ movie, close, use }: Props) {
       const t = seconds()
       const ctx = mine.current?.getContext('2d')
       const example = reference.current?.getContext('2d')
-      if (example) drawDisplay(example, t * 1000, study.goal.sample(t).state)
+      if (example)
+        drawDisplay(
+          example,
+          t * 1000,
+          study.goal.sample(t).state,
+          hearing.current === 'example' ? audio.current?.levels?.() : undefined,
+        )
       if (ctx) {
         const m = study.own.sample(t).state
         if (study.spec.bypass) m.settings.mix.fxOn = !study.tapped
-        drawDisplay(ctx, t * 1000, m)
+        drawDisplay(ctx, t * 1000, m, hearing.current === 'mine' ? audio.current?.levels?.() : undefined)
       }
     }
     tick = requestAnimationFrame(draw)

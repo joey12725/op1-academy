@@ -204,3 +204,37 @@ test('a mixed loop uses Break and an unprompted pass hides the playhead', async 
   await btn(p, 'Play the return').click()
   await expect(btn(p, 'Hear my return')).toHaveCount(0)
 })
+test('production master worklet keeps a hard-left hit out of the right and the muted side silent', async ({
+  ready: p,
+}) => {
+  const { readdir } = await import('node:fs/promises')
+  const file = (await readdir('dist/assets')).find((s) => /^master\.worklet-.+\.js$/.test(s))
+  expect(file).toBeTruthy()
+  const samples = await p.evaluate(async (path) => {
+    async function example(left: number, right: number, source: number[]) {
+      const c = new OfflineAudioContext(2, 4800, 48000)
+      await c.audioWorklet.addModule(path)
+      const node = new AudioWorkletNode(c, 'academy-master', {
+        channelCount: 2,
+        channelCountMode: 'explicit',
+        outputChannelCount: [2],
+        processorOptions: { settings: [left, right, 0, 80] },
+      })
+      const buf = c.createBuffer(2, 4800, 48000)
+      for (const [i, n] of source.entries()) buf.getChannelData(i).fill(n)
+      const sound = c.createBufferSource()
+      sound.buffer = buf
+      sound.connect(node)
+      node.connect(c.destination)
+      sound.start()
+      const mix = await c.startRendering()
+      return [0, 1].map((i) => Math.round(mix.getChannelData(i)[4000] * 100000) / 100000)
+    }
+    return Promise.all([example(75, 25, [0.2, -0.2]), example(79, 49, [0.4, 0]), example(0, 99, [0.8, 0])])
+  }, '/assets/' + file)
+  expect(samples).toEqual([
+    [0.15, -0.05],
+    [0.316, 0],
+    [0, 0],
+  ])
+})

@@ -11,6 +11,7 @@ import { exampleRate, exampleSignal } from './crate'
 import { mod, keyIndex } from '../lib/music'
 
 export type ScreenPlayback = {
+  levels?: () => import('./dynamics').OutputLevels | undefined
   stop: () => void
   position: () => number
   // Same scene and beat grid, one control changed. Keep the running audio clock.

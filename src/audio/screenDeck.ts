@@ -1,3 +1,4 @@
+import { MasterBus } from './master'
 import { demoSource } from './arrange'
 import { gain, filter } from './sound'
 import { effect } from './effects'
@@ -47,13 +48,9 @@ export function playScreenDeck(
   const initial = movie.sample(0).state
   const { tracks, rate } = demoTracks(movie, initial.tempo, initial.tape.track)
   const out = gain(c, to, 0.72)
-  const dynamics = c.createDynamicsCompressor()
-  dynamics.threshold.value = -9
-  dynamics.ratio.value = 7
-  dynamics.connect(out)
-  const balance = c.createStereoPanner()
-  balance.connect(dynamics)
-  const drive = gain(c, balance, 0.82)
+  const bus = new MasterBus(c, initial.settings.mix.master)
+  bus.output.connect(out)
+  const drive = bus.input
   const release = movie.request?.bypass === true
   const withFx = movie.title === 'Master effect'
   const processed = withFx ? gain(c, drive, !release || fraction < 0.5 ? 1 : 0) : drive
@@ -106,11 +103,7 @@ export function playScreenDeck(
       ramp(pan.pan, t.pans[i])
       ramp(fader.gain, t.volumes[i] / 100)
     })
-    const [left, right, amount, releaseTime] = m.master
-    ramp(balance.pan, clamp((right - left) / 100, -1, 1))
-    ramp(drive.gain, ((left + right) / 200) * (1 + amount / 28))
-    ramp(dynamics.threshold, -9 - amount * 0.13)
-    ramp(dynamics.release, 0.03 + releaseTime / 360)
+    bus.set(m.master)
     ;[lo, mid, hi].forEach((n, i) => ramp(n.gain, ((m.eq[i] - 50) * 0.3 * m.eq[3]) / 99))
     fx?.change(m.fx)
   }
@@ -120,6 +113,7 @@ export function playScreenDeck(
   let done = false
   return {
     position,
+    levels: () => bus.levels,
     adjust(next, bypass = false) {
       if (
         !done &&
@@ -144,6 +138,7 @@ export function playScreenDeck(
       channels.forEach(({ source }) => source.stop(c.currentTime + 0.03))
       setTimeout(() => {
         out.disconnect()
+        bus.dispose()
         fx?.dispose()
       }, 45)
     },

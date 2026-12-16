@@ -32,6 +32,7 @@ import {
 import { engine, defaultMix } from '../audio/engine'
 import { segmentAt } from '../audio/tape'
 import { wave } from '../audio/files'
+import { releaseMs } from '../audio/dynamics'
 import { turnInput } from './inputSources'
 import { blendMemos, type Memo } from './memo'
 import { read, write } from '../lib/storage'
@@ -1668,7 +1669,10 @@ export function screenDials(view: DisplayState): { labels: string[]; values: (st
       )
     if (view.tab === 1) return out(['Low', 'Mid', 'High', 'Amount'], m.eq)
     if (view.tab === 2) return out(knobNames[m.effect], m.fx)
-    return out(['Left', 'Right', 'Drive', 'Release'], m.master)
+    return out(
+      ['Left', 'Right', 'Drive', 'Release'],
+      [...m.master.slice(0, 3), releaseMs(m.master[3]) + ' ms'],
+    )
   }
   if (view.page === 'tools')
     return out(

@@ -127,6 +127,10 @@ export class DialPractice {
   private fixed(n: number) {
     const values = [...this.targets] as Quad
     values[this.index] = n
+    if (this.spec.screen === 'Drive' && this.shiftNeeded && this.index < 2) {
+      const other = 1 - this.index
+      values[other] = clamp(this.targets[other] + n - this.want, 0, 99)
+    }
     return screenMovie({ ...this.spec, trace: undefined, bypass: false, turn: this.color, values, from: n })
   }
   private same(n: number) {

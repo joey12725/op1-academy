@@ -14,6 +14,7 @@ import {
   BookOpen,
   EyeOff,
 } from 'lucide-react'
+import { engine } from '../audio/engine'
 import { machine as m } from './machine'
 import {
   whites,
@@ -335,7 +336,8 @@ export function Instrument({
       frame = 0,
       model: Model | undefined,
       last = 0,
-      rev = -1
+      rev = -1,
+      lastLevels = engine.outputLevels
     const gl = surface.getContext('webgl2', {
       alpha: true,
       antialias: true,
@@ -384,7 +386,8 @@ export function Instrument({
       frame = requestAnimationFrame(loop)
       if (!visible || document.hidden || covered) return
       const { guide, hands } = latest.current
-      const changed = m.revision !== rev
+      const changed =
+        m.revision !== rev || (m.page === 'mixer' && m.tab === 3 && lastLevels !== engine.outputLevels)
       if (changed) dirty.current = t + 260
       if (guide.move !== lastMove) {
         lastMove = guide.move
@@ -409,6 +412,7 @@ export function Instrument({
       )
       model.update(s, t, clamp((t - last) / 1000, 0.001, 0.1), !!active)
       rev = m.revision
+      lastLevels = engine.outputLevels
       last = t
     }
     async function init() {

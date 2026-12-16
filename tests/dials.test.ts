@@ -13,7 +13,7 @@ describe('Match one dial on a private copy', () => {
       for (const shift of [false, true]) {
         if (
           shift &&
-          !['Drum', 'Sampler', 'D-Box', 'D-Synth', 'Tremolo', 'Value', 'Bender'].includes(screen)
+          !['Drum', 'Sampler', 'D-Box', 'D-Synth', 'Tremolo', 'Value', 'Bender', 'Drive'].includes(screen)
         )
           continue
         for (const turn of encoderColors) {

@@ -226,7 +226,7 @@ function Player({
     const paint = () => {
       const seconds = head.fraction * movie.duration
       const frame = movie.sample(seconds)
-      drawDisplay(ctx, seconds * 1000, frame.state)
+      drawDisplay(ctx, seconds * 1000, frame.state, playback.current?.levels?.())
       if (second && panelText.current) {
         const panel = followLfo(frame.state, seconds, demoInputs)
         const caption = panel?.label ?? 'Listen for pitch or volume · no encoder moves'
@@ -489,15 +489,33 @@ function Choices({
   const { state, dial = 0 } = scene.sample(scene.duration * settingFraction(spec))
   const { labels, values: readings } = screenDials(state)
   const modes = playChoices[spec.screen as keyof typeof playChoices]
-  const altControls = ['Drum', 'Sampler', 'D-Box', 'D-Synth', 'Tremolo', 'Value', 'Bender'].includes(
-    spec.screen,
-  )
+  const altControls = [
+    'Drum',
+    'Sampler',
+    'D-Box',
+    'D-Synth',
+    'Tremolo',
+    'Value',
+    'Bender',
+    'Drive',
+  ].includes(spec.screen)
   const limits = (i: number) => dialLimits(spec, i, scene.targets!)
   const slide = (i: number, n: number) => {
     if (!scene.targets) return
     const values = scene.targets.slice() as NonNullable<Movie['targets']>
+    if (spec.screen === 'Drive' && spec.shift && i < 2)
+      values[1 - i] = Math.min(99, Math.max(0, values[1 - i] + n - values[i]))
     values[i] = n
-    choose({ ...spec, values, turn: encoderColors[i], from: undefined }, true)
+    choose(
+      {
+        ...spec,
+        values,
+        turn: encoderColors[i],
+        from: undefined,
+        shift: spec.screen === 'Drive' && i > 1 ? false : spec.shift,
+      },
+      true,
+    )
   }
   const isSequence = state.page === 'seq'
   const knobs = scene.targets && !spec.recipe
@@ -668,7 +686,14 @@ function Choices({
                   className="chip"
                   aria-pressed={dial === i}
                   data-dial={i}
-                  onClick={() => choose({ ...spec, turn: encoderColors[i], from: undefined })}
+                  onClick={() =>
+                    choose({
+                      ...spec,
+                      turn: encoderColors[i],
+                      from: undefined,
+                      shift: spec.screen === 'Drive' && i > 1 ? false : spec.shift,
+                    })
+                  }
                 >
                   {name}
                 </button>
@@ -678,7 +703,13 @@ function Choices({
             <button
               className="chip"
               aria-pressed={!!spec.shift}
-              onClick={() => choose({ ...spec, shift: !spec.shift, values: undefined, from: undefined })}
+              onClick={() =>
+                choose(
+                  spec.screen === 'Drive'
+                    ? { ...spec, shift: !spec.shift, turn: dial > 1 ? 'blue' : spec.turn, from: undefined }
+                    : { ...spec, shift: !spec.shift, values: undefined, from: undefined },
+                )
+              }
             >
               Shift
             </button>

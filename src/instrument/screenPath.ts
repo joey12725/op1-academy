@@ -189,6 +189,8 @@ export function screenPath(spec: ScreenSpec): Movie {
         destination,
       )
       if (screen === 'Pan') holdShift('Hold Shift to see the four pan controls.')
+      if (screen === 'Drive' && m.shift)
+        holdShift('Hold Shift while turning blue or green to change both output levels.')
     }
   } else if (m.page === 'signal')
     tap('shift+mixer', 'Shift + Mixer', 'Hold Shift. Tap Mixer to see the sound path.', destination)

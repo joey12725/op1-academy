@@ -1,3 +1,4 @@
+import { releaseMs, type OutputLevels } from '../audio/dynamics'
 import { externalClock, pulseCount, tapeBar } from './clock'
 import type { DisplayState } from './machine'
 import { clamp, mod } from '../lib/music'
@@ -269,21 +270,21 @@ export function drawTempo(c: Pen, m: DisplayState) {
   if (s.metronome > 0) dot(c, 298, 150 - s.metronome * 1.07, 3.6, red)
 }
 
-function levelMeter(c: Pen, x: number, value: number) {
+function levelMeter(c: Pen, x: number, value: number, reduction = false) {
   for (let k = 0; k < 15; k++) {
-    const y = 110 - 6.9 * k
+    const y = reduction ? 17 + 6.87 * k : 113 - 6.87 * k
     plot(
       c,
       [
         [x, y],
         [x + 13, y],
       ],
-      k < value * 15 ? (k < 10 ? green : k >= 13 ? red : white) : line,
+      k < value * 15 ? (reduction ? red : k < 10 ? green : k >= 13 ? red : white) : line,
       1.1,
     )
   }
 }
-export function drawMixer(c: Pen, m: DisplayState, level: number) {
+export function drawMixer(c: Pen, m: DisplayState, level: number, meters?: OutputLevels) {
   const mix = m.settings.mix,
     t = m.tape
   if (m.tab === 0) {
@@ -390,15 +391,20 @@ export function drawMixer(c: Pen, m: DisplayState, level: number) {
     arrowAt(c, 217, 137 - (115 * mix.eq[3]) / 99, red)
   } else {
     const [left, right, drive, release] = mix.master
-    for (const [i, k] of [13, 33, 60, 80].entries())
-      levelMeter(c, k, clamp(((level * 2 * (i < 2 ? left : right)) / 99) * (i % 2 ? 0.94 : 1)))
+    const peak = level + Math.max(0, ...t.peaks) * 0.35
+    const scale = (n: number) => clamp(1 + (20 * Math.log10(Math.max(0.0001, n))) / 48)
+    levelMeter(c, 20, scale(meters?.left ?? (peak * left) / 99))
+    levelMeter(c, 40, meters?.reduction ?? (drive / 120) * peak, true)
+    levelMeter(c, 67, scale(meters?.right ?? (peak * right) / 99))
+    levelMeter(c, 87, meters?.reduction ?? (drive / 120) * peak, true)
     for (let j = 0; j < 2; j++) {
       const value = j ? right : left,
-        x = 145 + j * 38,
+        x = 147 + j * 37,
         tag = j ? 'R' : 'L',
-        y = 104 - value * 0.83
-      badge(c, tag, j ? 72 : 27, 131, 21, 21, grey)
-      badge(c, tag, x, 131, 21, 21, led[j])
+        y = 108 - value * 0.87
+      badge(c, tag, j ? 75 : 27, 133, 21, 21, grey)
+      text(c, tag + 'G', j ? 96 : 48, 130, 7, grey, 'center', 10, 1)
+      badge(c, tag, x, 133, 21, 21, led[j])
       plot(
         c,
         [
@@ -425,12 +431,12 @@ export function drawMixer(c: Pen, m: DisplayState, level: number) {
         led[j],
       )
       dot(c, x, y, 2.1, led[j])
-      text(c, pad(value), x + (j ? 20 : -20), y, 14, led[j], 'center', 20)
+      text(c, pad(value), x + (j ? 20 : -20), y, 14, led[j], 'center', 19)
     }
-    text(c, 'DRIVE', 232, 22, 13, grey)
-    text(c, pad(drive), 232, 51, 33, white, 'left', 73)
-    text(c, 'RELEASE', 232, 90, 13, grey)
-    text(c, Math.round(30 + (release * 1000) / 360), 232, 121, 29, red, 'left', 78)
+    text(c, 'DRIVE', 237, 24, 13.5, grey, 'left', 46)
+    text(c, pad(drive), 237, 56, 33, white, 'left', 37)
+    text(c, 'RELEASE', 237, 94, 13.5, grey, 'left', 65)
+    text(c, releaseMs(release), 237, 127, 31, red, 'left', 64)
   }
 }
 function arrowAt(c: Pen, x: number, y: number, color: string) {

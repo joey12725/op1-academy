@@ -199,6 +199,7 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
         values: quad(params),
         track: m.tape.track + 1,
         effect: m.tab === 2 ? mix.effect : undefined,
+        shift: m.tab === 3 && shift ? true : undefined,
       },
       'Four practice tracks stand in for your recording.',
     )
