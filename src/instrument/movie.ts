@@ -22,7 +22,16 @@ import {
   patchFor,
   type Quad,
 } from './patches'
-import { seqNames, emptyStep, moveBalls, seqTick, selectFinger, arpOrder, type SeqTick } from './sequencers'
+import {
+  seqNames,
+  emptyStep,
+  moveBalls,
+  seqTick,
+  selectFinger,
+  arpOrder,
+  rotationSpeed,
+  type SeqTick,
+} from './sequencers'
 
 export type ScreenSpec = NonNullable<ReturnType<typeof readVisual>>
 export type ScreenFrame = {
@@ -30,6 +39,7 @@ export type ScreenFrame = {
   cue: string
   dial?: number
   direction?: number
+  dialFraction?: number
   entry?: EntryAction
 }
 export type Movie = {
@@ -45,6 +55,7 @@ export type Movie = {
   playAt?: number
   run?: Movie
   request?: ScreenSpec
+  drops?: number[]
   fingerKeys?: { key: number; from: number; until: number }[]
   pulses?: { at: number; event: SeqTick }[]
   sample: (seconds: number) => ScreenFrame
@@ -118,7 +129,9 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
     let duration = 0
     do {
       for (let i = 0; i < count; i++) {
-        const event = seqTick(s, i, held, () => mod(0.4 + i * 0.618, 1))
+        const event = seqTick(s, name === 'Arpeggio' ? pulses.length : i, held, () =>
+          mod(0.4 + i * 0.618, 1),
+        )
         pulses.push({ at: duration, event })
         duration += event.beats * quarter
       }
@@ -337,11 +350,22 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
     }
   }
   // A deterministic simulation with the same collisions as the instrument.
-  const notes = v.hits?.map((h) => h.note).slice(0, 7) ?? [60, 64, 67]
-  if (v.values) s.physics = [...v.values]
+  const notes = v.hits?.length ? v.hits.map((h) => h.note).slice(0, 7) : [60, 64, 67]
+  const targetValues: Quad = [...(v.values ?? s.physics)]
+  s.physics = [...targetValues]
+  const dial = encoderColors.indexOf(v.turn ?? '')
+  const to = targetValues[dial]
+  const from = dial < 0 ? 0 : (v.from ?? (dial === 0 ? (to > 50 ? 33 : 67) : to >= 50 ? 0 : 90))
+  const start = notes.length * 0.32 + 0.36
+  const travel = 4.45 - start
+  const turnAt = (t: number) => (t - start) / travel
+  const turns = dial >= 0 && to !== from
+  const action = ['spin', 'gravity', 'opening', 'bounce'][dial]
+  const showValue = (n: number) => (dial === 0 ? rotationSpeed(n) : n)
   let frame = 0
   return {
     ...common,
+    drops: notes,
     duration: 6,
     sample(seconds) {
       const target = Math.floor(seconds * 100) + 1
@@ -351,6 +375,7 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
         m.angle = 0
       }
       while (frame < target) {
+        if (turns) s.physics[dial] = Math.round(from + (to - from) * smooth(turnAt(frame / 100)))
         if (frame % 32 === 0 && frame / 32 < notes.length) {
           const j = frame / 32
           s.balls.push({
@@ -365,9 +390,21 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
         m.angle = moveBalls(s, m.angle, 0.01, () => {})
         frame++
       }
+      const phase = turnAt(seconds)
+      const dropping = seconds < notes.length * 0.32
+      const move = turns && phase >= -0.15 && phase <= 1.35
       return {
         state: m,
-        cue: seconds < 1 ? 'Play a few notes into the tumbler' : 'Each impact triggers its note',
+        dial: move ? dial : undefined,
+        dialFraction: move ? 0.09 + phase * 0.51 : undefined,
+        direction: to > from ? 1 : -1,
+        cue: dropping
+          ? 'Play ' + label(notes[Math.floor(seconds / 0.32)], m.kind, true) + ' into the tumbler'
+          : move
+            ? names[dial] + ' · ' + action + ' ' + showValue(s.physics[dial]) + ' → ' + showValue(to)
+            : s.balls.length
+              ? 'Harder bounces sound louder'
+              : 'The notes have escaped',
       }
     },
   }

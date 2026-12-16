@@ -72,6 +72,7 @@ import {
   seqLabels,
   seqNames,
   seqTick,
+  crankTicks,
   seqValues,
   type SeqName,
   type SeqState,
@@ -1268,8 +1269,19 @@ class Machine {
       const seq = this.seq
       editSeq(seq, i, d, shift)
       if (seq.name === 'Tombola' && seq.manual && i === 0 && !shift) this.angle += d * 0.1
-      if (seq.name === 'Endless' && seq.manual && i === 0 && !shift) this.triggerSeq(engine.time)
-      if (seq.hold && !this.running) this.beginSeq()
+      if (seq.name === 'Endless' && seq.manual && i === 0 && !shift) {
+        if (seq.steps[0].length) {
+          // A fast drag can batch several encoder detents. Space their
+          // attacks a little so they play in order, even without Hold.
+          const t = engine.start().currentTime
+          const last = this.displayTicks.at(-1)
+          const at = Math.max(t, Math.min(t + 0.08, (last?.at ?? -1) + 0.017))
+          for (const [i, step] of crankTicks(last?.number, d).entries()) {
+            this.triggerSeq(at + i * 0.017, step)
+            this.tickNo = step + 1
+          }
+        }
+      } else if (seq.hold && !this.running) this.beginSeq()
       else if (!seq.hold && this.running && !this.keys.size && seq.name !== 'Tombola') this.endSeq()
     } else if (this.page === 'input') {
       if (i === 0) s.input[0] = clamp(s.input[0] + d, 0, 4)
@@ -1479,13 +1491,13 @@ class Machine {
       fn({ note: n, velocity: v, id, at, down: true, origin: 'seq', kind: this.kind, duration: length }),
     )
   }
-  private triggerSeq(when: number) {
+  private triggerSeq(when: number, number = this.tickNo++) {
     const s = this.seq,
-      tick = seqTick(s, this.tickNo++, sequenceKeys(s.name, this.page, this.lastNotes))
+      tick = seqTick(s, number, sequenceKeys(s.name, this.page, this.lastNotes))
     const beat = 60 / this.tempo
     this.displayTicks.push({
       step: tick.index,
-      number: this.tickNo - 1,
+      number,
       at: when,
       seconds: beat * tick.beats,
     })
@@ -1538,6 +1550,7 @@ class Machine {
     clearInterval(this.sequenceTimer)
     this.sequenceTimer = undefined
     this.nextAt = -1
+    this.tickNo = 0
     this.displayTicks = []
     this.fingerPlayers = []
     this.detached = false

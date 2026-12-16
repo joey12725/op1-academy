@@ -179,7 +179,7 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
         'This example redraws your strokes and plays the result with a practice sound.',
       )
     if (s.name === 'Tombola')
-      return shown({ ...base, values: quad(s.physics) }, 'Your tumbler settings with three example notes.')
+      return shown({ ...base, values: [...s.physics] }, 'Your tumbler settings with three example notes.')
     return
   }
   if (m.page === 'mixer') {

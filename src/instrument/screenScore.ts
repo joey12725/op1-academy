@@ -84,7 +84,7 @@ export function screenScore(view: Movie) {
     } else {
       for (let i = 0; i < 600; i++) {
         movie.sample((i + 0.1) / 100)
-        for (const b of seq.balls) if (b.flash === 1) add(i / 100, b.note, 0.14, 0.56)
+        for (const b of seq.balls) if (b.flash === 1) add(i / 100, b.note, 0.18, b.force ?? 0.56)
       }
     }
   } else if (m.page === m.kind && !m.browser) {

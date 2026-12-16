@@ -41,6 +41,10 @@ Choose **Edit steps** to make your own example. Select **White key 2** and **Sol
 
 Choose **Use these steps** to update the demonstration. **Add to chat** keeps a local copy. Your Jam, hardware and other chat examples stay as they were. On Pattern you can change which part plays by setting Start and Steps. On Endless you can enter chords and choose how many divisions a held note occupies. A rest takes one division.
 
+**Tombola → Timing and keys → Open the tumbler** drops three keys, then turns white. Listen for the strongest rebounds, scrub slowly through an impact, then follow one note through the opening. Change **After the notes** to turn blue instead. Drag the rotation target to a negative number and start at a positive number. The tumbler slows, stops at zero and turns the other way. The slider values reproduce the simulator's motion. They are not calibration measurements from a physical unit.
+
+On **Arpeggio**, use a rhythm containing dashes. Alternate **Pause** and **Skip**. Listen to the pitch after a rest and follow it on the staff. The former keeps the pitch for the next dot, the latter passes over it. On **Endless**, the dots depict the white encoder's pattern. Turn it back to one dot to hear all your entries.
+
 **Timing and keys** also lets you try Arpeggio trigger patterns on a different chord, change the gravity in Tombola or try the same Sketch drawing at different speeds. On Arpeggio, hold G, C and E in that order. Try **Trig** and listen for G on the pulse. With **Once** and type 0, the extra octave comes from E, the last note you pressed.
 
 ## Build the phrase you just heard

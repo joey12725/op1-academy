@@ -37,7 +37,7 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
   }
   const p = frame.entry
     ? (seconds - frame.entry.at) / (frame.entry.until - frame.entry.at)
-    : seconds / movie.duration
+    : (frame.dialFraction ?? seconds / movie.duration)
   const q = 60 / m.tempo
   const dial = (i: number, direction = 1) => {
     const key = 'k' + i
@@ -97,7 +97,9 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
         pose.pressed.add('n' + k)
       })
     } else if (s.name === 'Tombola') {
-      for (const [i, ball] of s.balls.entries()) press('n' + keyIndex(ball.note), i * 0.32, i * 0.32 + 0.22)
+      for (const [i, note] of (movie.drops ?? []).entries())
+        press('n' + keyIndex(note), i * 0.32, i * 0.32 + 0.19, 'L', i % 3 === 0 ? 3 : i % 3 === 1 ? 2 : 1)
+      if (frame.dial !== undefined) dial(frame.dial, frame.direction)
     } else if (frame.dial !== undefined) dial(frame.dial)
     else if (s.hold) dial(3)
     else press('n7', 0, movie.duration)

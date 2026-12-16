@@ -1,5 +1,5 @@
 import { type Movie, type ScreenSpec } from '../instrument/movie'
-import { rateNames, masks, triggerNames, speedNames } from '../instrument/sequencers'
+import { rateNames, masks, triggerNames, speedNames, rotationSpeed } from '../instrument/sequencers'
 import { screenGroups, encoderColors } from '../instrument/displayProtocol.mjs'
 import { NotePad, RangeSelect } from './StepEditor'
 import { label } from '../lib/music'
@@ -46,6 +46,8 @@ export function SequenceOptions({ spec, scene, choose }: Options) {
     ? [...new Set(spec.hits.map((hit) => hit.note))].slice(0, screen === 'Arpeggio' ? 8 : 7)
     : [60, 64, 67]
   const tombola = screen === 'Tombola'
+  const physics = spec.values ?? s.physics
+  const dial = encoderColors.indexOf(spec.turn ?? '')
   const arp = screen === 'Arpeggio'
   const endless = screen === 'Endless'
   const track = screen === 'Levels' || screen === 'Pan'
@@ -218,26 +220,60 @@ export function SequenceOptions({ spec, scene, choose }: Options) {
         </p>
       )}
       {tombola && (
-        <div className="display-sliders">
-          {['Rotation', 'Gravity', 'Open', 'Bounce'].map((name, i) => (
-            <label key={name} data-dial={i}>
-              <span>{name}</span>
-              <input
-                type="range"
-                aria-label={name}
-                value={s.physics[i]}
-                min={0}
-                max={99}
-                onChange={(e) => {
-                  const values: [number, number, number, number] = [...s.physics]
-                  values[i] = +e.target.value
-                  set({ values })
-                }}
-              />
-              <output>{s.physics[i] - (i === 0 ? 50 : 0)}</output>
-            </label>
-          ))}
-        </div>
+        <>
+          <div className="display-sliders">
+            {['Rotation', 'Gravity', 'Open', 'Bounce'].map((name, i) => (
+              <label key={name} data-dial={i}>
+                <span>{name}</span>
+                <input
+                  type="range"
+                  aria-label={name}
+                  value={physics[i]}
+                  min={0}
+                  max={100}
+                  onChange={(e) => {
+                    const values: [number, number, number, number] = [...physics]
+                    values[i] = +e.target.value
+                    set({ values })
+                  }}
+                />
+                <output>{i === 0 ? rotationSpeed(physics[0]) : physics[i]}</output>
+              </label>
+            ))}
+          </div>
+          <div className="row wrap">
+            <Options
+              name="After the notes"
+              value={dial + 1}
+              items={['Keep still', 'Turn blue', 'Turn green', 'Turn white', 'Turn orange']}
+              set={(n) =>
+                set({ values: [...physics], turn: n ? encoderColors[n - 1] : undefined, from: undefined })
+              }
+            />
+            {dial >= 0 && (
+              <label>
+                From{' '}
+                <input
+                  type="range"
+                  aria-label="Starting setting"
+                  min={0}
+                  max={100}
+                  value={s.physics[dial]}
+                  onChange={(e) => set({ from: Number(e.target.value) })}
+                />
+                <output>{dial === 0 ? rotationSpeed(s.physics[dial]) : s.physics[dial]}</output>
+              </label>
+            )}
+            <button
+              className="chip"
+              onClick={() =>
+                set({ turn: 'white', from: 0, values: [physics[0], physics[1], 100, physics[3]] })
+              }
+            >
+              Open the tumbler
+            </button>
+          </div>
+        </>
       )}
       {(arp || tombola) && (
         <>

@@ -125,7 +125,7 @@ export function readVisual(value, recipes = []) {
     if (
       !Array.isArray(value.values) ||
       value.values.length !== 4 ||
-      !value.values.every((n) => integer(n, 0, 99))
+      !value.values.every((n) => integer(n, 0, screen === 'Tombola' ? 100 : 99))
     )
       return
     v.values = [value.values[0], value.values[1], value.values[2], value.values[3]]
@@ -133,7 +133,7 @@ export function readVisual(value, recipes = []) {
   for (const [key, min, max] of [
     ['bpm', 35, 260],
     ['swing', 50, 75],
-    ['from', 0, 99],
+    ['from', 0, screen === 'Tombola' ? 100 : 99],
     ['track', 1, 4],
     ['key', 53, 76],
     ['length', 1, screen === 'Endless' ? 128 : 32],

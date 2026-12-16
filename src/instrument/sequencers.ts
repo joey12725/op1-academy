@@ -20,7 +20,16 @@ export const masks = [
 ]
 export type Step = { notes: number[]; length: number; gates?: Record<number, number> }
 export type Grid = Step[]
-export type Ball = { x: number; y: number; vx: number; vy: number; note: number; flash: number }
+export type Ball = {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  note: number
+  flash: number
+  force?: number
+  escaped?: boolean
+}
 export type SeqState = {
   name: SeqName
   on: boolean
@@ -188,6 +197,7 @@ export const directions = (s: SeqState) =>
   s.name === 'Finger'
     ? ['Join', 'Replace', 'Fill in']
     : ['Forward', 'Reverse', s.name === 'Pattern' ? 'Cycle' : 'Random']
+export const rotationSpeed = (setting: number) => (setting - 50) * 2
 export const triggerNames = ['None', 'Once', 'Each', 'All', 'Trig']
 export const speedNames = ['÷4', '÷2', '×1', '×2', '×4', '×8', '×16']
 export function seqValues(s: SeqState, shift = false): (number | string)[] {
@@ -201,9 +211,9 @@ export function seqValues(s: SeqState, shift = false): (number | string)[] {
     case 'Endless':
       return shift
         ? [s.manual ? 'On' : 'Off', swing, s.rotation, direction]
-        : [rateNames[s.rate], swing, rhythm, hold]
+        : [s.manual ? 'Crank' : rateNames[s.rate], swing, rhythm, hold]
     case 'Tombola':
-      return [shift ? (s.manual ? 'On' : 'Off') : s.physics[0] - 50, ...s.physics.slice(1)]
+      return [shift ? (s.manual ? 'On' : 'Off') : rotationSpeed(s.physics[0]), ...s.physics.slice(1)]
     case 'Finger':
       return shift ? ['Erase', swing, s.size, direction] : [s.cursor + 1, swing, s.size, hold]
     case 'Sketch':
@@ -247,9 +257,18 @@ export function seqArrow(s: SeqState, d: number, shift: boolean, held: boolean) 
     s.cursor = grid.length
   } else if (s.name === 'Pattern') s.cursor = mod(s.cursor + d, grid.length)
 }
+/** One played step per detent, in either direction. Keep the signed
+ * clock so reversing through step 1 also reverses the rhythm mask. */
+export function crankTicks(previous: number | undefined, delta: number) {
+  const dir = Math.sign(delta)
+  const origin = previous ?? (dir > 0 ? -1 : 0)
+  return Array.from({ length: Math.min(24, Math.abs(Math.round(delta))) }, (_, j) => origin + (j + 1) * dir)
+}
+
 export function editSeq(s: SeqState, i: number, d: number, shift: boolean) {
   const grid = seqBank(s)
   const positive = d > 0
+  if (s.manual && i === 0 && !shift && (s.name === 'Endless' || s.name === 'Tombola')) return
   if (s.name === 'Tombola') {
     if (i === 0 && shift) s.manual = positive
     else s.physics[i] = clamp(s.physics[i] + d * 2, 0, 100)
@@ -421,19 +440,24 @@ export function moveBalls(
   dt: number,
   impact: (note: number, force: number) => void,
 ) {
-  const spin = s.manual ? 0 : (s.physics[0] - 50) * 0.052
+  const spin = s.manual ? 0 : rotationSpeed(s.physics[0]) * 0.026
   const opening = s.physics[2] / 100
   for (const b of s.balls) {
     b.vy += dt * s.physics[1] * 0.095
     b.x += dt * b.vx
     b.y += dt * b.vy
     b.flash = Math.max(0, b.flash - dt * 4)
+    if (b.escaped) continue
     for (let side = 0; side < 6; side++) {
       const a = angle + ((side + 0.5) * Math.PI) / 3,
         nx = Math.cos(a),
         ny = Math.sin(a)
-      const depth = b.x * nx + b.y * ny - 0.8
-      if (depth <= 0 || Math.abs(b.y * nx - b.x * ny) < opening * 0.52) continue
+      const depth = b.x * nx + b.y * ny - (Math.sqrt(3) / 2 - 0.04)
+      if (depth <= 0) continue
+      if (opening >= 0.99 || Math.abs(b.y * nx - b.x * ny) < opening * 0.5) {
+        b.escaped = true
+        break
+      }
       b.x -= depth * nx
       b.y -= depth * ny
       const relative = (b.vx + spin * b.y) * nx + (b.vy - spin * b.x) * ny
@@ -442,7 +466,8 @@ export function moveBalls(
       b.vx = clamp(b.vx - force * nx, -6, 6)
       b.vy = clamp(b.vy - force * ny, -6, 6)
       if (relative > 0.35 && b.flash < 0.75) {
-        impact(b.note, clamp(relative * 0.23, 0.12, 1))
+        b.force = clamp(relative * 0.23, 0.12, 1)
+        impact(b.note, b.force)
         b.flash = 1
       }
     }
