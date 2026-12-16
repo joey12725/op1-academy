@@ -649,10 +649,12 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     if (index < 0 && m.shift) dial = 1
   } else if (name === 'D-Box' || name === 'D-Synth') {
     setup = (name === 'D-Box' ? 'Drum' : 'Synth') + ' · Shift + T1 · ' + name
-    if (name === 'D-Box') {
-      guide = 'welcome'
-      target = m.shift ? m.dbox.second : m.dbox.main
-    } else if (m.shift) target = p.alt
+    const first = name === 'D-Box' ? m.dbox.main : p.params
+    const second = name === 'D-Box' ? m.dbox.second : p.alt
+    if (name === 'D-Box') guide = 'welcome'
+    target = m.shift ? second : first
+    if (v.otherRow) (m.shift ? first : second).splice(0, 4, ...v.otherRow)
+    if (m.shift) setup += ' · hold Shift for row 2'
   } else if (name === 'Drum' || name === 'Sampler') {
     const drum = name === 'Drum'
     setup = drum ? 'Drum · T1 · pick a key' : 'Synth · Sampler · T1'

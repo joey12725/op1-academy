@@ -70,7 +70,7 @@ export const knobNames: Record<Engine | Fx | Lfo, string[]> = {
   String: ['Tension', 'Impulse decay', 'Detune', 'Impulse type'],
   Pulse: ['Filter', 'Amplitude', 'Second pulse', 'Modulation'],
   Phase: ['Phase shift', 'Distortion', 'Filter', 'Tilt'],
-  'D-Synth': ['Crossfade', 'Waveform', 'Envelope', 'Cross mod'],
+  'D-Synth': ['Envelope mix', 'Waveform', 'Envelope', 'Cross mod'],
   Voltage: ['Ampere mod', 'Induction shaper', 'Phase filter', 'Voltage detune'],
   DNA: ['Filter', 'Wave number', 'Modifier', 'Noise'],
   Sampler: ['Start', 'Loop in', 'Loop out', 'End'],

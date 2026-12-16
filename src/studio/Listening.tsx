@@ -29,7 +29,7 @@ export const engineTips: Record<Engine, string> = {
   Phase:
     'Play C twice, with green low and then high. Does the second sound have more bite at the same volume?',
   'D-Synth':
-    'Play one note. Change the balance with blue. Hold Shift to edit the second voice, then mix it back in.',
+    'Hold one note. Turn blue to make the two voices swell or fade against one another. Hold Shift and turn blue to move the pitch of the second voice.',
   Voltage:
     'Play two low notes, then raise orange a little. Listen for a slow wobble as the tones move apart.',
   DNA: 'Lower orange until you can hum the pitch inside the noise. Then turn it up for a texture behind your drums.',

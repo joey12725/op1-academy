@@ -1,3 +1,4 @@
+import { dualMix, synthPair } from './dual'
 import { fmVoice } from './fm'
 import { offlineBuffer } from './offline'
 import { modulateVoice, modulationState } from './modulation'
@@ -253,7 +254,9 @@ function oneVoice(
     const tail = 0.024 + 2.5 * d * d,
       tail2 = 0.023 + 1.7 * z * z
     const kick = (p.kitKeys?.[idx] ?? idx) < 2
-    const one = b > 0.86 ? null : osc(shapes[Math.floor(b * 4.6)], f * (kick ? 3.9 : 1.18), 0.81)
+    const mix = dualMix(99 * e)
+    const carrier = gain(c, bus, y > 0.86 ? 1 : mix.one)
+    const one = b > 0.86 ? null : osc(shapes[Math.floor(b * 4.6)], f * (kick ? 3.9 : 1.18), 0.81, carrier)
     if (one) {
       one.o.frequency.exponentialRampToValueAtTime(f, at + Math.min(0.068, tail * 0.28))
       one.g.setValueAtTime(0.81, at)
@@ -261,15 +264,20 @@ function oneVoice(
     } else burst(f * 8, 0.68, 0.94, tail, at, 'highpass')
     if (y > 0.86) burst(f2 * 2.8, 1.1, 0.73, tail2)
     else {
-      const two = osc(shapes[Math.floor(y * 4.6)], f2, 0.36)
+      const level = gain(c, bus, one ? mix.two / 0.77 : 1)
+      const texture = gain(c, level)
+      const two = osc(shapes[Math.floor(y * 4.6)], f2, 0.36, texture)
       two.g.setValueAtTime(0.36, at)
       two.g.exponentialRampToValueAtTime(0.0001, at + tail2)
       if (one) {
         const fm = c.createGain()
-        fm.gain.value = e * e * f * 8
-        two.o.connect(fm)
+        fm.gain.value = mix.pitch * f * 2.5
+        texture.connect(fm)
         fm.connect(one.o.frequency)
-        fm.gain.setTargetAtTime(0, at, 0.004 + tail2 * 0.2)
+        const am = c.createGain()
+        am.gain.value = mix.amplitude * 2.5
+        texture.connect(am)
+        am.connect(carrier.gain)
       }
     }
     low.frequency.value = pitchFilter(w)
@@ -461,21 +469,8 @@ function oneVoice(
         break
       }
       case 'D-Synth': {
-        const first = osc(shapes[Math.floor(3.99 * b)], hz, 1 - a)
-        const second = osc(shapes[Math.floor(3.99 * y)], hz * 2 ** (Math.round(x * 4) - 2), a)
-        const cross = osc('sine', hz * 2, e * hz * 2, first.o.frequency)
-        setters.push((v) => {
-          const [a, b, , e] = v.params.map((n) => n / 99),
-            [x, y] = v.alt.map((n) => n / 99)
-          ramp(first.g, 1 - a)
-          ramp(second.g, a)
-          ramp(cross.g, e * hz * 2)
-          first.o.type = shapes[Math.floor(3.99 * b)]
-          second.o.type = shapes[Math.floor(3.99 * y)]
-          ramp(second.o.frequency, hz * 2 ** (Math.round(x * 4) - 2))
-        })
-        first.g.setTargetAtTime(0.05, at, 0.015 + d * 0.7)
-        second.g.setTargetAtTime(0.08, at, 0.015 + z * 0.7)
+        const change = synthPair(c, bus, osc, hz, at, p.params, p.alt)
+        setters.push((v) => change(v.params, v.alt))
         low.frequency.value = pitchFilter(w)
         break
       }

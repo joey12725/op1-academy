@@ -62,7 +62,7 @@ export function screenName(input) {
 
 /** @typedef {{screen:string, voice?:'synth'|'drum', mode?:string, shift?:boolean,find?:boolean,
  * trace?:[number,number][],bypass?:boolean, hold?:boolean, enter?:boolean, turn?:string, from?:number, values?:[number,number,number,number],
- * otherPair?:[number,number],engine?:string, cc?:[number,number][], free?:boolean, cycle?:number, shape?:number,
+ * otherRow?:[number,number,number,number], otherPair?:[number,number],engine?:string, cc?:[number,number][], free?:boolean, cycle?:number, shape?:number,
  * bpm?:number, swing?:number, length?:number, track?:number, key?:number,octave?:number,
  * hits?:{step:number,note:number,octave?:number}[], recipe?:string, step?:number,
  * ink?:[number,number,0|1][],grid?:boolean,rate?:number, rhythm?:number, rotation?:number, start?:number, lengths?:number[],
@@ -144,6 +144,11 @@ export function readVisual(value, recipes = []) {
     sampler || (screen === 'FM' && i === 1)
       ? Number.isFinite(n) && n >= 0 && n <= ceiling
       : integer(n, 0, ceiling)
+  if ((screen === 'D-Box' || screen === 'D-Synth') && value.otherRow !== undefined) {
+    const row = value.otherRow
+    if (!Array.isArray(row) || row.length !== 4 || !row.every(position)) return
+    v.otherRow = [row[0], row[1], row[2], row[3]]
+  }
   if (sampler && value.otherPair !== undefined) {
     const other = value.otherPair
     if (!Array.isArray(other) || other.length !== 2 || !other.every(position)) return

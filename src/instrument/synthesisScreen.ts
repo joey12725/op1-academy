@@ -1,14 +1,16 @@
+import { drawDual } from './dualPanel'
+import { sheet } from './panelLayers'
+import { samplePoints } from '../audio/readHead'
+import { synthLevel } from '../audio/op1Sample'
 import { fmPanel } from './fmPanel'
 import { peakReader } from '../audio/samplePeaks'
 import { drumResponse } from '../audio/drumDynamics'
 import { impulseShape, stringKnobs } from '../audio/string'
 import type { DisplayState } from './machine'
-import { clamp, keyIndex, mod, noteName } from '../lib/music'
+import { clamp, mod, noteName } from '../lib/music'
 import {
-  badge,
   black,
   blue,
-  box,
   dim,
   dot,
   draw,
@@ -111,10 +113,14 @@ export function drawEnvelope(c: Pen, m: DisplayState, now: number) {
   const p = m.patch
   if (m.kind === 'drum') return drawDrumEnvelope(c, m)
   if (m.shift) {
-    text(c, 'PLAYMODE', 39, 58, 19, blue)
-    text(c, p.play, 210, 58, 19, blue, 'left', 91)
-    text(c, 'PORTAMENTO', 39, 94, 18, green)
-    text(c, String(p.glide).padStart(2, '0'), 210, 94, 19, green)
+    const labels = sheet(c, 'playmode')
+    if (labels) labels.shift('static', -13, 33)
+    else {
+      text(c, 'PLAYMODE', 43, 61, 19, blue)
+      text(c, 'PORTAMENTO', 43, 93, 19, green)
+    }
+    text(c, p.play, 202, 61, 19, blue, 'left', 99)
+    text(c, String(p.glide).padStart(2, '0'), 202, 93, 19, green)
     return
   }
   const [a, d, s, r] = p.adsr.map((v) => v / 99)
@@ -173,7 +179,9 @@ export function drawSample(c: Pen, m: DisplayState, position: number | undefined
     slice = m.slice
   const reverse = drum ? slice.reverse : m.patch.alt[0] > 49
   const sample = buffer?.length ? peakReader(buffer) : undefined
-  const params = m.patch.params.map((n) => n / 99)
+  const params = samplePoints(m.patch)
+  const panel = sheet(c, drum ? 'drum2' : 'sampler')
+  const gain = drum ? slice.gain : synthLevel(m.patch)
   const start = drum ? slice.start : params[0],
     end = drum ? slice.end : params[3]
   const pad = drum ? Math.max(0.005, (end - start) * 0.25) : 0
@@ -193,11 +201,7 @@ export function drawSample(c: Pen, m: DisplayState, position: number | undefined
     return Math.exp(-t * 3.8) * (0.78 + 0.15 * Math.cos(u * 1034) + 0.07 * Math.sin(u * 3148))
   }
   const overview = (t: number) => 29 - 15 * level(t, 1 / 220)
-  const sy = (u: number) =>
-    137 -
-    91 *
-      level(u, (r - l) / 278) *
-      (drum ? Math.min(1, slice.gain / 0.84) : Math.min(1, m.patch.alt[3] / 80))
+  const sy = (u: number) => 137 - 91 * level(u, (r - l) / 278) * Math.min(1, gain / (drum ? 0.84 : 80 / 99))
   const wave = (x: number, w: number, n: number, y: (t: number) => number, main: boolean) => {
     const a = main ? l : 0,
       b = main ? r : 1
@@ -210,28 +214,44 @@ export function drawSample(c: Pen, m: DisplayState, position: number | undefined
     )
     if (range.length) plot(c, range, drum ? green : blue, 1.45)
   }
-  wave(drum ? 107 : 20, drum ? 146 : 278, 250, overview, false)
+  if (!drum && m.shift) {
+    if (panel) panel.paint(reverse ? 'play_rev' : 'play_fwd')
+    else draw(c, reverse ? 'M44 10V25L31 17Z' : 'M31 10V25L44 17Z', blue, 1.5)
+    text(c, Math.round(m.patch.alt[3]), 291, 19, 19, red, 'right', 38)
+  }
+  wave(drum ? 107 : m.shift ? 58 : 20, drum ? 146 : m.shift ? 196 : 278, 250, overview, false)
   wave(20, 278, 278, sy, true)
   if (drum) {
     text(c, noteName(m.current), 12, 22, 17, white, 'left', 37)
-    dot(c, 55, 27, 3.1, green)
-    plot(
-      c,
-      [
-        [58, 27],
-        [58, 14],
-      ],
-      green,
-      1.7,
-    )
-    text(c, (slice.pitch >= 0 ? '+' : '') + slice.pitch, 65, 22, 17, green, 'left', 35)
-    const direction = slice.mode
-    c.save()
-    c.translate(281, 23)
-    c.scale(reverse ? -1 : 1, 1)
-    if (direction === 2) draw(c, 'M-3-5H9a5 5 0 0 1 0 10h-18a5 5 0 0 1 0-10h1M-4-5L1-9V-1Z', red, 1.65)
-    else draw(c, 'M-14 0H6M9 0L3-4V4Z' + (direction === 0 ? 'M13-6V6' : ''), red, 1.6, red)
-    c.restore()
+    if (m.shift) {
+      if (panel) panel.shift(reverse ? 'play_rev' : 'play_fwd', 0, 3)
+      else draw(c, reverse ? 'M84 13V30L69 21Z' : 'M70 13V30L85 21Z', blue, 1.5)
+      text(c, Math.round(100 * gain) + '%', 310, 22, 17, red, 'right', 45)
+    } else {
+      if (panel) panel.shift('static_bg', 5, 3, green)
+      else {
+        dot(c, 55, 27, 3.1, green)
+        plot(
+          c,
+          [
+            [58, 27],
+            [58, 14],
+          ],
+          green,
+          1.7,
+        )
+      }
+      text(c, (slice.pitch >= 0 ? '+' : '') + Number(slice.pitch.toFixed(1)), 65, 22, 17, green, 'left', 35)
+      if (panel) panel.shift(['oneshot', 'gate', 'loop'][slice.mode] + (reverse ? '_rev' : ''), -8, 3)
+      else {
+        c.save()
+        c.translate(286, 23)
+        c.scale(reverse ? -1 : 1, 1)
+        if (slice.mode === 2) draw(c, 'M-3-5H9a5 5 0 0 1 0 10h-18a5 5 0 0 1 0-10h1M-4-5L1-9V-1Z', red, 1.65)
+        else draw(c, 'M-14 0H6M9 0L3-4V4Z' + (slice.mode === 0 ? 'M13-6V6' : ''), red, 1.6, red)
+        c.restore()
+      }
+    }
     for (const [value, col] of [
       [start, blue],
       [end, white],
@@ -247,17 +267,23 @@ export function drawSample(c: Pen, m: DisplayState, position: number | undefined
           teal,
           1.2,
         )
-      dot(c, x, sy(value), 6, 'transparent', col, 1.8)
-      dot(c, x, sy(value), 2.4, col)
+      if (panel) panel.shift(col === blue ? 'loopin' : 'loopout', x - 16.5, sy(value) - 133.5, col)
+      else {
+        dot(c, x, sy(value), 6, 'transparent', col, 1.8)
+        dot(c, x, sy(value), 2.4, col)
+      }
     }
   } else {
     for (const [j, u] of params.entries()) {
       const x = sx(u),
         y = sy(u)
-      dot(c, x, y, 6, 'transparent', led[j], 1.7)
-      dot(c, x, y, 2.15, led[j])
+      if (panel) panel.shift(['start', 'loopin', 'loopout', 'end'][j], x - 19, y - 132.5, led[j])
+      else {
+        dot(c, x, y, 6, 'transparent', led[j], 1.7)
+        dot(c, x, y, 2.15, led[j])
+      }
     }
-    if (reverse) draw(c, 'M301 41H280L286 35M280 41L286 47', red)
+    if (reverse && !m.shift) draw(c, 'M301 41H280L286 35M280 41L286 47', red)
   }
   if (position !== undefined && position >= l && position <= r) {
     const play = sx(position)
@@ -271,135 +297,6 @@ export function drawSample(c: Pen, m: DisplayState, position: number | undefined
       1.1,
     )
   }
-}
-
-function synthPair(c: Pen, m: DisplayState, time: number) {
-  const drum = m.patch.engine === 'D-Box'
-  const first = drum ? m.dbox.main : m.patch.params,
-    second = drum ? m.dbox.second : m.patch.alt
-  for (const [row, values] of [first, second].entries()) {
-    c.save()
-    c.translate(17, 14 + row * 66)
-    if (row !== +m.shift) c.globalAlpha = 0.45
-    const [a, b, d] = values.map((v) => v / 99)
-    const tone = row ? blue : violet
-    box(c, 0, 0, 166, 63, dim, 1.3)
-    for (const x of [56, 106])
-      plot(
-        c,
-        [
-          [x, 2],
-          [x, 61],
-        ],
-        dim,
-        1.15,
-      )
-    text(c, row + 1, 6, 10, 9, tone)
-    text(c, (values[0] > 50 ? '+' : '') + (values[0] - 50), 44, 10, 8, tone, 'right', 22)
-    if (!drum && !row) {
-      draw(c, 'M9 30h9l8 -8 13 16h9', tone)
-      plot(
-        c,
-        [
-          [8, 23 + 22 * a],
-          [48, 23 + 22 * a],
-        ],
-        blue,
-      )
-    } else {
-      for (let i = 0; i < 15; i++) {
-        const pos = (i / 14) * 4.9 + 2.26
-        const at = (r: number): Vertex => [28 + Math.cos(pos) * r, 36 + Math.sin(pos) * r]
-        plot(c, [at(14), at(17)], grey, 1.15)
-      }
-      dot(c, 28, 36, 10, black, tone)
-      plot(
-        c,
-        [
-          [28, 36],
-          [28 + Math.cos(a * 4.9 + 2.26) * 9, 36 + Math.sin(a * 4.9 + 2.26) * 9],
-        ],
-        tone,
-      )
-    }
-    draw(c, 'M63 13V9L71 13M63 34V29H68V34H72M63 54Q65 48 67 54T71 54', tone)
-    for (let j = 0; j < 12; j++)
-      plot(
-        c,
-        [
-          [78, 9 + j * 4.1],
-          [92, 9 + j * 4.1],
-        ],
-        j % 3 ? dim : white,
-        1,
-      )
-    box(c, 78, 6 + 45 * b, 14, 5, tone, 1.5, black)
-    text(c, 'DECAY', 112, 8, 5.6, grey, 'left', 22, 0.9)
-    text(c, 'LONG', 161, 8, 5.6, white, 'right', 18, 0.9)
-    text(c, 'SHORT', 112, 55, 5.6, grey, 'left', 23, 0.9)
-    text(c, 'ATTACK', 161, 55, 5.6, white, 'right', 22, 0.9)
-    dot(c, 137, 33, 10, black, grey)
-    const angle = d * 5 + 2.2
-    plot(
-      c,
-      [
-        [137, 33],
-        [137 + Math.cos(angle) * 9, 33 + Math.sin(angle) * 9],
-      ],
-      white,
-    )
-    for (let i = 0; i < 4; i++) dot(c, 116, 22 + i * 7, 1.75, i < 4 * d ? tone : dim)
-    c.restore()
-  }
-  const x = 244,
-    y = 74,
-    accent = m.shift ? red : blue
-  box(c, 185, 14, 116, 100, dim, 1.3)
-  text(c, 'MODE', 197, 21, 6.5, white)
-  text(c, 'FILTER', 295, 21, 6.5, white, 'right')
-  const amount = (m.shift ? second : first)[3] / 99
-  for (let i = 0; i <= 36; i++) {
-    const a = (i / 36) * 4.7 + Math.PI * 0.75
-    const at = (r: number): Vertex => [x + Math.cos(a) * r, y + Math.sin(a) * r]
-    plot(c, [at(28), at(i % 6 === 0 ? 39 : 34)], i < 36 * amount ? accent : dim, 1.3)
-    if (i % 6 === 0) badge(c, String(1 + i / 6), ...at(48), 11, 11, red)
-  }
-  dot(c, x, y, 25, black, white)
-  dot(c, x, y, 13, black, dim)
-  const theta = amount * 4.7 + Math.PI * 0.75
-  plot(
-    c,
-    [
-      [x, y],
-      [x + Math.cos(theta) * 23, y + Math.sin(theta) * 23],
-    ],
-    red,
-    1.7,
-  )
-  text(c, '0', x, 105, 7, grey, 'center')
-  const w = drum ? 57 : 116
-  box(c, 185, 116, w, 27, dim, 1.3)
-  plot(
-    c,
-    Array.from({ length: 16 }, (_, j) => [
-      189 + ((w - 8) * j) / 15,
-      129 + 9 * Math.sin(j * 2.7 + time * 4) * Math.exp(-j * 0.04),
-    ]),
-    drum ? green : violet,
-    1.5,
-  )
-  if (drum)
-    for (let j = 0; j < 24; j++)
-      box(
-        c,
-        246 + (j % 6) * 9,
-        117 + (j >> 0) - (j % 6),
-        6,
-        4,
-        j === keyIndex(m.current) ? red : '#8a5133',
-        1,
-        j === keyIndex(m.current) ? red : black,
-      )
 }
 
 export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number) {
@@ -820,7 +717,7 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
     }
     case 'D-Synth':
     case 'D-Box':
-      synthPair(c, m, time)
+      drawDual(c, m, time)
       break
   }
 }

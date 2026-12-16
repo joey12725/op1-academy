@@ -24,6 +24,15 @@ export function otherLayer(spec: ScreenSpec): [number, number] {
   return [0, 80]
 }
 export function swapLayer(spec: ScreenSpec, values: Quad): ScreenSpec {
+  if (spec.screen === 'D-Box' || spec.screen === 'D-Synth')
+    return {
+      ...spec,
+      shift: !spec.shift,
+      from: undefined,
+      trace: undefined,
+      values: spec.otherRow,
+      otherRow: values,
+    }
   const [l, r] = otherLayer(spec)
   return {
     ...spec,

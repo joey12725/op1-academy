@@ -752,7 +752,7 @@ function Choices({
               aria-pressed={!!spec.shift}
               onClick={() =>
                 choose(
-                  isSampler(spec) && scene.targets
+                  (isSampler(spec) || spec.screen === 'D-Box' || spec.screen === 'D-Synth') && scene.targets
                     ? swapLayer(spec, scene.targets)
                     : spec.screen === 'Drive'
                       ? {

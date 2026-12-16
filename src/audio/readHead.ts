@@ -14,17 +14,21 @@ export type SamplePath = {
   gain: number
   oneShot: boolean
 }
+/** Keep the cursor, markers and playback on the same frame, even for factory
+ * loops too short for a single step of the hardware encoder. */
+export function samplePoints(p: Patch) {
+  return p.params.map((v, i) => {
+    const precise = p.sampleWindow?.[i]
+    return precise !== undefined && Math.round(precise * 99) === v ? precise : v / 99
+  })
+}
 export function samplePath(p: Patch, note: number): SamplePath {
   const drum = p.engine === 'Drum'
   const s = p.slices[keyIndex(note)]
   const reverse = drum ? s.reverse : p.alt[0] > 49
-  // Short factory loops can be narrower than one virtual dial step.
-  const edge = (i: number) => {
-    const precise = p.sampleWindow?.[i]
-    return precise !== undefined && Math.round(precise * 99) === p.params[i] ? precise : p.params[i] / 99
-  }
-  const left = drum ? s.start : edge(0)
-  const right = drum ? s.end : edge(3)
+  const edges = drum ? [s.start, 0, 0, s.end] : samplePoints(p)
+  const left = edges[0],
+    right = edges[3]
   const start = reverse ? 1 - right : left
   const end = reverse ? 1 - left : right
   let loopIn = start,
@@ -32,8 +36,8 @@ export function samplePath(p: Patch, note: number): SamplePath {
   if (drum) {
     if (s.mode === 2) loopOut = end
   } else {
-    const l = edge(1),
-      r = edge(2)
+    const l = edges[1],
+      r = edges[2]
     if (r > l && (l > 0 || r < 1)) {
       loopIn = clamp(reverse ? 1 - r : l, start, end)
       loopOut = clamp(reverse ? 1 - l : r, loopIn, end)

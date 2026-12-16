@@ -173,6 +173,34 @@ export async function fmProbes() {
     finite: frames.every((frame) => frame.every(Number.isFinite)),
   }
 }
+export async function dualProbes() {
+  const results = []
+  for (const engine of ['D-Synth', 'D-Box'] as const) {
+    const render = (i: number, v: number) => {
+      const p = newPatch(
+        engine,
+        'Listen',
+        [40, 22, 32, 51],
+        engine === 'D-Box' ? [50, 50, 50, 50] : [1, 10, 94, 18],
+      )
+      const pair = engine === 'D-Box' ? boxVoice(p, 0) : { main: p.params, second: p.alt }
+      ;(i < 4 ? pair.main : pair.second)[i % 4] = v
+      return dry(p)
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = await render(i, 0),
+        b = await render(i, 99)
+      const peak = (f: Float32Array) => f.reduce((val, s) => Math.max(val, Math.abs(s)), 0)
+      results.push({
+        engine,
+        dial: i + 1,
+        change: power(a.map((s, j) => s - b[j])),
+        peak: Math.max(peak(a), peak(b)),
+      })
+    }
+  }
+  return results
+}
 async function sweepProbes() {
   const sweeps = []
   for (const name of [...engines, 'D-Box' as const]) {

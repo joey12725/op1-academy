@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { build } from 'vite'
 import { resolve } from 'node:path'
-import type { renderProbes, kitProbes, fmProbes } from './render-sound'
+import type { renderProbes, kitProbes, fmProbes, dualProbes } from './render-sound'
 
 async function installProbes(page: Page) {
   const output = await build({
@@ -54,6 +54,17 @@ test('@portable hear a clean FM base and nine distinct operator routings', async
   expect(fm.fundamental).toBeGreaterThan(0.03)
   expect(fm.second).toBeLessThan(fm.fundamental * 0.02)
   expect(fm.closest).toBeGreaterThan(0.001)
+})
+test('@portable hear both rows of D-Box and D-Synth', async ({ page }) => {
+  await installProbes(page)
+  const dual = await page.evaluate(() =>
+    (window as unknown as { probe: { dualProbes: typeof dualProbes } }).probe.dualProbes(),
+  )
+  expect(dual).toHaveLength(16)
+  for (const { engine, dial, change, peak } of dual) {
+    expect(change, engine + ' dial ' + dial).toBeGreaterThan(0.0005)
+    expect(peak, engine + ' dial ' + dial).toBeLessThan(1)
+  }
 })
 test('render every voice, drum pad, modulation and effect in Chromium', async ({ page }) => {
   await installProbes(page)

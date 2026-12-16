@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { samplePath, samplePosition } from '../src/audio/readHead'
+import { samplePath, samplePoints, samplePosition } from '../src/audio/readHead'
 import { patchFor } from '../src/instrument/patches'
 import { screenMovie } from '../src/instrument/movie'
 import { screenScore } from '../src/instrument/screenScore'
@@ -173,4 +173,39 @@ it('slowing a playing illustration spaces out hits without slowing the audio cur
   expect(spoken.elapsed).toBeCloseTo(1.2)
   expect(spoken.gate).toBeCloseTo(silent.gate * 4)
   expect(spoken.path).toEqual(silent.path)
+})
+it('shows the exact playback edges when both ends of a factory loop share one dial position', () => {
+  const p = patchFor('synth', 0)
+  p.engine = 'Sampler'
+  p.sampleWindow = [0.001, 0.101, 0.103, 0.997]
+  p.params = [0, 10, 10, 99]
+  p.alt[0] = 0
+  expect(samplePoints(p)).toEqual(p.sampleWindow)
+  expect(samplePath(p, 60)).toMatchObject({ start: 0.001, loopIn: 0.101, loopOut: 0.103, end: 0.997 })
+  p.params[1] = 9.79
+  expect(samplePoints(p)).toEqual([0.001, 9.79 / 99, 0.103, 0.997])
+  expect(samplePath(p, 60).loopIn).toBe(9.79 / 99)
+})
+it('keeps both oscillator rows and the right drum key when sharing, turning and swapping a dual engine', () => {
+  for (const drum of [false, true]) {
+    const state = blankScreen(drum ? 'drum' : 'synth', 71, patchFor(drum ? 'drum' : 'synth', drum ? 1 : 0))
+    state.patch.engine = drum ? 'D-Box' : 'D-Synth'
+    const rows = { main: [18, 65, 82, 32], second: [36, 19, 26, 80] }
+    Object.assign(drum ? state.dbox : state.patch, drum ? rows : { params: rows.main, alt: rows.second })
+    for (const shift of [true, false]) {
+      state.shift = shift
+      const { spec } = screenSettings(state)!
+      expect(spec.key).toBe(71)
+      expect(spec.otherRow).toEqual(shift ? rows.main : rows.second)
+      expect(validVisual({ ...spec, otherRow: [1, 2, 3, 100] })).toBeUndefined()
+      const swapped = swapLayer(spec, spec.values!)
+      expect(swapped.values).toEqual(spec.otherRow)
+      for (const f of [spec, swapped]) {
+        const m = screenMovie(f).sample(4).state
+        expect(m.current).toBe(71)
+        expect(drum ? m.dbox.main : m.patch.params).toEqual(rows.main)
+        expect(drum ? m.dbox.second : m.patch.alt).toEqual(rows.second)
+      }
+    }
+  }
 })

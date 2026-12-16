@@ -69,8 +69,18 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
         'The example uses your modulation settings with a practice patch and simulated controller input.',
       )
     }
-    if (patch.engine === 'D-Box') return module('D-Box', shift ? m.dbox.second : m.dbox.main, shift)
-    if (patch.engine === 'D-Synth') return module('D-Synth', shift ? patch.alt : patch.params, shift)
+    if (patch.engine === 'D-Box' || patch.engine === 'D-Synth') {
+      const first = patch.engine === 'D-Box' ? m.dbox.main : patch.params
+      const second = patch.engine === 'D-Box' ? m.dbox.second : patch.alt
+      return shown({
+        screen: patch.engine,
+        voice,
+        ...position,
+        shift,
+        values: quad(shift ? second : first),
+        otherRow: quad(shift ? first : second),
+      })
+    }
     if (patch.engine === 'Drum' || patch.engine === 'Sampler') {
       const sl = m.slice
       const drum = patch.engine === 'Drum'
