@@ -108,10 +108,8 @@ export async function recordHook(band: Accompaniment, keep: (take: TakeMeta) => 
     },
     async onEnd() {
       try {
-        const take = await capture.finish()
-        if (!take || take !== capture.preview) return
-        const meta = await capture.keep()
-        if (meta) keep(meta)
+        const take = await capture.finish('save')
+        if (take) keep(take.meta)
       } finally {
         done()
       }

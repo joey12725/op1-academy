@@ -25,6 +25,8 @@ There is no deadline, lock or streak. The project order is a suggestion. Return 
 
 **Record & save 4 bars** puts your part in My takes on this device. Listen to that same performance over low A and low D, with the same beat. Choose which ending feels more settled. Try a second take over D and keep the rhythm. Can you make the ending feel less settled by changing just one note? On another visit choose **Try different keys** and make a hook before revealing the keys.
 
+If your browser runs out of space, the recording stays in **Local preview**. Use **Download audio** before closing or reloading the page. You can also free up space and choose **Save take** again.
+
 With MIDI or virtual key presses, **Build on a grid → Use my first bar** places the pitches from your first played bar on the nearest half beats. You can restore the previous grid. With audio alone, enter your rhythm by ear. Send both bars to Endless and try the first C to hear the entered pitches. See the [original OP-1 sequencer manual](https://teenage.engineering/guides/op-1/original/sequencers) for the hardware controls.
 
 **Sampling.** Record a sentence. Find a consonant that behaves like a kick, a hiss for a hat and a vowel that will hold a pitch. Make a beat in which nobody can hear a word. Bring back one recognizable syllable on a strong beat. On the next visit, use the same idea on a kitchen object.

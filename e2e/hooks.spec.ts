@@ -4,6 +4,57 @@ import { test, expect, tab, btn, tool, instrumentKey, noOverflow } from './acade
 import { decodePcmWave, wave } from '../src/audio/files'
 import { hookFrames } from '../src/audio/hookStem'
 
+test('@portable hook saves skip the temporary player and keep the audio recoverable on a failed write', async ({
+  ready: p,
+}) => {
+  test.setTimeout(55_000)
+  await tab(p, 'Jam')
+  await tool(p, 'Scales')
+  await p.getByLabel('Tempo in BPM').fill('220')
+  await p.getByLabel('Tempo in BPM').blur()
+  await btn(p, 'Make a hook').click()
+  const lab = p.locator('.two-homes')
+  const monitor = await p.evaluateHandle(() => {
+    let exposed = false
+    const watcher = new MutationObserver(() => {
+      if (document.querySelector('.jam-preview')) exposed = true
+    })
+    watcher.observe(document.body, { subtree: true, childList: true })
+    return () => {
+      watcher.disconnect()
+      return exposed
+    }
+  })
+  const record = async () => {
+    await btn(p, 'Record & save 4 bars').click()
+    await expect(lab.locator('.home-bars .now')).toHaveText('Bar 1Hook')
+    await instrumentKey(p, 'c')
+  }
+  await record()
+  await expect(btn(p, 'Hear over A then D')).toBeVisible({ timeout: 11_000 })
+  expect(await monitor.evaluate((finished) => finished())).toBe(false)
+  await p.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (typeof key === 'string' && key.startsWith('take:')) {
+        IDBObjectStore.prototype.put = put
+        throw new DOMException('Test storage limit', 'QuotaExceededError')
+      }
+      return put.call(this, value, key)
+    }
+  })
+  await record()
+  await expect(p.getByText(/No space for this take/).first()).toBeVisible({ timeout: 11_000 })
+  const preview = p.locator('.jam-preview')
+  await expect(preview.locator('audio')).toHaveAttribute('src', /^blob:/)
+  await preview.getByLabel('Name this take').fill('The recovered answer')
+  await preview.getByRole('button', { name: 'Save take' }).click()
+  await expect(preview).toHaveCount(0)
+  await p.reload()
+  await tab(p, 'My takes')
+  await expect(p.getByText('The recovered answer', { exact: true })).toBeVisible()
+})
+
 test('@portable an odd drum sound follows the recorded hook through backup, a different bass and a change on the white dial', async ({
   ready: p,
 }) => {

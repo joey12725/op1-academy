@@ -323,7 +323,7 @@ export class Capture {
       this.emit()
     }, 120)
   }
-  async finish() {
+  async finish(destination: 'preview' | 'save' = 'preview') {
     const o = this.options
     if (!this.recording || !this.audio || !o) return
     clearInterval(this.timer)
@@ -365,7 +365,19 @@ export class Capture {
         kit: [...midi.prefs.drumMap],
         patch: this.ownsSource ? 'Hardware sound unconfirmed' : machine.patch.name,
       }
-      this.preview = { meta, audio, video, drums: o.drums }
+      const take = { meta, audio, video, drums: o.drums }
+      if (destination === 'save') {
+        // Close the input before waiting on storage. Keep the recorder busy
+        // until the write settles so a second take can't replace this one.
+        this.releaseInput()
+        const saved = await this.writeTake(take)
+        if (saved) return { ...take, meta: saved }
+        // Only expose a player if saving failed. Revoking a transient preview
+        // while WebKit is still reading its metadata breaks the media request.
+        this.preview = take
+        return
+      }
+      this.preview = take
       return this.preview
     } catch (e) {
       this.error = captureError(e)
@@ -373,21 +385,24 @@ export class Capture {
       this.close()
     }
   }
-  private close() {
+  private releaseInput() {
     if (this.ownsSource) stopTracks(this.source)
     stopTracks(this.videoStream)
     clearInterval(this.timer)
     this.backing?.dispose()
     this.backing = undefined
+    this.videoStream = undefined
+    this.source = undefined
+    this.video = this.audio = undefined
+    this.ownsSource = false
+  }
+  private close() {
+    this.releaseInput()
     if (this.options?.lesson === 'album') {
       machine.albumRecording = false
       machine.emit()
     }
     this.mode = 'idle'
-    this.videoStream = undefined
-    this.source = undefined
-    this.video = this.audio = undefined
-    this.ownsSource = false
     this.options = undefined
     this.emit()
   }
@@ -405,6 +420,11 @@ export class Capture {
   async keep(name?: string, keeper = false) {
     if (!this.preview) return
     const t = this.preview
+    const meta = await this.writeTake(t, name, keeper)
+    if (meta && t === this.preview) this.clear()
+    return meta
+  }
+  private async writeTake(t: Take, name?: string, keeper = false) {
     const meta = { ...t.meta, name: name?.trim() || t.meta.name, keeper }
     try {
       const encoded = await packClip(t.audio)
@@ -420,7 +440,6 @@ export class Capture {
         ]
       })
       if (meta.project !== undefined) progress(meta.lesson, { created: Date.now() })
-      this.clear()
       return meta
     } catch (e) {
       this.error =
