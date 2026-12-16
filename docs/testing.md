@@ -41,6 +41,7 @@ Unit tests cover curriculum consistency, pitch and timing, finger exchanges, ges
 - Verify that an incoming example with unsupported controls or bad step data cannot execute code, access a device, modify the learner’s sequencer or erase a take. Example audio goes to the listening bus. Stop it before recording from an external microphone.
 
 - Enter a three-step Endless example with a chord, a tie and a rest. Move backwards from the completed phrase. Check that the arrow tap changes the held chord and that there is no note attack under the rest. Use a Pattern with gaps to check that Shift is released before blue turns.
+- Choose **Try these moves** on the same Endless phrase. Check the chord with the keys pressed in reverse order. Lift early and try it again. Finish the example, listen and try it without hints. Test both a single pointer and a keyboard. Unplug during a chord and check that earlier entries remain. Confirm no MIDI output and no teacher calls during rehearsal.
 - In Tempo, compare Free, Beat Match, Sync, PO and 1/16. Check that browsing clocks alone keeps stereo audio. Test split sync only on a suitable external input. Verify that returning to stereo removes the pulse.
 
 - In **Connect → MIDI**, check both live routes with a loopback port. Controller input should identify a Shift grip and encoder turn and release the grip on unplug. A hardware note must never be forwarded straight back to its sender. Changing the output channel must first release the old channel’s notes and buttons.

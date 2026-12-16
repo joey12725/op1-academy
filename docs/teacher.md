@@ -32,6 +32,8 @@ Audio reviews send a mono 24 kHz WAV of up to two minutes. The original stays lo
 
 Open the **monitor** beside the composer to see a loop, change a setting and add that example to the conversation. Astra can also answer with a screen demonstration. The browser draws these from a limited set of named screens, controls and notes. **Show on instrument** adds a synchronized view of the keys, knobs and hands. [Try the Finger exercise](screens.md) to hear how Join, Replace and Fill in differ.
 
+**Try these moves** opens an isolated rehearsal for a Finger, Pattern or Endless example. The app checks the controls locally. Your attempts stay out of chat, and closing the exercise discards the practice copy. **Edit steps** can change the example itself. Press **Add to chat** to include that version.
+
 ### Trade two bars
 
 Use **Trade two bars** beside a take or with recent keys. Pick the starting bar. For an import, confirm the pulse and first beat, using tap tempo while you listen if needed. The app uses a four-beat bar and the tempo you choose. Key events retain their timing after the saved input offset is subtracted. The app builds a few one-change answers from those events, and Astra can pick one. When only audio is available, an answer is an interpretation of the sound. Recordings may contain backing.

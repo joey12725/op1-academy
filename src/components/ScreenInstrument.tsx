@@ -3,23 +3,31 @@ import { Hand, Music2 } from 'lucide-react'
 import { movieActor } from '../instrument/movieActor'
 import type { Movie } from '../instrument/movie'
 import { flatModel } from '../instrument/flat'
-import type { Model } from '../instrument/model'
+import type { Model, SceneState } from '../instrument/model'
 import { clamp } from '../lib/music'
 import { useVisual } from '../instrument/preferences'
 
+export type PanelInteraction = {
+  showHands?: boolean
+  pose: (hands: boolean, notes: boolean) => SceneState
+  tap: (id: string) => void
+  turn: (index: number, delta: number) => void
+}
 export function ScreenInstrument({
   movie,
   head,
+  interaction,
 }: {
   movie: Movie
   head: { fraction: number; playing: boolean }
+  interaction?: PanelInteraction
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [hands, show] = useState(true),
     [notes, label] = useState(useVisual.getState().notes)
   const [flat, top] = useState(false)
-  const settings = useRef({ movie, head, hands, notes })
-  settings.current = { movie, head, hands, notes }
+  const settings = useRef({ movie, head, hands, notes, interaction })
+  settings.current = { movie, head, hands, notes, interaction }
   useEffect(() => {
     const surface = canvas.current!
     let fresh = true
@@ -49,7 +57,7 @@ export function ScreenInstrument({
       if (stopped || !model) return
       raf = requestAnimationFrame(render)
       if (!visible || document.hidden || t - last < 26) return
-      const { movie, head, hands, notes } = settings.current
+      const { movie, head, hands, notes, interaction } = settings.current
       if (fresh || previous !== settings.current || lastFraction !== head.fraction) {
         fresh = false
         settleUntil = t + 770
@@ -57,10 +65,56 @@ export function ScreenInstrument({
         previous = settings.current
       }
       if (t > settleUntil) return
-      const pose = movieActor(movie, head.fraction * movie.duration, hands, notes)
+      const pose = interaction
+        ? interaction.pose(hands, notes)
+        : movieActor(movie, head.fraction * movie.duration, hands, notes)
       model.update(pose, t, clamp((t - last) / 1000, 0.001, 0.1), head.playing)
       last = t
     }
+    const pick = (x: number, y: number) => {
+      const rect = surface.getBoundingClientRect()
+      return model?.pick((x - rect.left) / rect.width, (y - rect.top) / rect.height)
+    }
+    const drags = new Map<number, { at: number; index: number }>()
+    const down = (event: PointerEvent) => {
+      const board = settings.current.interaction
+      if (!board || event.button !== 0) return
+      const key = pick(event.clientX, event.clientY)
+      if (!key) return
+      event.preventDefault()
+      if (/^k[0-3]$/.test(key)) {
+        surface.setPointerCapture(event.pointerId)
+        drags.set(event.pointerId, { at: event.clientX - event.clientY, index: Number(key[1]) })
+      } else board.tap(key)
+    }
+    const move = (event: PointerEvent) => {
+      const board = settings.current.interaction
+      if (!board) return
+      const grip = drags.get(event.pointerId)
+      if (!grip) {
+        const id = pick(event.clientX, event.clientY)
+        surface.style.cursor = id ? (id.startsWith('k') ? 'ns-resize' : 'pointer') : ''
+        return
+      }
+      const steps = Math.trunc((event.clientX - event.clientY - grip.at) / 10)
+      if (steps) {
+        board.turn(grip.index, steps)
+        grip.at += steps * 10
+      }
+    }
+    const up = (event: PointerEvent) => drags.delete(event.pointerId)
+    const wheel = (event: WheelEvent) => {
+      const board = settings.current.interaction
+      if (!board || !event.deltaY) return
+      const key = pick(event.clientX, event.clientY)
+      if (!key || !/^k[0-3]$/.test(key)) return
+      event.preventDefault()
+      board.turn(Number(key[1]), -Math.sign(event.deltaY))
+    }
+    surface.addEventListener('pointerdown', down)
+    surface.addEventListener('pointermove', move)
+    surface.addEventListener('lostpointercapture', up)
+    surface.addEventListener('wheel', wheel, { passive: false })
     const setup = async () => {
       const gl = surface.getContext('webgl2', {
         alpha: true,
@@ -83,6 +137,10 @@ export function ScreenInstrument({
     void setup()
     return () => {
       stopped = true
+      surface.removeEventListener('pointerdown', down)
+      surface.removeEventListener('pointermove', move)
+      surface.removeEventListener('lostpointercapture', up)
+      surface.removeEventListener('wheel', wheel)
       observer.disconnect()
       visibility.disconnect()
       cancelAnimationFrame(raf)
@@ -93,7 +151,12 @@ export function ScreenInstrument({
     <section className="screen-instrument" aria-label="Instrument demonstration">
       <div className="row">
         {!flat && (
-          <button className="chip" onClick={() => show(!hands)} aria-pressed={hands}>
+          <button
+            className="chip"
+            disabled={interaction?.showHands === false}
+            onClick={() => show(!hands)}
+            aria-pressed={hands && interaction?.showHands !== false}
+          >
             <Hand />
             Hands
           </button>
@@ -103,7 +166,14 @@ export function ScreenInstrument({
           Notes
         </button>
       </div>
-      <canvas ref={canvas} role="img" aria-label={movie.title + ' controls on a virtual OP-1'} />
+      <canvas
+        ref={canvas}
+        role="img"
+        style={interaction ? { touchAction: 'none' } : undefined}
+        aria-label={
+          movie.title + (interaction ? ' · practice on a separate OP-1' : ' controls on a virtual OP-1')
+        }
+      />
     </section>
   )
 }

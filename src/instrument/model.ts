@@ -22,6 +22,8 @@ import type { Gesture } from './fingering'
 
 export type SceneState = {
   preview?: DisplayState
+  // Keep touch targets fixed during rests and changes of grip.
+  fixedFrame?: boolean
   screenTime?: number
   example?: ScreenCue
   marks: Map<number, KeyMark>
@@ -382,9 +384,11 @@ export function createModel(
       tilt = state.pitch,
       ratio = w / h
     const target = state.gestures.length ? 1.12 : 0
-    lift +=
-      (target - lift) *
-      (document.documentElement.classList.contains('reduced-motion') ? 1 : 1 - Math.exp(-dt * 19))
+    if (state.fixedFrame) lift = 1.12
+    else
+      lift +=
+        (target - lift) *
+        (document.documentElement.classList.contains('reduced-motion') ? 1 : 1 - Math.exp(-dt * 19))
     const half =
       Math.max(9.93, (3.47 + lift + Math.sin(tilt) * 0.48 + Math.abs(Math.sin(az)) * 7.8) * ratio) /
       state.zoom

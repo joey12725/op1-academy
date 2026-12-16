@@ -37,7 +37,7 @@ Open the **monitor** next to **Ask Astra**. Choose **Finger**, select **Fill in*
 
 ![Animated Finger display with two drummers, pattern grid and keyboard](docs/images/finger.webp)
 
-Use **Show on instrument** to follow the keys and hands. For Finger, Pattern and Endless, choose **Enter the notes** to step through programming a phrase before you hear the finished loop. Slow the loop down, scrub through it, adjust an encoder or choose **Use virtual settings**. **Add to chat** keeps a copy you can ask about. The [screen guide](docs/screens.md) includes a short listening exercise and explains what gets shared.
+Use **Show on instrument** to follow the keys and hands. For Finger, Pattern and Endless, choose **Enter the notes** to step through programming a phrase before you hear the finished loop. Change a hit with **Edit steps**, then **Try these moves** to enter it on a working practice copy. Turn the hints off and try from memory. Slow the loop down, scrub through it, adjust an encoder or choose **Use virtual settings**. **Add to chat** keeps a copy you can ask about. The [screen guide](docs/screens.md) includes a short listening exercise and explains what gets shared.
 
 ## Learn at your own pace
 

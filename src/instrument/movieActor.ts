@@ -14,6 +14,7 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
   const m = frame.state
   const pose: SceneState = {
     preview: m,
+    fixedFrame: hands,
     screenTime: seconds * 1000,
     gestures: [],
     lit: [],

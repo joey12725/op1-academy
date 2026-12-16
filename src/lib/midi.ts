@@ -1,3 +1,4 @@
+import type { PracticeInput } from '../instrument/entryPractice'
 import { clamp, LOW, mod, type Voice } from './music'
 import { ccButton, isEncoder, PanelReceiver, type RemoteStyle, type RemoteAction } from './controller'
 import { read, write } from './storage'
@@ -48,6 +49,39 @@ export class MidiBridge {
   live = false
   lastCC?: { number: number; value: number; channel: number }
   private panel = new PanelReceiver()
+  private rehearsal?: { read: (cmd: number, n: number, v: number, id: string) => void; reset: () => void }
+
+  /** Temporarily direct the selected input to one private practice board.
+   * No new port, note echoes, MIDI learn, or changes to stored routing.
+   * This has its own edge detector so disconnecting cannot latch Shift. */
+  rehearse(voice: () => Voice, emit: (event: PracticeInput) => void) {
+    this.releaseKeys()
+    const rx = new PanelReceiver()
+    const reset = () => {
+      rx.reset()
+      emit({ reset: true })
+    }
+    const read = (cmd: number, n: number, v: number, id: string) => {
+      if (cmd === 144 || cmd === 128) {
+        const pitch = mapMidi(n, this.prefs, voice())
+        emit({ source: id, key: 'n' + (pitch - LOW), down: cmd === 144 && v > 0 })
+      } else if (cmd === 176) {
+        if (n === 120 || n === 123) {
+          reset()
+          return
+        }
+        const action = rx.read(this.remote, n, v)
+        if (action && 'delta' in action) emit({ dial: action.index, delta: action.delta })
+        else if (action) emit({ source: 'panel:' + action.id, key: action.id, down: action.down })
+      }
+    }
+    const route = { read, reset }
+    this.rehearsal = route
+    return () => {
+      if (this.rehearsal === route) this.rehearsal = undefined
+      rx.reset()
+    }
+  }
   private heldNotes = new Map<string, { channel: number; note: number }>()
   private switches = new Set<number>()
   onRemote?: (action: RemoteAction) => void
@@ -175,14 +209,18 @@ export class MidiBridge {
     this.update()
   }
   private releaseInput() {
-    this.resetPanel()
+    this.rehearsal?.reset()
+    this.releaseKeys()
     if (this.input) this.input.onmidimessage = null
+    this.learn = undefined
+  }
+  private releaseKeys() {
+    this.resetPanel()
     for (const [id, n] of [...this.down, ...this.sustained])
       this.onNote?.(n, 0, id, false, performance.now())
     this.down.clear()
     this.pedal.clear()
     this.sustained.clear()
-    this.learn = undefined
   }
   disconnect() {
     if (this.access) this.access.onstatechange = null
@@ -222,6 +260,10 @@ export class MidiBridge {
     }
     if (this.prefs.inChannel && c !== this.prefs.inChannel) return
     const id = 'midi:' + c + '-' + n
+    if (this.rehearsal) {
+      if (v !== undefined && v <= 127 && n <= 127) this.rehearsal.read(cmd, n, v, id)
+      return
+    }
     if (cmd === 144 && v > 0) {
       this.last = { note: n, velocity: v, channel: c }
       if (this.learn) {

@@ -41,7 +41,19 @@ Choose **Enter the notes** under a Finger, Pattern or Endless example. Select **
 - In **Finger**, choose two spare patterns first. White sets the length and green sets swing for the selected pattern. Most original patterns already contain notes. Save anything you care about before editing.
 - Try asking *“Show how to enter a C4 and E4 chord in Endless. Make it two steps long, leave one silent step, then play G4.”* Watch the arrow. With the notes held down it lengthens the chord. With only Shift held down it makes the rest.
 
-Follow the example once, then hide it. Can you put the gap somewhere else and get back to the first beat by ear?
+## Play it yourself
+
+Choose **Try these moves**. The hand suggests the next action. Key travel and **Your screen** show what you actually pressed on the practice copy.
+
+- **Mouse or touch** — Tap Shift to hold it, tap the notes, then tap Shift again to release it. For a chord, each tap holds another key. The keys release when the chord and its extensions are complete. Drag blue up or down, use the wheel on it, or tap the small arrows on either side of **Blue**.
+- **Computer keyboard** — Hold Shift. Use A, D and G for C4, E4 and G4. Z and X select the first two Finger patterns when Shift is up. The square brackets turn blue. Use the right arrow with Shift in Endless. Open **Key buttons and shortcuts** for the full layout.
+- **USB MIDI** — With an input enabled, the rehearsal takes the notes while this panel is open. It sends no notes to the device. For physical buttons and knobs, use the [CTRL setup](hardware.md) before starting. On a regular MIDI keyboard use the app's Shift key. A USB cable alone cannot show the app which steps you entered on the physical OP-1.
+
+If the first note of a chord ends too soon, try the same grip again. The earlier steps stay in place. The exercise blocks an accidental Shift and blue erase. Take care when moving back to the real instrument. It has no such protection.
+
+After the last release press the speaker to hear the steps you entered. Choose **Try from memory** to repeat without the hand and key cues. This checks where the controls are and how you use them. For musical timing, try the moving practice lane or record a take.
+
+Can you put the gap somewhere else and get back to the first beat by ear?
 
 ## Get a picture into a question
 

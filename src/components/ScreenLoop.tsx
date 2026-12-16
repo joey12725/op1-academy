@@ -30,6 +30,7 @@ import { machine, screenDials } from '../instrument/machine'
 import { clamp, mod } from '../lib/music'
 import { showRecipe, ui } from '../lib/ui'
 import { ScreenInstrument } from './ScreenInstrument'
+import { EntryPracticeBoard } from './EntryPracticeBoard'
 import { StepEditor } from './StepEditor'
 import { SequenceOptions } from './SequenceOptions'
 import { canEditSteps } from '../instrument/exampleDraft'
@@ -47,6 +48,9 @@ function Sheet({
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (ref.current) ref.current.scrollTop = 0
+  }, [title])
   useEffect(() => {
     const el = ref.current!
     el.showModal()
@@ -625,6 +629,7 @@ function Inspector({
   const [current] = useState(() => (browse ? screenSettings(machine) : undefined))
   const [showInstrument, toggle] = useState(false)
   const [editing, edit] = useState(false)
+  const [rehearsal, rehearse] = useState(false)
   const movie = useMemo(() => screenMovie(spec), [spec])
   const playhead = useMemo(
     () => (goal ? { fraction: 0.78, playing: false, speed: 1 } : spec === initial && head ? head : start()),
@@ -637,6 +642,20 @@ function Inspector({
     showRecipe(guide)
     if (movie.step) ui({ step: movie.step })
   }
+  if (rehearsal)
+    return (
+      <Sheet wide title={'Practice ' + spec.screen} close={() => rehearse(false)}>
+        <EntryPracticeBoard
+          spec={spec}
+          close={() => rehearse(false)}
+          edit={() => {
+            rehearse(false)
+            edit(true)
+          }}
+          player={(movie, head) => <Player movie={movie} head={head} large details={false} />}
+        />
+      </Sheet>
+    )
   if (editing)
     return (
       <Sheet wide title={'Edit ' + spec.screen + ' steps'} close={() => edit(false)}>
@@ -708,6 +727,20 @@ function Inspector({
         <button className="chip" aria-pressed={showInstrument} onClick={() => toggle(!showInstrument)}>
           {showInstrument ? 'Screen only' : 'Show on instrument'}
         </button>
+        {canEditSteps(spec.screen) && (
+          <button
+            className="chip"
+            onClick={() => {
+              if (capture.busy) {
+                notify('Finish the take before practicing on this copy.')
+                return
+              }
+              rehearse(true)
+            }}
+          >
+            Try these moves
+          </button>
+        )}
         {canEditSteps(spec.screen) && (
           <button className="chip" onClick={() => edit(true)}>
             Edit steps

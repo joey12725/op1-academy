@@ -10,7 +10,7 @@ import {
 import { fingerPosition } from '../instrument/fingerScreen'
 import { fingerLayers, emptyStep } from '../instrument/sequencers'
 import { screenMovie, type Movie, type ScreenSpec } from '../instrument/movie'
-import { LOW, label, clamp, type Voice } from '../lib/music'
+import { LOW, label, clamp, shortcutKeys, type Voice } from '../lib/music'
 import { DrumIcon } from './Icons'
 import './step-editor.css'
 
@@ -49,11 +49,13 @@ export function NotePad({
   notes,
   toggle,
   disabled = false,
+  shortcuts = false,
 }: {
   kind: Voice
   notes: number[]
   toggle: (n: number) => void
   disabled?: boolean
+  shortcuts?: boolean
 }) {
   const [octave, setOctave] = useState(() =>
     notes.some((n) => n >= LOW + 12) && !notes.some((n) => n < LOW + 12) ? 1 : 0,
@@ -76,7 +78,8 @@ export function NotePad({
               data-black={(!drum && name.includes('♯')) || undefined}
               aria-pressed={down}
             >
-              {drum && <DrumIcon note={note} />}
+              {drum && !shortcuts && <DrumIcon note={note} />}
+              {shortcuts && <kbd>{shortcutKeys[note - LOW]}</kbd>}
               <span>{drum ? name.replace('Closed hat', 'Hat').replace('Tambourine', 'Tamb.') : name}</span>
             </button>
           )
