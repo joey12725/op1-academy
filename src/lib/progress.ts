@@ -20,7 +20,17 @@ export type Evidence = {
   confidence?: 'again' | 'ready'
   reflection?: string
 }
+export type Accompaniment = {
+  backing: 'off' | 'drums' | 'bass' | 'both' | 'chords'
+  genre: number
+  chordOffset?: number
+  grid?: import('../course/patterns').BeatGrid
+}
 export type TakeMeta = {
+  includesBacking?: boolean
+  band?: Accompaniment
+  latencyMs?: number
+  downbeat?: number
   practice?: TimingGuide
   id: string
   name: string

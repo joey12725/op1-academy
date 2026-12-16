@@ -25,6 +25,7 @@ import { course, lessonById, stages, projects, warmup, type Lesson } from '../co
 import { contrast, contrastHint, simplify, genres } from '../course/patterns'
 import { machine } from '../instrument/machine'
 import { engine } from '../audio/engine'
+import { Trade } from './Trade'
 import { Instrument } from '../instrument/Instrument'
 import { type Phrase } from '../lib/music'
 import { useTransport, transport, type Backing } from '../lib/transport'
@@ -71,7 +72,7 @@ export function Practice() {
 }
 
 function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm: number }) {
-  const { recipe, step, custom } = useUI()
+  const { recipe, step, custom, trade } = useUI()
   const recordButton = useRef<HTMLButtonElement>(null)
   const [hands, setHands] = useState(getBook().preferences.handHints)
   const [mistake, setMistake] = useState(false)
@@ -106,6 +107,12 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
   const [standard, setStandard] = useState(true)
   const [bars, setBars] = useState(l.project === 5 ? 0 : 4)
   const [genre, setGenre] = useState(l.genre)
+  useEffect(() => {
+    tutor({ band: { backing, genre } })
+    return () => {
+      tutor({ band: undefined })
+    }
+  }, [backing, genre])
   const [range, setRange] = useState(-1)
   const [final, setFinal] = useState(
     !!getBook().history[l.id]?.finished &&
@@ -219,6 +226,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
         lesson: l.id,
         project: l.project,
         guide: useEar ? 'By ear' : 'Cues',
+        band: { backing: options.role ? 'both' : backing, genre, chordOffset: Math.max(0, range) },
         intent: l.tryIt,
         maxSeconds: maxSecs,
       })
@@ -282,6 +290,8 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
         project: l.project,
         intent: prompt,
         guide: 'Free take',
+        band: { backing, genre },
+        tempo: machine.tempo,
         includeBacking: includeBacking && backing !== 'off',
         maxSeconds: maxSecs,
         name:
@@ -297,7 +307,10 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
       count: 4,
       backing,
       genre,
-      onStart: () => cap.begin(),
+      onStart: (zero) => {
+        if (cap.options) cap.options.downbeat = zero
+        cap.begin()
+      },
       onEnd: () => {
         void cap.finish()
       },
@@ -486,6 +499,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
             </button>
           ))}
         </nav>
+        {trade && <Trade key={trade.session} source={trade} />}
         {!recipe && (
           <div className="mobile-idea">
             <p>{first ? 'Low sound on 1 and 3. Sharp sound on 2 and 4.' : stage === 1 ? l.tryIt : intro}</p>
@@ -1045,8 +1059,13 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
           </div>
         )}
       </div>
-      <Coach intro={intro} tip={tip} first={first && !response && !demo} recipe={l.recipe}>
-        {first && !doing && !score && (
+      <Coach
+        intro={trade ? 'I’ll leave you room to answer. Try one version, then listen back.' : intro}
+        tip={trade ? '' : tip}
+        first={!trade && first && !response && !demo}
+        recipe={l.recipe}
+      >
+        {!trade && first && !doing && !score && (
           <div className="start-from">
             <span>Already have something?</span>
             <button onClick={() => arrangeLoop(1)}>

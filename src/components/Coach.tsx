@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowRight,
   ArrowUp,
@@ -40,7 +40,7 @@ import {
   tutor,
   useTutor,
 } from '../lib/teacher'
-import { notify, panel, ui, useUI, showRecipe } from '../lib/ui'
+import { notify, panel, ui, useUI, showRecipe, startTrade } from '../lib/ui'
 import { machine, controls } from '../instrument/machine'
 import chapters from '../course/manual.json'
 import { transport } from '../lib/transport'
@@ -269,6 +269,9 @@ export function Coach({
     },
     [],
   )
+  const audition = useSyncExternalStore(transport.subscribe, () =>
+    transport.options?.audition ? transport.phrase : undefined,
+  )
   const spoken = conversation.findLast((v) => v.role === 'coach')
   const voiceLine = guide
     ? recipes[guide].moves[useUI.getState().step]?.text
@@ -425,6 +428,10 @@ export function Coach({
               <button
                 className="chip action"
                 onClick={() => {
+                  if (audition && v.action && 'phrase' in v.action && v.action.phrase === audition) {
+                    transport.stop()
+                    return
+                  }
                   suggest(v.action!)
                   if (
                     matchMedia('(max-width:980px)').matches &&
@@ -435,14 +442,18 @@ export function Coach({
                     requestAnimationFrame(jumpToInstrument)
                 }}
               >
-                {v.action.type === 'groove' ? (
+                {audition && 'phrase' in v.action && v.action.phrase === audition ? (
+                  <Square />
+                ) : v.action.type === 'groove' ? (
                   <Music2 />
                 ) : v.action.type === 'studio' ? (
                   <ArrowRight />
                 ) : (
                   <Play />
                 )}
-                {v.action.label}
+                {audition && 'phrase' in v.action && v.action.phrase === audition
+                  ? 'Stop reply'
+                  : v.action.label}
               </button>
             )}
           </div>
@@ -552,6 +563,18 @@ export function Coach({
                 <X />
               </button>
             </div>
+            <button
+              className="mini-link"
+              type="button"
+              disabled={busy || cap.busy}
+              onClick={() => {
+                startTrade({ keys })
+                chooseKeys(undefined)
+                tutor({ draft: '' })
+              }}
+            >
+              Trade two bars
+            </button>
             <details>
               <summary>Notes and timing to send</summary>
               <ol>

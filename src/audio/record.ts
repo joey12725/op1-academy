@@ -21,6 +21,9 @@ export type CaptureOpts = {
   source?: string
   solo?: boolean
   includeBacking?: boolean
+  band?: TakeMeta['band']
+  downbeat?: number
+  tempo?: number
 }
 export function makeRecorder(stream: MediaStream, video = false) {
   if (!window.MediaRecorder) throw new Error('Recording requires a browser with MediaRecorder support.')
@@ -328,7 +331,11 @@ export class Capture {
         date: Date.now(),
         seconds,
         practice: o.practice,
-        bpm: o.practice?.bpm ?? machine.tempo,
+        bpm: o.tempo ?? o.practice?.bpm ?? machine.tempo,
+        includesBacking: !!o.includeBacking,
+        band: o.band,
+        latencyMs: midi.prefs.latency,
+        downbeat: o.downbeat ?? o.practice?.zero,
         lesson: o.lesson,
         kind: machine.kind,
         notes: this.notes

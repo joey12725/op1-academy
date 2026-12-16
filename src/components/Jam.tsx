@@ -20,10 +20,11 @@ import {
 import { useCapture, captureError } from '../audio/record'
 import { engine } from '../audio/engine'
 import { machine, useMachine } from '../instrument/machine'
+import { Trade } from './Trade'
 import { Instrument } from '../instrument/Instrument'
 import { useUI, ui, panel, notify, stopEverything } from '../lib/ui'
 import { useBook, getBook } from '../lib/progress'
-import { useTransport } from '../lib/transport'
+import { useTransport, transport } from '../lib/transport'
 import { stopSpeech } from '../lib/teacher'
 import { feedback } from '../lib/scoring'
 import { timeText } from '../lib/music'
@@ -153,13 +154,14 @@ function JamStage() {
   const [hands, setHands] = useState(getBook().preferences.handHints)
   const [offset, setOffset] = useState(0)
   const triggers = t.options?.triggers
-  const guided = jamPhrase && t.mode !== 'jam' && !triggers
+  const audition = t.options?.audition ? t.phrase : undefined
+  const guided = !audition && jamPhrase && t.mode !== 'jam' && !triggers
   const active = useUI((s) => s.showArrangerKeys ?? false),
     show = (v: boolean) => ui({ showArrangerKeys: v })
   useEffect(() => {
     setOffset(0)
   }, [jamPhrase])
-  const showKeys = active || jam !== 'arrange' || !!recipe
+  const showKeys = active || jam !== 'arrange' || !!recipe || !!audition
   return (
     <>
       {jam === 'arrange' && (
@@ -174,12 +176,12 @@ function JamStage() {
       {showKeys && (
         <Instrument
           guide={{
-            original: guided ? jamPhrase : undefined,
-            phrase: triggers ?? (guided ? (t.phrase ?? jamPhrase) : undefined),
+            original: audition ?? (guided ? jamPhrase : undefined),
+            phrase: audition ?? triggers ?? (guided ? (t.phrase ?? jamPhrase) : undefined),
             beat: t.beat,
             playing: !!triggers || t.mode === 'watch' || t.mode === 'play',
             targets: t.mode === 'wait' ? t.expected : undefined,
-            hide: !triggers && jamHidden,
+            hide: !audition && !triggers && jamHidden,
             mistake: t.options?.mistake,
             ...recipeGuide(recipe, step),
           }}
@@ -322,6 +324,14 @@ function JamToolbar() {
       name: lesson && w ? lesson.title + ' · ' + (w.variant ? 'B' : 'A') : undefined,
       intent: intent || (lesson ? (w?.variant ? lesson.takeB : lesson.takeA) : 'Free jam'),
       guide: lesson ? 'In the studio' : 'Free jam',
+      band:
+        transport.mode === 'jam' && transport.options
+          ? {
+              backing: transport.options.backing ?? 'off',
+              genre: transport.options.genre ?? 0,
+              grid: transport.options.grid ? structuredClone(transport.options.grid) : undefined,
+            }
+          : undefined,
       maxSeconds: 120,
       includeBacking,
     })
@@ -381,6 +391,7 @@ function JamToolbar() {
   )
 }
 export function Jam() {
+  const trade = useUI((s) => s.trade)
   const jam = useUI((s) => s.jam),
     intent = useUI((s) => s.jamIntent)
   const c = useCapture()
@@ -453,6 +464,7 @@ export function Jam() {
             )}
           </section>
         )}
+        {trade && <Trade key={trade.session} source={trade} />}
         <PieceBar />
         <JamToolbar />
         <div className="practice-board">
@@ -484,11 +496,13 @@ export function Jam() {
       </div>
       <Coach
         intro={
-          l
-            ? l.idea
-            : jam === 'arrange'
-              ? 'Where do you want the listener to lean in?'
-              : 'What do you feel like making?'
+          trade
+            ? 'Try keeping the opening and changing the last sound.'
+            : l
+              ? l.idea
+              : jam === 'arrange'
+                ? 'Where do you want the listener to lean in?'
+                : 'What do you feel like making?'
         }
         tip={
           lab

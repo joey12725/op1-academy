@@ -37,7 +37,11 @@ export type Dialog =
   | 'import'
 export type JamTool =
   'beat' | 'arrange' | 'tape' | 'sample' | 'synth' | 'sequence' | 'ear' | 'hands' | 'album'
+export type TradeSource =
+  | { take: import('../audio/record').Take; name?: string; at?: number }
+  | { keys: import('./keyHistory').KeyClip }
 type UI = {
+  trade?: TradeSource & { session: string }
   page: Page
   modal?: Dialog
   chapter?: string
@@ -141,9 +145,24 @@ export function navigate(page: Page, patch: Partial<UI> = {}) {
     buildGuide: undefined,
     inspiration: undefined,
     rehearsal: undefined,
+    trade: undefined,
     workshop: undefined,
     ...patch,
   })
+}
+export function startTrade(source: TradeSource) {
+  if (capture.busy) return notify('Finish the current recording before trading bars.')
+  stopEverything()
+  engine.start()
+  const trade = {
+    ...('take' in source
+      ? { ...source, take: { meta: source.take.meta, audio: source.take.audio } }
+      : source),
+    session: crypto.randomUUID(),
+  }
+  if (!['practice', 'jam'].includes(useUI.getState().page)) navigate('jam', { trade })
+  else ui({ trade, modal: undefined, recipe: undefined, reviewId: undefined })
+  requestAnimationFrame(() => document.getElementById('trade-bars')?.scrollIntoView({ block: 'start' }))
 }
 export function arrangeLoop(
   mission = 1,
@@ -179,7 +198,8 @@ export function watch(clip: ClipId) {
 }
 export function showRecipe(recipe: RecipeId) {
   const page = useUI.getState().page
-  if (page === 'jam' || page === 'practice') ui({ recipe, step: 0, modal: undefined, showTeacher: true })
+  if (page === 'jam' || page === 'practice')
+    ui({ trade: undefined, recipe, step: 0, modal: undefined, showTeacher: true })
   else navigate('jam', { recipe, step: 0, showTeacher: true })
 }
 export function goStage(stage: number) {
@@ -187,7 +207,14 @@ export function goStage(stage: number) {
   else if (capture.mode === 'armed' || capture.mode === 'opening') capture.cancel()
   transport.stop()
   machine.releaseAll()
-  ui({ recall: undefined, afterRecall: undefined, custom: undefined, recipe: undefined, step: 0 })
+  ui({
+    trade: undefined,
+    recall: undefined,
+    afterRecall: undefined,
+    custom: undefined,
+    recipe: undefined,
+    step: 0,
+  })
   setBook({ stage, warm: 0 })
 }
 export function setupGlobalKeys() {
@@ -257,7 +284,8 @@ export function setupGlobalKeys() {
         transport.stop()
         if (capture.recording) void capture.finish()
         else if (capture.mode === 'armed' || capture.mode === 'opening') capture.cancel()
-      } else if (page === 'jam') machine.tap(machine.tape.playing ? 'stop' : 'play')
+      } else if (useUI.getState().trade) return
+      else if (page === 'jam') machine.tap(machine.tape.playing ? 'stop' : 'play')
       else window.dispatchEvent(new Event('toggle-practice'))
       return
     }

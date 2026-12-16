@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { getBook } from './progress'
+import { type Turn, type TradeReply, tradeRequest, variations } from '../course/trade'
+import { getBook, type Accompaniment } from './progress'
 import type { KeyClip } from './keyHistory'
 import { engine } from '../audio/engine'
 import { pcmRecorder } from '../audio/pcm'
@@ -11,7 +12,7 @@ import { lessonById, stages } from '../course/course'
 import { type SeqName } from '../instrument/sequencers'
 import { useDesk, audibleGrid, jumpTo } from '../studio/state'
 import { compactBeat, proposeBeat, type BeatOffer, type GrooveRequest } from './proposals'
-import { useUI, notify, panel, ui, showRecipe, goStage, navigate, arrangeLoop, type JamTool } from './ui'
+import { useUI, notify, panel, ui, showRecipe, navigate, arrangeLoop, type JamTool } from './ui'
 import { type Phrase } from './music'
 import { type RecipeId, recipes } from '../course/recipes'
 import type { Score } from './scoring'
@@ -49,7 +50,7 @@ export type ProviderStatus = {
   audio: boolean
   status?: string
 }
-export type Suggestion = { label: string } & (
+export type Suggestion = { label: string; band?: Accompaniment } & (
   | { type: 'demo' | 'recipe' | 'tempo' | 'practice'; phrase?: Phrase; recipe?: RecipeId; bpm?: number }
   | { type: 'studio'; tool: JamTool; sequence?: SeqName; tab?: 'engine' | 'envelope' | 'effect' | 'lfo' }
   | ({ type: 'groove'; offer?: BeatOffer } & GrooveRequest)
@@ -61,6 +62,7 @@ export type ChatMessage = {
   tone?: string
   action?: Suggestion
   source?: string
+  example?: { phrase: Phrase; bpm: number; change?: string }
   movement?: { take: string; start: number; end: number }
 }
 type TutorState = {
@@ -73,6 +75,7 @@ type TutorState = {
   speaking: boolean
   transcribing: boolean
   draft: string
+  band?: Accompaniment
   result?: Score
   lastLesson?: string
   mic?: MediaStream
@@ -280,7 +283,8 @@ export async function ask(
     frames,
     keys,
     motion,
-  }: { range?: ReviewRange; frames?: CameraFrame[]; keys?: KeyClip; motion?: boolean } = {},
+    trade,
+  }: { trade?: Turn; range?: ReviewRange; frames?: CameraFrame[]; keys?: KeyClip; motion?: boolean } = {},
 ) {
   const question = text.trim(),
     state = useTutor.getState()
@@ -324,9 +328,11 @@ export async function ask(
       : take
         ? (take.video ? 'Audio + camera frames' : 'Audio take') +
           (range ? ' · ' + range.start.toFixed(1) + '–' + range.end.toFixed(1) + ' s' : '')
-        : keys
-          ? keys.notes.length + ' key presses · no audio'
-          : undefined,
+        : trade
+          ? trade.bar.hits.length + ' played keys · no audio'
+          : keys
+            ? keys.notes.length + ' key presses · no audio'
+            : undefined,
   }
   setConversation(key, [...history, entry])
   tutor({ busy: true, draft: '', error: '', inspecting: motion ? 'Finding a movement…' : undefined })
@@ -403,6 +409,21 @@ export async function ask(
         bpm: machine.tempo,
         tape,
       },
+      // Preserve what Astra offered on previous turns. No recordings, frame
+      // URLs or local IDs cross this boundary. A blind comparison is separate.
+      trade: trade ? tradeRequest(trade, !!media?.audio) : undefined,
+      previousExamples: history
+        .slice(-8)
+        .flatMap<unknown>(({ role, action, example }) => {
+          if (example) return [example]
+          if (role !== 'coach' || !action) return []
+          if (action.type === 'groove') {
+            const { offer, ...proposal } = action
+            return [{ ...proposal, ...(offer ? { example: compactBeat(offer) } : {}) }]
+          }
+          return [action]
+        })
+        .slice(-3),
       comparison: comparison?.comparison,
       recentKeys: keys,
       midi: { connected: !!midi.input, latency: midi.prefs.latency, channel: midi.prefs.inChannel },
@@ -422,6 +443,7 @@ export async function ask(
     type Answer = {
       reply: string
       tone: string
+      turn?: TradeReply
       action?: Suggestion
       grounding: string
       references?: string[]
@@ -483,8 +505,20 @@ export async function ask(
         throw new Error('Only one closer look is allowed. Try asking again with a focused selection.')
     } else response = first
     controller.signal.throwIfAborted()
+    if (response.action && 'phrase' in response.action && response.action.phrase && meta) {
+      if (meta.band) response.action.band = meta.band
+      response.action.bpm ??= meta.bpm
+    }
     if (response.action?.type === 'groove')
       response.action.offer = proposeBeat(response.action, response.action.label, beat)
+    let example: ChatMessage['example']
+    if (trade) {
+      const twist = variations(trade.bar).find((v) => v.change === response.turn?.change)
+      const phrase = trade.bar.hits.length ? twist?.phrase : response.turn?.answer
+      if (!phrase || phrase.kind !== trade.kind || phrase.beats !== 4)
+        throw new Error('Try a local answer or request another variation.')
+      example = { phrase, bpm: trade.bpm, change: twist?.cue }
+    }
     const message: ChatMessage = {
       role: 'coach',
       text: response.reply,
@@ -492,11 +526,13 @@ export async function ask(
       action: response.action,
       source: response.grounding,
       movement,
+      example,
       references: response.references,
     }
     setConversation(key, [...history, entry, message])
-    if (key === threadKey() && getBook().preferences.voice && canSpeak())
+    if (!trade && key === threadKey() && getBook().preferences.voice && canSpeak())
       void say(message.text, message.tone, true)
+    return message
   } catch (e) {
     if (!controller.signal.aborted || controller.signal.reason === 'cancel') {
       setConversation(key, history)
@@ -515,6 +551,10 @@ export function suggest(action: Suggestion) {
   if (capture.busy) {
     notify('Finish the current take before switching exercises.')
     return
+  }
+  if (useUI.getState().trade) {
+    transport.stop()
+    ui({ trade: undefined })
   }
   if (action.type === 'groove' || action.type === 'studio') {
     const view = useUI.getState(),
@@ -546,11 +586,26 @@ export function suggest(action: Suggestion) {
     )
     return
   }
-  if (action.bpm) machine.setBpm(Math.round(action.bpm))
+  if (action.type === 'tempo' && action.bpm) machine.setBpm(Math.round(action.bpm))
   if (action.phrase) {
     const jam = useUI.getState().page === 'jam'
-    const switching = !jam && getBook().stage >= 2
-    if (switching) goStage(1)
+    if ((!jam && getBook().stage >= 2) || (jam && action.type === 'demo')) {
+      // Audition in place while creating or comparing. A teacher reply must
+      // never reset the learner's patch, accompaniment, stage or active take.
+      const band = action.band ?? useTutor.getState().band
+      ui({ recipe: undefined })
+      transport.start({
+        mode: 'watch',
+        audition: true,
+        phrase: action.phrase,
+        bpm: action.bpm ?? machine.tempo,
+        ...band,
+        click: true,
+        count: 2,
+      })
+      return
+    }
+    if (action.bpm) machine.setBpm(Math.round(action.bpm))
     machine.mode(action.phrase.kind, true)
     ui(
       jam
@@ -562,10 +617,16 @@ export function suggest(action: Suggestion) {
       const start = () => {
         if ((jam ? useUI.getState().jamPhrase : useUI.getState().custom) !== phrase) return
         if (machine.kind !== phrase.kind) machine.practiceMode(phrase.kind)
-        transport.start({ mode: 'watch', phrase, bpm: machine.tempo, click: true, count: 2 })
+        transport.start({
+          mode: 'watch',
+          phrase,
+          bpm: machine.tempo,
+          ...(action.band ?? useTutor.getState().band),
+          click: true,
+          count: 2,
+        })
       }
-      if (switching) requestAnimationFrame(() => requestAnimationFrame(start))
-      else start()
+      start()
     }
   }
 }

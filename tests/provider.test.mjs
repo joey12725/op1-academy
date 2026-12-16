@@ -287,3 +287,36 @@ describe('camera review consent boundaries', () => {
     expect(cleanResponse('{"reply":"Try a smaller reach."}', req).grounding).toMatch(/motion.*18/)
   })
 })
+describe('musical exchanges', () => {
+  const trade = {
+    beats: 4,
+    bpm: 84,
+    kind: 'drum',
+    evidence: 'keys',
+    opening: [{ note: 53, beat: 0.1, length: 0.2 }],
+    choices: [{ change: 'echo', cue: 'Repeat the low sound.' }],
+  }
+  it('keeps the first bar in the client and permits only an offered change', () => {
+    const req = validateMedia({ question: 'How could I answer?', context: { trade } })
+    expect(prompt(req).instructions).toContain('trade.opening')
+    expect(cleanResponse('{"reply":"Another kick","change":"echo"}', req).turn).toEqual({ change: 'echo' })
+    expect(() => cleanResponse('{"reply":"Shift it","change":"shift"}', req)).toThrow()
+    expect(() => validateMedia({ ...example, context: { trade } })).toThrow()
+  })
+  it('only accepts an audio answer inside a four-beat window in the requested voice', () => {
+    const req = validateMedia({
+      question: 'How could I answer?',
+      audio: media,
+      context: { trade: { beats: 4, bpm: 120, evidence: 'audio', kind: 'drum' } },
+    })
+    const response = (kind = 'drum', beat = 3, length = 0.5) =>
+      JSON.stringify({
+        reply: 'Keep the gap',
+        answer: { kind, beats: 4, hits: [{ beat, length, note: 55 }] },
+      })
+    expect(cleanResponse(response(), req).turn.answer.kind).toBe('drum')
+    expect(() => cleanResponse(response('synth'), req)).toThrow()
+    expect(() => cleanResponse(response('drum', 3.9, 0.6), req)).toThrow()
+    expect(() => cleanResponse('{"reply":"No","change":"echo"}', req)).toThrow()
+  })
+})

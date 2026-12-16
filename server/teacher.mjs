@@ -150,8 +150,40 @@ const student = z
       .optional(),
   })
   .strict()
+const tradeContext = z
+  .object({
+    kind: z.enum(['synth', 'drum']),
+    bpm: z.number().min(35).max(260),
+    beats: z.literal(4),
+    evidence: z.enum(['audio', 'keys', 'keys and audio']),
+    includesBacking: z.boolean().optional(),
+    opening: z
+      .array(event.extend({ beat: z.number().min(0).lt(4), length: z.number().positive().max(4) }))
+      .min(1)
+      .max(96)
+      .optional(),
+    choices: z
+      .array(z.object({ change: z.enum(['space', 'ending', 'echo', 'shift']), cue: z.string().max(160) }))
+      .min(1)
+      .max(4)
+      .optional(),
+  })
+  .strict()
+
 export function validateMedia(input) {
   const req = student.parse(input)
+  if (req.context.trade !== undefined) {
+    const trade = tradeContext.parse(req.context.trade)
+    const audio = !!req.audio,
+      keyed = !!trade.opening
+    if (
+      (trade.evidence !== 'keys') !== audio ||
+      (trade.evidence !== 'audio') !== keyed ||
+      keyed !== !!trade.choices ||
+      req.frames?.length
+    )
+      throw new PublicError(400, 'Choose a bar of notes or audio for the exchange.')
+  }
   if (
     req.audio !== undefined &&
     !/^data:audio\/(wav|webm|mp4|mpeg);base64,[A-Za-z0-9+/]{80,}={0,2}$/.test(req.audio)
@@ -242,6 +274,7 @@ function instructions(req) {
     '{"type":"groove","label":"Compare a missing kick","genre":"My beat","rows":{"kick":"x..............."}} lets them hear and compare a drum backing without replacing their own. Use for a jam request, genre, rhythmic change or backing. Each supplied row REPLACES a whole bar, omitted rows stay the same. Exactly 16 characters per row. x means play, . means rest. kick, snare, hat, open, clap, rim, shaker. "My beat" starts with studio.beat, or use a style from ' +
       styles.slice(1).join(', ') +
       '. Optional bpm 35–220, swing 50–75, drop off/half/break/reverse (a half beat/two beat gap/rising pickup before bar five, then a low note). Omit rows for an unchanged style. Change just one thing if comparing.',
+    'previousExamples lists playable offers, not evidence the student played them. Use the last example when the student asks for a revision. A take with includesBacking may contain other parts. Only attribute the recorded key events to the player. If there are no notes, discuss heard rhythm or contour without claiming exact pitch transcription.',
     'If you see a nextMove from the player, build on that intention. When a beginner is stuck after repeated tries, change the task, e.g. let your backing hold the beat and invite just one clap. Encourage one transfer to their own music.',
     '{"type":"demo","label":"Hear my answer","bpm":80,"phrase":{"kind":"synth","beats":4,"hits":[{"note":60,"beat":0,"length":0.8,"finger":1,"hand":"R"},{"note":62,"beat":1,"length":0.7,"finger":2,"hand":"R"},{"note":60,"beat":3,"length":0.9,"finger":1,"hand":"R"}]}}.',
     'Use type practice for a playable follow-along instead of demo when useful. Phrase is 1–32 beats (4/4), zero-based beats, melody or drum not both. Use MIDI notes 53 through 76 on F3 to E5 only. Drum uses 53 kick, 55 snare, 58 clap, 61 closed hat, 63 open hat. End every hit inside the phrase. Each hit needs note, beat and length in beats. Finger numbers 1 thumb to 5 pinky, hand R or L. Optional swap number for a finger replacement. At most 96 hits. Offer 2–8 to a novice.',
@@ -268,6 +301,22 @@ export function prompt(req, extracts = []) {
       { type: 'input_image', image_url: frame.url, detail: 'high' },
     )
   let instruction = instructions(req)
+  if (req.context.trade) {
+    const trade = req.context.trade
+    instruction +=
+      '\nThis is a four-beat musical exchange at ' +
+      trade.bpm +
+      ' BPM. The student will hear their own bar, an answer, then have two open bars to reply. Keep the explanation under 40 words. Identify one musical detail and one change. Preserve authorship. Ask for their own ending, never for a scored copy. Only the student plays the final two bars. Use this JSON format instead of the usual action. '
+    if (trade.opening) {
+      instruction +=
+        'The field trade.opening holds their actual key attacks in beats. Select one of trade.choices. Return {"reply":"...","tone":"warmly","change":"..."} with the exact change ID. The app plays that variation. Do not supply new notes or other actions. If a recording is included, listen for how these keys sit in the audio, which may include accompaniment.'
+    } else {
+      instruction +=
+        'Listen to the actual music. This is audio only. Give an approximate rhythmic or contour answer, never claim exact notes, key, individual tracks or transcription. Return {"reply":"...","tone":"warmly","answer":{"kind":"' +
+        trade.kind +
+        '","beats":4,"hits":[{"beat":0,"length":0.45,"note":60}]}}. Make your own relevant one-bar answer of one to eight playable attacks in time. Beats start at zero and must be below 4. No hit may overlap the end of the bar. Use only notes 53 to 76. A drum reply can use 53 for kick, 55 snare and 61 closed hat. No other action.'
+    }
+  }
   if (req.motion?.phase === 'overview') {
     instruction +=
       '\nThe learner enabled one closer look at a movement in this excerpt. First listen to the audio and inspect the overview. When there is a movement to examine, use the inspect_motion action INSTEAD of coaching on this turn. Return exactly {"inspect_motion":1.25} with a single number in seconds relative to this excerpt, between 0 and ' +
@@ -306,6 +355,32 @@ export function cleanResponse(raw, req) {
   }
   if (!result || typeof result.reply !== 'string' || !result.reply.trim())
     throw new PublicError(502, 'Astra did not return a readable answer. Please try again.')
+  const trade = req.context.trade
+  if (trade) {
+    const base = {
+      reply: result.reply.trim().slice(0, 600),
+      tone: tones.includes(result.tone) ? result.tone : 'warmly',
+    }
+    if (trade.opening && trade.choices.some((c) => c.change === result.change))
+      return {
+        ...base,
+        grounding: req.audio ? 'Audio + played keys' : 'Played keys',
+        turn: { change: result.change },
+      }
+    const parsed = phrase.safeParse(result.answer)
+    if (
+      !trade.opening &&
+      parsed.success &&
+      parsed.data.kind === trade.kind &&
+      parsed.data.beats === 4 &&
+      parsed.data.hits.length <= 8 &&
+      parsed.data.hits.every((h) => h.beat + h.length <= 4.00001)
+    ) {
+      parsed.data.hits.sort((a, b) => a.beat - b.beat)
+      return { ...base, grounding: 'Audio · by ear', turn: { answer: parsed.data } }
+    }
+    throw new PublicError(502, 'Astra’s answer did not fit the bar. Try the local variation or ask again.')
+  }
   const parsed = suggestion.safeParse(result.action)
   const action = parsed.success ? parsed.data : undefined
   if (action?.phrase) action.phrase.hits.sort((a, b) => a.beat - b.beat)

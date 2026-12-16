@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Play, Square, X } from 'lucide-react'
 import { roles } from '../course/patterns'
-import { DrumArt } from '../components/Icons'
+import { DrumIcon } from '../components/Icons'
 import { ui } from '../lib/ui'
 import { stopSpeech } from '../lib/teacher'
 import { useTransport, transport } from '../lib/transport'
@@ -95,7 +95,7 @@ export function BeatComparison({ offer }: { offer: BeatOffer }) {
           !row.some(Boolean) && !changes[i] ? null : (
             <div className="compare-row" key={i}>
               <span className="row" title={roles[i]}>
-                {i < 2 ? <DrumArt snare={i === 1} /> : null}
+                <DrumIcon note={grid.notes[i]} />
                 {roles[i]}
               </span>
               {row.map((on, k) => (

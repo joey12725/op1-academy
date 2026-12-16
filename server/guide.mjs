@@ -64,6 +64,7 @@ export function sections(text) {
   return list
 }
 export async function referenceFor(req, folder = guideFolder) {
+  if (req.context?.trade || req.context?.comparison) return []
   const words = terms(req.question)
   if (!words.size) return []
   const chaptersWithText = await Promise.all(

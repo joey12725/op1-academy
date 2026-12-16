@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import { capture, useCapture, getTake, removeTake, updateTake, type Take } from '../audio/record'
 import { useBook, getBook, type TakeMeta } from '../lib/progress'
-import { navigate, notify, panel, study, ui, useUI } from '../lib/ui'
+import { navigate, notify, panel, study, ui, useUI, startTrade } from '../lib/ui'
 import { useTutor, ask, stopSpeech } from '../lib/teacher'
 import { download } from '../lib/storage'
 import { timeText, type Phrase } from '../lib/music'
@@ -116,7 +116,15 @@ export function MediaPlayer({ take, replay }: { take: Take; replay?: RefObject<H
     </div>
   )
 }
-function ReviewForm({ take, replay }: { take: Take; replay?: RefObject<HTMLVideoElement | null> }) {
+function ReviewForm({
+  take,
+  replay,
+  name,
+}: {
+  take: Take
+  name?: string
+  replay?: RefObject<HTMLVideoElement | null>
+}) {
   const [question, setQuestion] = useState(
     () =>
       useTutor.getState().draft.trim() ||
@@ -196,6 +204,12 @@ function ReviewForm({ take, replay }: { take: Take; replay?: RefObject<HTMLVideo
             </div>
           )}
         </>
+      )}
+      {!take.video && !busy && (
+        <button className="chip" onClick={() => startTrade({ take, name, at: range?.start })}>
+          <Repeat2 />
+          Trade two bars
+        </button>
       )}
       <label className="field">
         What should Astra listen for?
@@ -326,13 +340,19 @@ function PreviewContents({ take, review }: { take: Take; review: boolean }) {
       )}
       {capture.error && <p className="error-message">{capture.error}</p>}
       {review ? (
-        <ReviewForm take={take} replay={replay} />
+        <ReviewForm take={take} replay={replay} name={name} />
       ) : (
         <div className="row wrap">
           <button className="chip" onClick={() => ui({ modal: 'review', reviewId: undefined })}>
             <AudioLines />
             Ask Astra to {take.video ? 'review my hands' : 'listen'}
           </button>
+          {!take.video && (
+            <button className="chip" onClick={() => startTrade({ take, name })}>
+              <Repeat2 />
+              Trade two bars
+            </button>
+          )}
           {take.meta.notes.length > 0 && (
             <button className="chip" onClick={() => midiFile(take.meta)}>
               <FileMusic />

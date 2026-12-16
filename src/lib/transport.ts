@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { engine } from '../audio/engine'
 import { machine, type PerformanceEvent } from '../instrument/machine'
+import { patchFor } from '../instrument/patches'
 import { midi, type MidiRoute } from './midi'
 import { forNextPass } from './practice'
 import { assess, type Score } from './scoring'
@@ -11,6 +12,11 @@ export type Backing = 'off' | 'drums' | 'bass' | 'both' | 'chords'
 export type RunMode = 'idle' | 'watch' | 'wait' | 'play' | 'jam' | 'calibrate' | 'replay'
 export type SessionOptions = {
   midiPass?: MidiRoute
+  audition?: boolean
+  exchange?: boolean
+  takeStartBeat?: number
+  clips?: { buffer: AudioBuffer; beat: number; from: number; to: number; withBacking?: boolean }[]
+  onInterrupted?: () => void
   ownKit?: boolean
   preview?: 'own' | 'teacher'
   triggers?: Phrase
@@ -50,6 +56,7 @@ export class Transport {
   waitMiss = ''
   options?: SessionOptions
   private nextPass: (Played & { id: string })[] = []
+  private audioClips: ReturnType<typeof engine.playBuffer>[] = []
   private startTime = 0
   private audioStart = 0
   private interval?: ReturnType<typeof setInterval>
@@ -118,6 +125,18 @@ export class Transport {
     this.audioStart = c.currentTime + lead
     this.startTime = performance.now() + lead * 1000
     this.queue = this.buildQueue(opts)
+    for (const clip of opts.clips ?? []) {
+      if (clip.to <= clip.from || clip.from >= clip.buffer.duration) continue
+      const start = this.audioStart + clip.beat * sec
+      this.audioClips.push(
+        engine.playBuffer(clip.buffer, {
+          delay: Math.max(0, start - engine.time),
+          offset: clip.from,
+          end: Math.min(clip.to, clip.buffer.duration),
+          volume: 1,
+        }),
+      )
+    }
     if (offset)
       this.queue = this.queue.flatMap((hit) => {
         if (hit.beat >= offset) return [hit]
@@ -170,6 +189,17 @@ export class Transport {
       result.push({ beat: 16, length: 2, note: 36, velocity: 0.95, role: 'bass' })
     }
     return result
+      .filter(
+        (h) =>
+          h.role === 'target' ||
+          h.role === 'click' ||
+          !o.clips?.some(
+            (clip) =>
+              clip.withBacking &&
+              h.beat >= clip.beat &&
+              h.beat < clip.beat + ((clip.to - clip.from) * o.bpm) / 60 - 0.00001,
+          ),
+      )
       .filter((h) => !(o.ghost && h.beat >= 8 && h.beat < 12) && h.beat < duration)
       .sort((a, b) => a.beat - b.beat)
   }
@@ -242,7 +272,13 @@ export class Transport {
           n.velocity ?? 0.79,
           at,
           n.length * unit,
-          n.role === 'target' ? undefined : n.role === 'chord' ? 'chord' : (kit ?? voice),
+          n.role === 'target'
+            ? o.audition && machine.kind !== voice
+              ? patchFor(voice, 0)
+              : undefined
+            : n.role === 'chord'
+              ? 'chord'
+              : (kit ?? voice),
         )
     }
   }
@@ -251,9 +287,10 @@ export class Transport {
     if (!o || !this.live) return
     const beat = ((engine.time - this.audioStart) * o.bpm) / 60
     const beats = o.phrase.beats
-    if (!this.started && engine.time >= this.audioStart - (o.preRoll ?? 0)) {
+    const recordAt = this.audioStart + ((o.takeStartBeat ?? 0) * 60) / o.bpm
+    if (!this.started && engine.time >= recordAt - (o.preRoll ?? 0)) {
       this.started = true
-      o.onStart?.(this.audioStart - engine.time)
+      o.onStart?.(recordAt - engine.time)
     }
     this.runBeat = beat
     this.beat = beat < 0 ? Math.max(-(o.count ?? 0), beat) : o.loop ? mod(beat, beats) : beat
@@ -338,10 +375,13 @@ export class Transport {
       if (quiet) engine.silence('demo:')
       midi.panic()
     }
+    const interrupted = quiet ? this.options?.onInterrupted : undefined
+    this.audioClips.splice(0).forEach((c) => c.stop())
     this.mode = 'idle'
     this.beat = 0
     this.runBeat = 0
     this.options = undefined
+    interrupted?.()
     this.emit()
   }
 }

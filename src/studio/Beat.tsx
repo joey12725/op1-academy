@@ -38,7 +38,7 @@ import {
 import { Harmony } from '../components/Harmony'
 import { BackingPicker } from '../components/Controls'
 import { TapePass } from './TapePass'
-import { DrumArt } from '../components/Icons'
+import { DrumIcon } from '../components/Icons'
 
 export function BeatLab() {
   const s = useDesk(),
@@ -247,7 +247,7 @@ export function BeatLab() {
               >
                 <div className="instruments">
                   <button title={'Hear ' + roles[i]} className="row drum-name" onClick={() => audition(i)}>
-                    {i < 2 ? <DrumArt snare={i === 1} /> : <i />}
+                    <DrumIcon note={grid.notes[i]} />
                     {roles[i]}
                   </button>
                   <button

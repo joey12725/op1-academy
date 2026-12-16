@@ -25,6 +25,12 @@ There is no deadline, lock or streak. The project order is a suggestion. Return 
 
 **A drop.** Make two versions of the return, one after half a beat of silence, one after a longer gap. Keep the entry and listening level fixed. Try a low note that ends before the kick returns. If a silence feels too long, play a tiny pickup leading back in.
 
+## Trade two bars
+
+Record a short phrase in **Make it yours** or **Jam**. Open **Trade two bars**. Pick a bar with a recognizable rhythm and leave room at its end. Choose a local variation or deliberately share the bar with Astra. The first bar is yours. In the second, listen for the one thing that changed. Use the two open bars to invent an ending. The accompaniment continues and the key lights stay out of the way.
+
+Play the exchange back before judging. Can you hum your ending without the prompts? Keep it or try changing only the last gap. Use the original and your reply as a listening pair. Either can become the next section of a piece. A playable teacher suggestion in the making or listening stage also auditions in place, with your current sound and accompaniment.
+
 ## Perform the return
 
 In **Jam → Arrange → Listen**, choose **Play the return**. Choose the part you want to hear when the others disappear. With a single recording, practice leaving a gap. Hear a six-bar example, then try it yourself. Use the model's control, the on-screen button or the number on your computer keyboard. Listen back and try a different last sound on the same performance. Turn off the hints and try with another loop. The rehearsal stays separate from your virtual Tape, and you can save the sound for later.

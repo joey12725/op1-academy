@@ -28,6 +28,14 @@ Try *“I like the first four bars. Where could I take something out so the next
 
 Audio reviews send a mono 24 kHz WAV of up to two minutes. The original stays local. A comparison includes one second of silence between the two excerpts. Camera review sends the selected time-stamped JPEGs with the sound, up to ten frames. Slow down the local video and use **Focus on this movement** for a short burst around a finger change. Uncheck frames to share only the audio and note context. The video stays in the browser. A hand can obscure a key, so treat posture suggestions as tentative.
 
+### Trade two bars
+
+Use **Trade two bars** beside a take or with recent keys. Pick the starting bar. For an import, confirm the pulse and first beat, using tap tempo while you listen if needed. The app uses a four-beat bar and the tempo you choose. Key events retain their timing after the saved input offset is subtracted. The app builds a few one-change answers from those events, and Astra can pick one. When only audio is available, an answer is an interpretation of the sound. Recordings may contain backing.
+
+Use **Try a local variation** to keep the exchange on this computer. **Send my keys** shares symbolic notes. Audio-capable endpoints can also receive the selected audio when you choose to send it. ChatGPT sign-in supports keys only. Follow-up questions include recent playable examples so you can ask about a particular note without attaching a take again.
+
+The first take is saved locally before recording your reply. Listen to the opening and the variation, then play the last two bars. The teacher stays quiet and your answer stays here until you explicitly share it. Browser sound is the default. For MIDI playback, check the output channel, turn the OP-1 sequencer off and stop Tape. The two devices have independent clocks, so expect a little variation at the start of a take.
+
 ### Ask for a closer look
 
 With the full set of overview frames selected, check **Let Astra take a closer look at one movement**. This allows the model to choose one instant anywhere inside the approved excerpt. The browser seeks the local recording, samples up to 18 more stills over at most two seconds and sends them with the same audio and context. This can use a second billable model request. The first request may be enough if the camera cannot see your hands.
