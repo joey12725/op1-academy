@@ -226,6 +226,18 @@ describe('Teacher and media', () => {
     })
     expect(visual({ screen: 'Pattern', hits: [{ step: 0, note: 53 }] })).toBeUndefined()
     expect(visual({ recipe: 'tape', step: 3 })).toEqual({ screen: 'Guide', recipe: 'tape', step: 3 })
+    const walkthrough = (nextScreens) =>
+      cleanResponse(
+        JSON.stringify({ reply: 'Turn orange.', visual: { screen: 'Finger' }, nextScreens }),
+        validateMedia(example),
+      )
+    expect(walkthrough([{ screen: 'Finger', mode: 'fill-in', html: 'untrusted' }]).nextScreens).toEqual([
+      { screen: 'Finger', mode: 'fill in' },
+    ])
+    expect(
+      walkthrough([{ screen: 'Finger' }, { screen: 'broken' }, { screen: 'Tape' }]).nextScreens,
+    ).toBeUndefined()
+    expect(walkthrough(Array(5).fill({ screen: 'Finger' })).nextScreens).toBeUndefined()
     expect(run(demo).action.phrase.hits[0].note).toBe(64)
     expect(
       run({ ...demo, phrase: { ...demo.phrase, hits: [{ note: 100, beat: 0, length: 1 }] } }).action,

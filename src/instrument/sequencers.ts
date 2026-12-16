@@ -131,6 +131,17 @@ export function fingerLayers(s: SeqState, held: number[]) {
     playing: s.direction === 1 ? chosen.slice(0, 1) : s.direction === 2 ? chosen.slice(-1) : chosen,
   }
 }
+// Once a performer takes a pattern, keep it on that side while its white
+// key is down. Releasing the earlier key must not teleport the second hand.
+export function seatFingerPlayers(previous: number[], chosen: number[]) {
+  const sides = [0, 1].map((i) => (chosen.includes(previous[i]) ? previous[i] : -1))
+  for (const bank of chosen.slice(-2))
+    if (!sides.includes(bank)) {
+      const empty = sides.indexOf(-1)
+      if (empty !== -1) sides[empty] = bank
+    }
+  return sides
+}
 export const seqBank = (s: SeqState) => s.steps[s.finger] ?? s.steps[0]
 export const seqLength = (s: SeqState) => (s.name === 'Endless' ? s.steps[0].length : s.size)
 export const seqDescriptions: Record<SeqName, string> = {
@@ -234,7 +245,7 @@ export function seqArrow(s: SeqState, d: number, shift: boolean, held: boolean) 
       if (last.gates) for (const note of last.notes) last.gates[note] = (last.gates[note] ?? 0.82) + 1
     } else if (grid.length < 128) grid.push(emptyStep())
     s.cursor = grid.length
-  } else if (s.name === 'Pattern' || s.name === 'Finger') s.cursor = mod(s.cursor + d, grid.length)
+  } else if (s.name === 'Pattern') s.cursor = mod(s.cursor + d, grid.length)
 }
 export function editSeq(s: SeqState, i: number, d: number, shift: boolean) {
   const grid = seqBank(s)

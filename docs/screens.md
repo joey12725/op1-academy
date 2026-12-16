@@ -4,6 +4,14 @@ Press the little monitor next to **Ask Astra**. You can do this in a lesson or J
 
 ![Finger in Fill in mode. The second drummer takes a turn before the first drummer returns.](images/finger.webp)
 
+## Walk through several screens
+
+Ask *“Show me a drum Finger walkthrough of Join, Replace, then Fill in, all at 90 BPM.”* Each step loops until you move on. **Play steps** starts from the beginning and moves forward after each demonstration. **Stay here** keeps the current screen looping. The speaker is opt-in for each step. Expand a screen, choose **Show on instrument**, and use the same step controls while watching the hands.
+
+To build a comparison locally, choose **Finger**, leave the mode on **Join** and click **Save step 1**. Set **Replace** and **Save step 2**. Switch to **Fill in** and click **Add to chat**. That last screen is included automatically. The small numbered chips remove saved steps. You can combine up to five screens. Adding a single hardware guide includes the rest of its steps and starts on the one you chose.
+
+The next ordinary question can include the selected step in the latest walkthrough and a description of neighboring screens. Asking *“What changes here when I release the first key?”* shares the demonstrated settings. To discuss what happened on your instrument, attach a take or use Compare my screen.
+
 ## Try the two drummers
 
 1. Choose **Drum** and **Fill in**. Press the speaker to hear the example from the beginning. Watch the white box and the miniature keyboard. When does the right drummer take over?
@@ -18,6 +26,8 @@ Press the little monitor next to **Ask Astra**. You can do this in a lesson or J
 | Join | Both patterns play | Release either to hear the remaining part |
 | Replace | The first continues, the second waits | Release the first to hand off to the second |
 | Fill in | The second takes over | Release the second to bring back the first |
+
+To **enter a synth note**, turn blue to choose a step. Tap an arrow to change the entry octave and hold Shift while pressing the note. Return to the original octave. This interpretation follows a [report from original OP-1 players](https://op-forums.com/t/finger-sequencer-plus-minus-numbers/7142) and the [Finger controls in the manual](https://teenage.engineering/guides/op-1/original/sequencers). Existing notes keep their pitches and the same white key selects the same pattern.
 
 ![Two white keys held together. In Fill in mode, the second drummer plays until you release the second key.](images/finger-study.webp)
 

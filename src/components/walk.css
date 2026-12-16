@@ -1,0 +1,123 @@
+.walk-nav {
+  margin: 0 0 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e4e6e4;
+  color: var(--ink);
+  container-type: inline-size;
+}
+.walk-nav > div,
+.walk-count,
+.walk-nav button,
+.walk-draft,
+.walk-draft > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.walk-nav button {
+  height: 28px;
+  min-width: 24px;
+  border-radius: 7px;
+  justify-content: center;
+  line-height: 1.2;
+  font-weight: 600;
+}
+.walk-nav button:hover:not(:disabled) {
+  background: #e6e7e4;
+}
+.walk-nav svg {
+  height: 15px;
+  width: 15px;
+  stroke-width: 2;
+}
+.walk-count {
+  flex: 1;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: #414449;
+}
+.walk-count > span {
+  white-space: nowrap;
+}
+.walk-run {
+  padding: 0 6px;
+}
+.walk-run[aria-pressed='true'] {
+  background: #fff0e6;
+  color: #9e390d;
+}
+.walk-buttons {
+  margin-top: 6px;
+}
+.walk-buttons button {
+  flex: 1;
+  background: #ecedea;
+  font-size: 12px;
+  padding: 0 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+.walk-buttons b {
+  font: 500 11px var(--mono);
+}
+.walk-buttons span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.walk-buttons button[aria-current='step'],
+.walk-buttons button[aria-current='step']:hover:not(:disabled) {
+  background: #1e2124;
+  color: white;
+}
+.walk-draft {
+  border-top: 1px solid #ebece9;
+  margin-top: 14px;
+  padding-top: 10px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.walk-draft > div {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+}
+.walk-draft .chip {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.walk-draft .chip svg {
+  width: 14px;
+}
+.walk-draft .setting-hint {
+  margin: 0;
+  flex: 1 0 150px;
+  font-size: 12px;
+}
+@container (max-width:264px) {
+  .walk-count {
+    font-size: 11px;
+  }
+  .walk-count .walk-run {
+    padding: 0 2px;
+    gap: 2px;
+  }
+  .walk-buttons span {
+    display: none;
+  }
+  .walk-nav button {
+    min-width: 20px;
+  }
+  .walk-buttons button {
+    padding: 0;
+  }
+}
+@container (max-width:190px) {
+  .walk-count .walk-run svg {
+    display: none;
+  }
+  .walk-count {
+    font-size: 10px;
+  }
+}

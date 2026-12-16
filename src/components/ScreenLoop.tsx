@@ -25,7 +25,7 @@ import { postScreen, useTutor, quietForMusic } from '../lib/teacher'
 import { followLfo } from '../instrument/followLfo'
 import { modulationState } from '../audio/targets'
 import { drawDisplay } from '../instrument/display'
-import { screenMovie, validVisual, type ScreenSpec, type Movie } from '../instrument/movie'
+import { screenMovie, type ScreenSpec, type Movie } from '../instrument/movie'
 import { screenGroups, encoderColors, playChoices } from '../instrument/displayProtocol.mjs'
 import { recipes, type RecipeId } from '../course/recipes'
 import { getBook } from '../lib/progress'
@@ -45,6 +45,8 @@ import { StepEditor } from './StepEditor'
 import { ModulationOptions } from './ModulationOptions'
 import { SequenceOptions } from './SequenceOptions'
 import { canEditSteps } from '../instrument/exampleDraft'
+import { WalkNav, WalkDraft, useWalk, type WalkControls } from './WalkControls'
+import type { Walkthrough } from '../instrument/walkthrough'
 import './screen-loop.css'
 
 function Sheet({
@@ -113,7 +115,9 @@ function Player({
   details = true,
   paired,
   pair,
+  walk,
 }: {
+  walk?: WalkControls
   movie: Movie
   head: Playhead
   expand?: () => void
@@ -123,6 +127,9 @@ function Player({
   pair?: (next: boolean) => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const navigation = useRef(walk)
+  navigation.current = walk
+  const plays = useRef(0)
   const secondCanvas = useRef<HTMLCanvasElement>(null)
   const panelText = useRef<HTMLDivElement>(null)
   const [inline, pairInline] = useState(false)
@@ -227,10 +234,18 @@ function Player({
     redraw.current = paint
     const loop = (now: number) => {
       if (!last || now - last >= 1000 / (large ? 45 : 30) - 1) {
+        const before = head.fraction
         const dt = last ? Math.min(100, now - last) : 0
         head.fraction =
           playback.current?.position() ?? mod(head.fraction + (dt * 0.001 * head.speed) / movie.duration, 1)
         last = now
+        const path = navigation.current
+        if (path?.through && before > head.fraction && ++plays.current * movie.duration >= 2.5) {
+          if (path.at + 1 < path.steps.length) path.move(path.at + 1, true)
+          else path.stop()
+          plays.current = 0
+        }
+        if (path) path.speed.current = head.speed
         paint()
       }
       raf = requestAnimationFrame(loop)
@@ -254,7 +269,10 @@ function Player({
     }
   }, [movie, playing, head, large, link])
   const change = (flag: boolean) => {
-    if (!flag) mute()
+    if (!flag) {
+      mute()
+      navigation.current?.stop()
+    }
     head.playing = flag
     play(flag)
   }
@@ -667,19 +685,41 @@ function Inspector({
   add,
   browse,
   head,
+  walk,
 }: {
+  walk?: WalkControls
   initial: ScreenSpec
   close: () => void
-  add?: (v: ScreenSpec) => void
+  add?: (v: ScreenSpec, next?: ScreenSpec[]) => void
   browse?: boolean
   head?: Playhead
 }) {
-  const [{ spec, goal }, changeView] = useState({ spec: initial, goal: false })
+  const [{ spec, goal, initialStep, run }, changeView] = useState({
+    spec: initial,
+    goal: false,
+    initialStep: initial,
+    run: walk?.tick,
+  })
+  if (initialStep !== initial || run !== walk?.tick)
+    changeView({ spec: initial, goal: false, initialStep: initial, run: walk?.tick })
+  const [draft, steps] = useState<ScreenSpec[]>([])
+  const saving =
+    draft.length > 0 && JSON.stringify(draft.at(-1)) !== JSON.stringify(spec)
+      ? [...draft, spec]
+      : draft.length
+        ? draft
+        : [spec]
   const change = (next: ScreenSpec, goal = false) => {
     // Editing a knob or its destination makes a new exercise. Do not
     // attach the old trace to a different parameter.
     const editTrace = spec.trace && next.trace === spec.trace && next !== spec
-    changeView({ spec: editTrace ? { ...next, trace: undefined } : next, goal })
+    walk?.stop()
+    changeView({
+      spec: editTrace ? { ...next, trace: undefined } : next,
+      goal,
+      initialStep: initial,
+      run: walk?.tick,
+    })
   }
   const [current] = useState(() => (browse ? screenSettings(machine) : undefined))
   const [recent] = useState(() => (browse ? recentTurn.example() : undefined))
@@ -831,11 +871,13 @@ function Inspector({
           {onRecent && recent && <div className="setting-hint">{recent.detail}</div>}
         </div>
       )}
+      {walk && <WalkNav walk={walk} />}
       <div className="screen-inspection">
         {showInstrument && <ScreenInstrument movie={movie} head={playhead} />}
         <div>
           <Player
-            key={JSON.stringify(spec)}
+            key={JSON.stringify(spec) + '-' + walk?.tick}
+            walk={walk}
             movie={movie}
             head={playhead}
             large
@@ -852,6 +894,7 @@ function Inspector({
         <button
           className="chip"
           onClick={() => {
+            walk?.stop()
             playhead.playing = false
             freeze('')
             compare(true)
@@ -888,7 +931,7 @@ function Inspector({
           <button
             className="btn small primary"
             onClick={() => {
-              add(spec)
+              add(saving[0], saving.slice(1))
               close()
             }}
           >
@@ -896,6 +939,7 @@ function Inspector({
           </button>
         )}
       </footer>
+      {add && browse && <WalkDraft draft={draft} set={steps} spec={spec} />}
       <div className="setting-hint">
         Local preview · only the settings and notes go into your next question.
       </div>
@@ -921,28 +965,44 @@ export function ScreenLoop({
   spec,
   add,
   guide = false,
+  owner,
 }: {
+  owner?: Walkthrough
   spec: ScreenSpec
-  add?: (v: ScreenSpec) => void
+  add?: (v: ScreenSpec, next?: ScreenSpec[]) => void
   guide?: boolean
 }) {
   const [expanded, expand] = useState(false)
-  const key = JSON.stringify(spec)
-  const scene = useMemo(() => {
-    const request = validVisual(JSON.parse(key))
-    return request ? screenMovie(request) : undefined
-  }, [key])
-  const head = useMemo(() => start(), [scene])
+  const { current, controls: walk } = useWalk(spec, owner)
+  const scene = useMemo(() => (current ? screenMovie(current) : undefined), [current])
+  const head = useMemo(
+    () =>
+      walk
+        ? { ...start(), ...(walk.through ? { playing: true, fraction: 0 } : {}), speed: walk.speed.current }
+        : start(),
+    [scene, walk?.tick],
+  )
+  const key = JSON.stringify(current) + '-' + walk?.tick
   if (!scene) return null
   return (
     <div className="inline-screen" role="group" aria-label={scene.title + ' animation'}>
       {expanded ? (
         <>
           <div className="display-in-use">Screen enlarged</div>
-          <Inspector initial={spec} close={() => expand(false)} add={add} head={head} />
+          <Inspector initial={current} close={() => expand(false)} add={add} head={head} walk={walk} />
         </>
       ) : (
-        <Player movie={scene} head={head} details={!guide} expand={() => expand(true)} />
+        <>
+          {walk && <WalkNav walk={walk} />}
+          <Player
+            key={key}
+            movie={scene}
+            head={head}
+            walk={walk}
+            details={!guide}
+            expand={() => expand(true)}
+          />
+        </>
       )}
     </div>
   )
@@ -1000,7 +1060,13 @@ export function DisplayActions() {
   )
 }
 
-export function ScreenPicker({ add, disabled }: { add: (v: ScreenSpec) => void; disabled: boolean }) {
+export function ScreenPicker({
+  add,
+  disabled,
+}: {
+  add: (v: ScreenSpec, next?: ScreenSpec[]) => void
+  disabled: boolean
+}) {
   const [open, set] = useState(false)
   const [first] = useState<ScreenSpec>({ screen: 'Finger' })
   return (

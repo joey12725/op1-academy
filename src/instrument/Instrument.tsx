@@ -137,8 +137,8 @@ export function sceneState(g: Guidance, hands: boolean, t: number, camera: typeo
     for (const key of demo.pressed) pressed.add(key)
   }
   const live: number[] = []
-  for (const n of m.keys.values()) {
-    const i = keyIndex(n - m.octave * 12)
+  for (const [id, n] of m.keys) {
+    const i = m.playingKeyIndex(id, n)
     pressed.add('n' + i)
     live.push(i)
     marks.set(i, { color: colorFor(n, m.kind), label: shortLabel(n, m.kind), active: true })

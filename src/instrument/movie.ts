@@ -216,6 +216,7 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
             .map((e) => e.key)
           selectFinger(s, notes.at(-1) === 55 ? 1 : 0)
           m.fingerTriggers = notes
+          m.fingerPlayers = key ? [key - 1, -1] : [notes.includes(53) ? 0 : -1, notes.includes(55) ? 1 : -1]
           m.fingerTick = beat * 4
           m.seqIndex = Math.floor(m.fingerTick) % s.size
           setKeys(m, notes)

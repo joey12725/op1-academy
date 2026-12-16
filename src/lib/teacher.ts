@@ -6,6 +6,7 @@ import { engine } from '../audio/engine'
 import { pcmRecorder } from '../audio/pcm'
 import { capture, captureError, makeRecorder, openInput, stopTracks, type Take } from '../audio/record'
 import { machine } from '../instrument/machine'
+import { recentDisplays, validNextScreens } from '../instrument/walkthrough'
 import { validVisual, type ScreenSpec } from '../instrument/movie'
 import { midi } from './midi'
 import { transport } from './transport'
@@ -63,6 +64,7 @@ export type ChatMessage = {
   tone?: string
   action?: Suggestion
   visual?: ScreenSpec
+  nextScreens?: ScreenSpec[]
   source?: string
   example?: { phrase: Phrase; bpm: number; change?: string }
   movement?: { take: string; start: number; end: number }
@@ -268,7 +270,7 @@ function setConversation(key: string, list: ChatMessage[]) {
   tutor({ messages })
   write('dialogue', messages)
 }
-export function postScreen(visual: ScreenSpec) {
+export function postScreen(visual: ScreenSpec, next?: ScreenSpec[]) {
   const key = threadKey(),
     state = useTutor.getState()
   const spec = validVisual(visual)
@@ -280,6 +282,7 @@ export function postScreen(visual: ScreenSpec) {
       text: '',
       source: spec.trace ? 'OP-1 · my dial turn' : 'OP-1 · local example',
       visual: spec,
+      nextScreens: validNextScreens(next),
     },
   ])
 }
@@ -461,11 +464,7 @@ export async function ask(
       // Preserve what Astra offered on previous turns. No recordings, frame
       // URLs or local IDs cross this boundary. A blind comparison is separate.
       trade: trade ? tradeRequest(trade, !!media?.audio) : undefined,
-      previousScreens: history
-        .slice(-8)
-        .map((v) => validVisual(v.visual))
-        .filter(Boolean)
-        .slice(-3),
+      ...recentDisplays(history),
       previousExamples: history
         .slice(-8)
         .flatMap<unknown>(({ role, action, example }) => {
@@ -500,6 +499,7 @@ export async function ask(
       turn?: TradeReply
       action?: Suggestion
       visual?: ScreenSpec
+      nextScreens?: ScreenSpec[]
       grounding: string
       references?: string[]
     }
@@ -592,6 +592,7 @@ export async function ask(
       tone: response.tone,
       action: response.action,
       visual: response.visual ? validVisual(response.visual) : screenFor(response.action),
+      nextScreens: response.visual ? validNextScreens(response.nextScreens) : undefined,
       source: response.grounding,
       movement,
       example,

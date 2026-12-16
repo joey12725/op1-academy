@@ -67,6 +67,8 @@ import {
   seqArrow,
   seqBank,
   selectFinger,
+  seatFingerPlayers,
+  fingerLayers,
   seqLabels,
   seqNames,
   seqTick,
@@ -220,6 +222,7 @@ class Machine {
   private nextAt = -1
   private lastNotes: number[] = []
   private fromInput = false
+  fingerPlayers: number[] = []
   get fingerTriggers() {
     return this.running ? this.lastNotes : []
   }
@@ -283,6 +286,17 @@ class Machine {
     return !!this.priorSequences[this.kind + this.seq.name]
   }
   private noteHeldForSeq = new Set<string>()
+  // Finger's unshifted keys select physical pattern slots. Its arrows affect
+  // the pitch of the next Shift entry, never that bank mapping.
+  private fingerInputs = new Map<string, number>()
+  playingKeyIndex(id: string, note: number) {
+    return keyIndex(this.fingerInputs.get(id) ?? note - this.octave * 12)
+  }
+  private sequenceTriggers() {
+    return [...this.keys]
+      .filter(([key]) => !this.noteHeldForSeq.has(key))
+      .map(([key, n]) => this.fingerInputs.get(key) ?? n)
+  }
   private lastTime?: Date
   private controlState = newController()
   private heldCC = new Set<string>()
@@ -861,7 +875,7 @@ class Machine {
       this.flash(d > 0 ? '+1 clock' : '−1 clock', 480)
     } else if (
       this.page === 'seq' &&
-      ['Endless', 'Finger', 'Pattern'].includes(this.seq.name) &&
+      ['Endless', 'Pattern'].includes(this.seq.name) &&
       (this.seq.name !== 'Endless' || this.shift)
     ) {
       if (this.seq.name === 'Pattern' && this.running && this.shift && !this.detached) {
@@ -1347,6 +1361,7 @@ class Machine {
     const actual = down ? clamp(note + (isMidi ? 0 : this.octave * 12), 0, 127) : this.keys.get(id)
     if (actual === undefined) return
     if (!down) {
+      this.fingerInputs.delete(id)
       midi.releaseLiveKey(id)
       if (this.virtualKeys.delete(id)) {
         this.keys.delete(id)
@@ -1410,16 +1425,22 @@ class Machine {
           seq.xy[1] = LOW + keyIndex(actual)
           seq.penLifted = true
         } else if (seq.name === 'Finger') {
-          const f = whites.indexOf(keyIndex(actual))
+          const f = whites.indexOf(keyIndex(note))
           if (f < 0) {
             this.keys.delete(id)
             this.flash('Trigger a white key')
             return
           }
+          this.fingerInputs.set(id, note)
           selectFinger(seq, f)
         }
         if (this.keys.size === 1 && this.running && seq.hold && seq.name !== 'Tombola') this.endSeq(false)
-        this.lastNotes = [...this.keys].filter(([key]) => !this.noteHeldForSeq.has(key)).map(([, n]) => n)
+        this.lastNotes = this.sequenceTriggers()
+        if (seq.name === 'Finger')
+          this.fingerPlayers = seatFingerPlayers(
+            this.fingerPlayers,
+            fingerLayers(seq, this.lastNotes).chosen,
+          )
         this.beginSeq()
       } else {
         if (!isMidi) midi.liveKey(id, actual, velocity, this.kind)
@@ -1434,13 +1455,14 @@ class Machine {
         this.emit()
         return
       }
-      const triggers = [...this.keys]
-        .filter(([key]) => !this.noteHeldForSeq.has(key))
-        .map(([, note]) => note)
+      const triggers = this.sequenceTriggers()
       if (!triggers.length && !seq.hold && seq.name !== 'Tombola') this.endSeq(false)
       if (triggers.length) {
         this.lastNotes = triggers
-        if (seq.name === 'Finger') selectFinger(seq, whites.indexOf(keyIndex(triggers.at(-1)!)))
+        if (seq.name === 'Finger') {
+          selectFinger(seq, whites.indexOf(keyIndex(triggers.at(-1)!)))
+          this.fingerPlayers = seatFingerPlayers(this.fingerPlayers, fingerLayers(seq, triggers).chosen)
+        }
       }
       this.events.forEach((fn) => fn(event))
     }
@@ -1517,6 +1539,7 @@ class Machine {
     this.sequenceTimer = undefined
     this.nextAt = -1
     this.displayTicks = []
+    this.fingerPlayers = []
     this.detached = false
     if (release) {
       this.seq.hold = false
@@ -1533,6 +1556,7 @@ class Machine {
     for (const id of this.held) this.release(id)
     this.shift = false
     this.noteHeldForSeq.clear()
+    this.fingerInputs.clear()
     this.emit()
   }
   panic() {
@@ -1576,6 +1600,8 @@ export type DisplayState = Pick<
   confirmed?: number[]
   detached?: boolean
   fingerTriggers?: number[]
+  fingerPlayers?: number[]
+  octave?: number
   fingerTick?: number
   settings: Pick<Settings, 'album' | 'input' | 'metronome' | 'mix' | 'clock' | 'tempo'>
 }

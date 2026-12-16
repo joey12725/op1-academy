@@ -246,3 +246,19 @@ export function readVisual(value, recipes = []) {
 function integer(x, min, max) {
   return Number.isInteger(x) && x >= min && x <= max
 }
+/** Up to four more bounded examples. Drop the chain on a malformed step
+ * rather than teaching a procedure with a missing action in the middle.
+ * @param {unknown} value
+ * @param {readonly string[]} recipes
+ * @returns {Visual[]|undefined}
+ */
+export function readNextScreens(value, recipes = []) {
+  if (!Array.isArray(value) || !value.length || value.length > 4) return
+  const steps = []
+  for (const item of value) {
+    const spec = readVisual(item, recipes)
+    if (!spec) return
+    steps.push(spec)
+  }
+  return steps
+}

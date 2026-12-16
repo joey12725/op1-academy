@@ -561,3 +561,56 @@ test('@portable take a returning dial gesture from the actual simulator into a q
   expect(move.values[0]).toBe(50)
   expect(requests[0]).not.toHaveProperty('audio')
 })
+test('@portable one chat walkthrough keeps the selected step in 3D and in the next question', async ({
+  ready: p,
+}) => {
+  const sent: {
+    context: { previousScreens: unknown[]; screenWalkthrough: { step: number; settings: unknown[] } }
+  }[] = []
+  await p.route('**/api/status', (r) =>
+    r.fulfill({ json: { teacher: true, audio: true, mode: 'api', model: 'test' } }),
+  )
+  await p.route('**/api/teacher', (r) => {
+    sent.push(r.request().postDataJSON())
+    return r.fulfill({
+      json: {
+        reply: 'Try joining now.',
+        visual: { screen: 'Finger', mode: 'join' },
+        nextScreens: [{ screen: 'Finger', mode: 'replace' }],
+      },
+    })
+  })
+  await p.reload()
+  await expect(p.locator('.teacher-name .online')).toBeVisible()
+  await btn(p, 'Show an OP-1 screen in chat').click()
+  const d = p.locator('dialog.display-sheet')
+  await btn(p, 'Save step 1').click()
+  await d.getByLabel('Play mode').selectOption('replace')
+  await btn(p, 'Save step 2').click()
+  await d.getByLabel('Play mode').selectOption('fill in')
+  await btn(p, 'Add to chat').click()
+  await btn(p, 'Next screen').click()
+  await btn(p, 'Enlarge Finger · Replace animation').click()
+  await btn(p, 'Show on instrument').click()
+  await btn(p, 'Next screen').click()
+  await expect(d.getByText('Finger · Fill in', { exact: true })).toBeVisible()
+  await expect(btn(p, 'Screen only')).toBeVisible()
+  await btn(p, 'Previous screen').click()
+  await btn(p, 'Close screen viewer').click()
+  await expect(p.locator('.walk-buttons button').nth(1)).toHaveAttribute('aria-current', 'step')
+  expect(sent.length).toBe(0)
+  const box = p.getByLabel('Ask Astra', { exact: true })
+  await box.fill('What happens in this step?')
+  await box.press('Enter')
+  await expect(p.getByText('Try joining now.')).toBeVisible()
+  expect(sent[0].context.previousScreens).toEqual([{ screen: 'Finger', mode: 'replace' }])
+  expect(sent[0].context.screenWalkthrough.step).toBe(2)
+  expect(sent[0].context.screenWalkthrough.settings).toHaveLength(3)
+  const last = p.locator('.inline-screen').last()
+  await expect(last.locator('.walk-nav')).toContainText('Step 1 of 2')
+  await last.getByRole('button', { name: 'Play steps' }).click()
+  await expect(last.locator('.walk-nav')).toContainText('Step 2 of 2', { timeout: 12000 })
+  await last.getByRole('button', { name: 'Pause screen loop' }).click()
+  await expect(last.getByRole('button', { name: 'Play steps' })).toBeVisible()
+  expect(sent.length).toBe(1)
+})

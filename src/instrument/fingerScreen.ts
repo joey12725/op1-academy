@@ -21,7 +21,8 @@ export function fingerDisplayState(m: DisplayState, demo?: TriggerDemo) {
   }
   const { chosen, playing } = fingerLayers(s, held)
   const active = clock >= 0 && (demo ? held.length > 0 : m.running)
-  return { selected, clock, chosen, playing: active ? playing : [], active }
+  const players = active && !demo && m.fingerPlayers?.length ? m.fingerPlayers : chosen
+  return { selected, clock, chosen, players, playing: active ? playing : [], active }
 }
 
 export function fingerPosition(s: SeqState, bank: number, clock: number) {
@@ -38,15 +39,15 @@ function pulse(s: SeqState, bank: number, clock: number) {
   const { step, phase, tick } = fingerPosition(s, bank, clock)
   const notes = s.steps[bank][step].notes
   const strike = notes.length ? Math.exp(-phase * 4.1) : 0
-  return { step, notes, strike, tick, phase }
+  const next = s.steps[bank][mod(step + 1, fingerTiming(s, bank).size)].notes
+  return { step, notes, strike, tick, phase, next }
 }
 type Pulse = ReturnType<typeof pulse>
 
 // Compact line drawings are built in two independent coordinate systems.
 // Every hand has a raised pose, a contact pose, and a recoil driven by the step.
 function drummer(c: Pen, p: Pulse | undefined, side: number) {
-  const low = p?.notes.includes(53),
-    full = p?.notes.includes(55)
+  const low = p?.notes.includes(53)
   const hit = p?.strike ?? 0
   const groove = p ? Math.cos(((p.tick + p.phase) * Math.PI) / 2) : 0
   c.save()
@@ -54,7 +55,7 @@ function drummer(c: Pen, p: Pulse | undefined, side: number) {
   c.rotate(side * 0.035 * groove)
   draw(
     c,
-    'M-12 37C-20 30 -13 21 -8 26M11 37C19 31 14 21 8 26M-10 34C-10 30 -7 25 -5 23C-2 18 2 18 5 23Q10 28 10 35C24 45 15 58 0 58C-15 58 -24 45 -10 34Z',
+    'M-13 37C-20 33 -15 22 -10 26M13 37C19 33 14 22 9 26M-11 35Q-10 32 -9 28L-5 24C-2 18 2 18 5 23Q9 26 11 35C25 46 15 58 0 58C-15 58 -25 46 -11 35Z',
     red,
     1.6,
     black,
@@ -70,21 +71,42 @@ function drummer(c: Pen, p: Pulse | undefined, side: number) {
   for (const k of [-1, 1]) {
     c.save()
     c.scale(k, 1)
-    draw(c, 'M22 115Q24 99 36 106L41 109L43 115M31 110L36 110M34 112H39M29 108V98L19 93', red, 1.4)
+    draw(
+      c,
+      'M20 111Q30 101 38 105L44 106Q48 107 43 109L40 109Q42 111 38 111L25 110M35 107L37 110M31 107L33 110M29 108V98L19 93',
+      red,
+      1.4,
+    )
     draw(c, 'M29 90Q22 85 10 90V116Q19 121 29 116ZM10 94Q21 91 29 94M25 94V116', red, 1.3, black)
     draw(c, 'M2 74Q9 69 18 72L19 85Q11 90 2 87ZM3 85Q9 81 18 83M5 73V76M15 72V76', red, 1.5, black)
     draw(c, 'M0 91V79H4M17 79H23M25 71V123L18 126M25 123L32 126', blue, 1.4)
     c.save()
     c.translate(25, k < 0 ? 65 : 78)
-    c.rotate(k < 0 ? 0.22 + 0.18 * hit : hit * -0.12)
+    c.rotate(k < 0 ? -0.27 - 0.18 * hit : hit * -0.12)
     if (k < 0) {
       draw(c, 'M-12 0A12 5 0 1 0 12 0A12 5 0 1 0 -12 0', red, 1.5, black)
-      draw(c, 'M-2 2V-2H2V2M0 1V10', blue)
+      draw(c, 'M-2 2V-2H2V2M0 1V16', blue)
     } else draw(c, 'M-9 1H8L1 -2ZM-10 4H10M0 -2V-8', red, 1.4, black)
     c.restore()
-    const tap = hit * (full || (p?.step ?? 0) % 2 === (k < 0 ? 0 : 1) ? 1 : 0.08)
-    c.translate(36 - 4 * tap, 30 + tap * (k < 0 ? 24 : 34))
-    c.rotate(0.62 - 2.76 * tap)
+    // Contact coincides with the step edge. Anticipate the next note and
+    // let the stick rebound, even when two adjacent sixteenths are played.
+    const strikes = (tick: number, notes: number[]) =>
+      notes.length > 0 && (notes.includes(55) || tick % 2 === (k < 0 ? 0 : 1))
+    const ease = (v: number) => {
+      const f = clamp(v)
+      return f * f * (3 - 2 * f)
+    }
+    const down = p && strikes(p.tick, p.notes) ? 1 - ease((p.phase - 0.06) / 0.55) : 0
+    const up = p && strikes(p.tick + 1, p.next) ? ease((p.phase - 0.62) / 0.38) : 0
+    const tap = down + up
+    const cymbal = (up ? p?.next : p?.notes)?.some((n) => n > 55)
+    const start = k < 0 ? -0.98 : -0.74
+    const finish = cymbal ? -2.7 : -2.1
+    c.translate(
+      37 - (cymbal ? 0 : 4) * tap,
+      (k < 0 ? 30 : 34) * (1 - tap) + tap * (cymbal ? (k < 0 ? 41 : 54) : 59),
+    )
+    c.rotate(start + (finish - start) * tap)
     draw(c, 'M-1 3L-1 -25Q0 -29 1 -25L1 3Z', white, 1.45, black)
     draw(
       c,
@@ -112,7 +134,7 @@ function drummer(c: Pen, p: Pulse | undefined, side: number) {
     }
 }
 
-function keyboardPlayer(c: Pen, p: Pulse | undefined, side: number, bank: number) {
+function keyboardPlayer(c: Pen, p: Pulse | undefined, side: number, octave: number) {
   const hit = p?.strike ?? 0
   const n = p?.notes[0] ?? 60
   const bob = p ? Math.sin((p.tick + p.phase) * Math.PI * 0.5) * 1.9 : 0
@@ -152,11 +174,14 @@ function keyboardPlayer(c: Pen, p: Pulse | undefined, side: number, bank: number
   }
   draw(c, 'M-47 109H47L44 125H-44Z', blue, 1.5, black)
   text(c, side === 1 ? 'A' : 'B', 0, 117, 8, red, 'center', 12, 1.6)
-  if (bank >= 7) text(c, '+1', side * 33, 117, 8, green, 'center')
+  if (octave && Math.sign(octave) === side)
+    text(c, (octave > 0 ? '+' : '') + octave, side * 33, 117, 8, octave > 0 ? green : red, 'center')
   for (const k of [-1, 1]) {
     c.save()
     c.scale(k, 1)
     if (!p) {
+      c.translate(1, k > 0 ? 15 : 10)
+      c.scale(0.98, 0.86)
       draw(
         c,
         'M27 84L27 70Q27 67 30 68L31 73L34 67V56Q36 52 38 56V65Q41 62 42 66Q45 65 45 69C50 68 48 80 44 83Q37 88 27 84ZM38 66V73M42 66V74M45 69V76M32 78L37 75',
@@ -169,7 +194,7 @@ function keyboardPlayer(c: Pen, p: Pulse | undefined, side: number, bank: number
       c.translate(clamp(22 + 0.45 * k * (n - 62), 13, 33), 90 + 6 * press + bob)
       draw(
         c,
-        'M-10 -1Q-9 -7 -4 -7H5Q10 -6 10 1V8Q8 10 6 8V1V10Q4 13 2 10V1V9Q0 11 -2 9V1V8Q-4 10 -6 8V1Q-13 5 -10 -1Z',
+        'M-9 -1Q-6 -6 0 -6Q9 -6 10 0V6Q8 9 6 6V1V7Q4 10 2 7V1V13Q0 16 -2 13V1L-8 4Q-12 4 -9 -1Z',
         red,
         1.5,
         black,
@@ -181,20 +206,23 @@ function keyboardPlayer(c: Pen, p: Pulse | undefined, side: number, bank: number
 
 export function drawFingerScreen(c: Pen, m: DisplayState, _now: number, demo?: TriggerDemo) {
   const s = m.seq
-  const { selected, chosen, playing, active, clock } = fingerDisplayState(m, demo)
+  const { selected, chosen, players, playing, active, clock } = fingerDisplayState(m, demo)
   const timing = fingerTiming(s, selected)
   const grid = s.steps[selected]
   const cursor = active && playing.includes(selected) ? fingerPosition(s, selected, clock).step : s.cursor
   for (const i of [0, 1]) {
-    const bank = chosen[i]
+    const bank = players[i]
     const performance = playing.includes(bank) ? pulse(s, bank, clock) : undefined
     c.save()
-    c.translate(i ? 258 : 62, 5)
+    if (m.kind === 'drum') c.translate(i ? 257 : 67, 12)
+    else c.translate(i ? 252 : 72, 10)
     if (m.kind === 'drum') drummer(c, performance, i ? -1 : 1)
-    else keyboardPlayer(c, performance, i ? -1 : 1, bank)
+    else keyboardPlayer(c, performance, i ? -1 : 1, m.octave ?? 0)
     c.restore()
   }
-  const left = 124,
+  c.save()
+  c.translate(0, 3.5)
+  const left = 123,
     top = 17,
     w = 9
   for (let j = 0; j < 32; j++) {
@@ -259,4 +287,5 @@ export function drawFingerScreen(c: Pen, m: DisplayState, _now: number, demo?: T
     box(c, 145, 140, 30, 13, red)
     text(c, 'HOLD', 160, 146.5, 8, red, 'center')
   }
+  c.restore()
 }

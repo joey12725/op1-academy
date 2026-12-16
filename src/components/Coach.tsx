@@ -416,7 +416,7 @@ export function Coach({
           <div key={i} className={'chat message-' + v.role}>
             {v.source && <div className="source">{v.source}</div>}
             {v.text && <p>{v.text}</p>}
-            {v.visual && <ScreenLoop spec={v.visual} add={busy ? undefined : postScreen} />}
+            {v.visual && <ScreenLoop owner={v} spec={v.visual} add={busy ? undefined : postScreen} />}
             {v.movement && cap.preview?.video && v.movement.take === cap.preview.meta.id && (
               <MovementReplay video={cap.preview.video} movement={v.movement} />
             )}
