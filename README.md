@@ -82,6 +82,10 @@ This is a teaching simulator of the original mini-USB model. The 3D body, graphi
 
 WebGL 2 enables the skinned hands. A playable top view is available without it. Camera feedback uses selected timestamped stills and audio. For a tricky hand change, opt in to one closer look and replay that movement in slow motion beside the feedback. The app cannot verify finger identity or infer a physical tape state from MIDI. USB transfers, device timing and account eligibility depend on real equipment and providers. See [verification and known differences](docs/testing.md) before relying on a workflow.
 
+### Optional Original OS lab
+
+From any expanded screen demonstration, choose **Original OS lab**. This experimental integration with [op1emu](https://github.com/op1emu/op1emu) can drive the 3D panel from a local guest. It requires your own compatible NAND image and matching OTP. A regular OP-1 disk backup will not work. Use **Test engine** to try the processor without device files. Read [what stays local and what is lost on close](docs/original-os.md) first. All teaching features run without the extra download.
+
 ## Develop and contribute
 
 ```sh

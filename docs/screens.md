@@ -96,3 +96,6 @@ The miniature screen and the playable instrument use the same drawing code. Each
 A demonstration shows a configuration or gesture. It cannot read the real instrument's OLED from USB MIDI. Use **Compare my screen** for a still, or record a short camera clip, inspect the selected frames and send it explicitly. Keep private material out of the frame.
 
 The [original OP-1 screen reference](https://teenage.engineering/guides/op-1/original/reference) and individual chapters informed these independent drawings. They use geometric lettering, distinct synth and modulation panels, moving machines, a sampler waveform and handling for Shift and the soft keys. There is no firmware or vendor artwork in the player. Timings, fonts, indicator positions, patch ranges, DSP and some gesture responses are approximations. The [verification notes](testing.md) distinguish browser checks from comparisons that require hardware.
+## Can I try this in my own firmware?
+
+An expanded demonstration also offers [Original OS lab](original-os.md). The optional processor emulator needs device-specific files. For a physical instrument, use **Compare my screen** with a photo instead.

@@ -33,7 +33,8 @@ export function flatModel(el: HTMLCanvasElement): Model {
       round(c, body.x, body.y + 0.13, body.w, body.h, 0.26, '#a4a6a8')
       c.restore()
       drawPlate(c)
-      drawDisplay(lcd, state.screenTime ?? t, state.preview ?? exampleScreen(state.example))
+      if (state.panel) lcd.drawImage(state.panel, 0, 0, screen.width, screen.height)
+      else drawDisplay(lcd, state.screenTime ?? t, state.preview ?? exampleScreen(state.example))
       c.drawImage(screen, 4.02, 0.025, 3.96, 1.95)
       for (const part of parts) {
         if (part.type === 'display') continue
@@ -72,8 +73,11 @@ export function flatModel(el: HTMLCanvasElement): Model {
           c,
           part,
           mark,
-          (knob ? machine.angles[+id[1]] : type === 'volume' ? machine.angles[4] : 0) +
-            (state.dial?.id === id ? state.dial.angle : 0),
+          (knob
+            ? (state.angles ?? machine.angles)[+id[1]]
+            : type === 'volume'
+              ? (state.angles ?? machine.angles)[4]
+              : 0) + (state.dial?.id === id ? state.dial.angle : 0),
         )
         c.restore()
       }

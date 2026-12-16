@@ -10,6 +10,7 @@
     "check": "tsc --noEmit",
     "format": "prettier --write src server tests scripts e2e playwright.config.ts vite.config.ts",
     "guide": "node scripts/cache-guide.mjs",
+    "emulator": "node scripts/install-emulator.mjs",
     "test:e2e": "npm run build && playwright test",
     "practice": "npm run build && npm start"
   },

@@ -7,6 +7,7 @@ import { generateKeyPair, SignJWT } from 'jose'
 const temp = mkdtempSync(join(tmpdir(), 'academy-test-'))
 vi.stubEnv('OP1_ACADEMY_HOME', temp)
 vi.stubEnv('OP1_ACADEMY_GUIDE', temp)
+vi.stubEnv('OP1_ACADEMY_EMULATOR', temp)
 const { createApp } = await import('../server/index.mjs')
 const { astra, changedConfig, endpoint, getConfig } = await import('../server/local.mjs')
 const { cleanResponse, prompt, readResponse, validateMedia, speak, teach, transcribe } =
@@ -54,6 +55,18 @@ const request = (path, body, headers = {}) =>
   })
 
 describe('Local service', () => {
+  it('requires an explicit install and exposes no route for guest files', async () => {
+    expect(await (await request('emulator')).json()).toMatchObject({ ready: false })
+    for (const name of ['nand.bin', 'otp.bin', 'bootrom.bin', 'op1emu-web.wasm']) {
+      expect((await fetch(url + '/runtime/op1/' + name)).status).toBe(404)
+    }
+    expect((await request('emulator', { install: true, file: 'nand.bin' })).status).toBe(400)
+    expect((await request('emulator', { install: false })).status).toBe(400)
+    expect(
+      (await request('emulator', { install: true }, { 'X-Academy': '', Origin: 'https://elsewhere.test' }))
+        .status,
+    ).toBe(403)
+  })
   it('accepts loopback HTTP and remote HTTPS without credentials embedded in the URL', () => {
     expect(endpoint('http://[::1]:8080/v1/')).toBe('http://[::1]:8080/v1')
     expect(endpoint('https://music.example/v1/')).toBe('https://music.example/v1')

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Camera,
+  Cpu,
   ChevronLeft,
   ChevronRight,
   Maximize2,
@@ -32,6 +33,7 @@ import { screenSettings } from '../instrument/screenSettings'
 import { machine, screenDials } from '../instrument/machine'
 import { clamp, mod } from '../lib/music'
 import { showRecipe, ui } from '../lib/ui'
+import { OriginalLab } from './OriginalLab'
 import { ScreenCompare } from './ScreenCompare'
 import { ScreenInstrument } from './ScreenInstrument'
 import { EntryPracticeBoard } from './EntryPracticeBoard'
@@ -679,6 +681,8 @@ function Inspector({
   const [current] = useState(() => (browse ? screenSettings(machine) : undefined))
   const [linked, showLinked] = useState(false)
   const [showInstrument, toggle] = useState(false)
+  const [original, emulate] = useState(false)
+  const [still, freeze] = useState('')
   const [comparing, compare] = useState(false)
   const [editing, edit] = useState(false)
   const [rehearsal, rehearse] = useState(false)
@@ -699,6 +703,22 @@ function Inspector({
     showRecipe(guide)
     if (movie.step) ui({ step: movie.step })
   }
+  if (original)
+    return (
+      <Sheet wide title="Original OS lab" close={() => emulate(false)}>
+        <OriginalLab
+          movie={movie}
+          back={() => emulate(false)}
+          freeze={(image) => {
+            freeze(image)
+            emulate(false)
+            compare(true)
+          }}
+        >
+          <Player movie={movie} head={playhead} large />
+        </OriginalLab>
+      </Sheet>
+    )
   if (comparing)
     return (
       <Sheet wide title={'Compare my screen · ' + movie.title} close={() => compare(false)}>
@@ -706,6 +726,7 @@ function Inspector({
           movie={movie}
           spec={spec}
           fraction={playhead.fraction}
+          initialCrop={still}
           back={() => compare(false)}
           finish={close}
         />
@@ -807,6 +828,7 @@ function Inspector({
           className="chip"
           onClick={() => {
             playhead.playing = false
+            freeze('')
             compare(true)
           }}
         >
@@ -852,6 +874,20 @@ function Inspector({
       <div className="setting-hint">
         Local preview · only the settings and notes go into your next question.
       </div>
+      <button
+        className="guest-link"
+        onClick={() => {
+          if (capture.busy) {
+            notify('Finish recording before opening the emulator.')
+            return
+          }
+          playhead.playing = false
+          emulate(true)
+        }}
+      >
+        <Cpu />
+        Original OS lab
+      </button>
     </Sheet>
   )
 }

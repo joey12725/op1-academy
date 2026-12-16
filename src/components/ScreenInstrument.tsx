@@ -9,6 +9,9 @@ import { useVisual } from '../instrument/preferences'
 
 export type PanelInteraction = {
   showHands?: boolean
+  live?: boolean
+  hold?: (id: string, down: boolean, source: string) => void
+  volume?: boolean
   pose: (hands: boolean, notes: boolean) => SceneState
   tap: (id: string) => void
   turn: (index: number, delta: number) => void
@@ -64,7 +67,7 @@ export function ScreenInstrument({
         lastFraction = head.fraction
         previous = settings.current
       }
-      if (t > settleUntil) return
+      if (!interaction?.live && t > settleUntil) return
       const pose = interaction
         ? interaction.pose(hands, notes)
         : movieActor(movie, head.fraction * movie.duration, hands, notes)
@@ -75,16 +78,34 @@ export function ScreenInstrument({
       const rect = surface.getBoundingClientRect()
       return model?.pick((x - rect.left) / rect.width, (y - rect.top) / rect.height)
     }
-    const drags = new Map<number, { at: number; index: number }>()
+    const drags = new Map<number, { at: number; index: number; moved: boolean }>()
+    const held = new Map<number, { key: string; release: NonNullable<PanelInteraction['hold']> }>()
+    const release = (id: number) => {
+      const active = held.get(id)
+      if (active) active.release(active.key, false, 'touch:' + id)
+      held.delete(id)
+    }
+    const releaseAll = () => {
+      drags.clear()
+      for (const id of held.keys()) release(id)
+    }
     const down = (event: PointerEvent) => {
       const board = settings.current.interaction
       if (!board || event.button !== 0) return
       const key = pick(event.clientX, event.clientY)
       if (!key) return
       event.preventDefault()
-      if (/^k[0-3]$/.test(key)) {
+      if (/^k[0-3]$/.test(key) || (board.volume && key === 'volume')) {
         surface.setPointerCapture(event.pointerId)
-        drags.set(event.pointerId, { at: event.clientX - event.clientY, index: Number(key[1]) })
+        drags.set(event.pointerId, {
+          at: event.clientX - event.clientY,
+          index: key === 'volume' ? 4 : Number(key[1]),
+          moved: false,
+        })
+      } else if (board.hold) {
+        surface.setPointerCapture(event.pointerId)
+        held.set(event.pointerId, { key, release: board.hold })
+        board.hold(key, true, 'touch:' + event.pointerId)
       } else board.tap(key)
     }
     const move = (event: PointerEvent) => {
@@ -98,21 +119,31 @@ export function ScreenInstrument({
       }
       const steps = Math.trunc((event.clientX - event.clientY - grip.at) / 10)
       if (steps) {
+        grip.moved = true
         board.turn(grip.index, steps)
         grip.at += steps * 10
       }
     }
-    const up = (event: PointerEvent) => drags.delete(event.pointerId)
+    const up = (event: PointerEvent) => {
+      release(event.pointerId)
+      const grip = drags.get(event.pointerId)
+      if (grip && !grip.moved && grip.index < 4 && event.type === 'pointerup')
+        settings.current.interaction?.tap('k' + grip.index)
+      drags.delete(event.pointerId)
+    }
     const wheel = (event: WheelEvent) => {
       const board = settings.current.interaction
       if (!board || !event.deltaY) return
       const key = pick(event.clientX, event.clientY)
-      if (!key || !/^k[0-3]$/.test(key)) return
+      if (!key || (!/^k[0-3]$/.test(key) && !(key === 'volume' && board.volume))) return
       event.preventDefault()
-      board.turn(Number(key[1]), -Math.sign(event.deltaY))
+      board.turn(key === 'volume' ? 4 : Number(key[1]), -Math.sign(event.deltaY))
     }
     surface.addEventListener('pointerdown', down)
     surface.addEventListener('pointermove', move)
+    surface.addEventListener('pointerup', up)
+    surface.addEventListener('pointercancel', up)
+    window.addEventListener('blur', releaseAll)
     surface.addEventListener('lostpointercapture', up)
     surface.addEventListener('wheel', wheel, { passive: false })
     const setup = async () => {
@@ -139,6 +170,10 @@ export function ScreenInstrument({
       stopped = true
       surface.removeEventListener('pointerdown', down)
       surface.removeEventListener('pointermove', move)
+      surface.removeEventListener('pointerup', up)
+      surface.removeEventListener('pointercancel', up)
+      window.removeEventListener('blur', releaseAll)
+      releaseAll()
       surface.removeEventListener('lostpointercapture', up)
       surface.removeEventListener('wheel', wheel)
       observer.disconnect()

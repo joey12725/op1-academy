@@ -280,18 +280,20 @@ export function ScreenCompare({
   movie,
   spec,
   fraction,
+  initialCrop = '',
   back,
   finish,
 }: {
   movie: Movie
   spec: ScreenSpec
   fraction: number
+  initialCrop?: string
   back: () => void
   finish: () => void
 }) {
   const [frame, setFrame] = useState<PanelFrame>()
   const [corners, setCorners] = useState<Corners>(rectangle())
-  const [crop, setCrop] = useState('')
+  const [crop, setCrop] = useState(initialCrop)
   const [slide, showSlide] = useState(false)
   const [split, setSplit] = useState(50)
   const [question, update] = useState('What looks different on my screen? Show me one change to try.')
@@ -357,7 +359,7 @@ export function ScreenCompare({
           Back to loop
         </button>
         <strong>
-          {!frame ? 'Choose a moment' : !crop ? 'Frame the display' : 'Compare the two screens'}
+          {crop ? 'Compare the two screens' : !frame ? 'Choose a moment' : 'Frame the display'}
         </strong>
         {frame && (
           <button className="chip" onClick={retake} disabled={sending}>
@@ -406,7 +408,7 @@ export function ScreenCompare({
             <div className="display-wipe">
               <div className="between">
                 <strong>Example</strong>
-                <strong>My crop</strong>
+                <strong>{frame ? 'My crop' : 'My session'}</strong>
               </div>
               <div className="wipe-images">
                 <img alt="My crop" src={crop} />
@@ -432,10 +434,10 @@ export function ScreenCompare({
               {crop ? (
                 <div className="display-proof">
                   <div className="between">
-                    <strong>My crop</strong>
-                    <span>Still photo</span>
+                    <strong>{frame ? 'My crop' : 'My session'}</strong>
+                    <span>{frame ? 'Still photo' : 'Emulator still'}</span>
                   </div>
-                  <img src={crop} alt="Photo crop to compare" />
+                  <img src={crop} alt={frame ? 'Photo crop to compare' : 'Emulator still to compare'} />
                   <span className="setting-hint">
                     Compare the symbols and dial values. A moving cursor may be in a different spot.
                   </span>
@@ -452,17 +454,19 @@ export function ScreenCompare({
                   <Eye />
                   {slide ? 'Side by side' : 'Slide to compare'}
                 </button>
-                <button
-                  className="chip"
-                  disabled={sending}
-                  onClick={() => {
-                    setCrop('')
-                    showSlide(false)
-                  }}
-                >
-                  <Crop />
-                  Adjust corners
-                </button>
+                {frame && (
+                  <button
+                    className="chip"
+                    disabled={sending}
+                    onClick={() => {
+                      setCrop('')
+                      showSlide(false)
+                    }}
+                  >
+                    <Crop />
+                    Adjust corners
+                  </button>
+                )}
                 {sourcePixels && sourcePixels < 160 && (
                   <span className="setting-hint">Small display. A closer photo may help.</span>
                 )}

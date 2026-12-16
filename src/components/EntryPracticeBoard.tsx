@@ -19,7 +19,8 @@ import { engine } from '../audio/engine'
 import { capture } from '../audio/record'
 import { sound, type Sound } from '../audio/sound'
 import { quietForMusic } from '../lib/teacher'
-import { inRange, label, LOW, shortcutKeys } from '../lib/music'
+import { inRange, label, LOW } from '../lib/music'
+import { panelShortcut } from '../instrument/panelKeys'
 import { ScreenInstrument } from './ScreenInstrument'
 import { NotePad } from './StepEditor'
 import './entry-practice.css'
@@ -47,15 +48,6 @@ function Replay({ result, player }: { result: ScreenSpec; player: PlayerFn }) {
       {player(movie, head)}
     </div>
   )
-}
-
-function shortcut(code: string) {
-  if (code === 'ShiftLeft' || code === 'ShiftRight') return 'shift'
-  if (code === 'ArrowRight') return 'right'
-  if (code === 'ArrowLeft') return 'left'
-  const name = code === 'Semicolon' ? ';' : code.replace(/^(Key|Digit)/, '')
-  const i = shortcutKeys.indexOf(name)
-  if (i !== -1) return 'n' + i
 }
 
 export function EntryPracticeBoard({ spec, close, edit, player }: Props) {
@@ -124,7 +116,7 @@ export function EntryPracticeBoard({ spec, close, edit, player }: Props) {
         if (e.type === 'keydown') input({ dial: 0, delta: e.code === 'BracketRight' ? 1 : -1 })
         return
       }
-      const key = shortcut(e.code)
+      const key = panelShortcut(e.code)
       if (!key) return
       e.stopPropagation()
       e.preventDefault()

@@ -22,6 +22,8 @@ import type { Gesture } from './fingering'
 
 export type SceneState = {
   preview?: DisplayState
+  panel?: HTMLCanvasElement
+  angles?: number[]
   // Keep touch targets fixed during rests and changes of grip.
   fixedFrame?: boolean
   screenTime?: number
@@ -274,7 +276,7 @@ function encoder(parent: T.Group, p: Part) {
   return {
     root,
     update(s: SceneState) {
-      root.rotation.y = -machine.angles[index] - (s.dial?.id === p.id ? s.dial.angle : 0)
+      root.rotation.y = -(s.angles ?? machine.angles)[index] - (s.dial?.id === p.id ? s.dial.angle : 0)
       root.position.y = s.pressed.has(p.id) ? -0.04 : 0
       ring.visible = s.lit.includes(p.id)
     },
@@ -422,7 +424,8 @@ export function createModel(
       if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio)
       project(state, dt)
       if (t - displayAt > 54 || lastRev !== machine.revision || !displayAt) {
-        drawDisplay(ctx, state.screenTime ?? t, state.preview ?? exampleScreen(state.example))
+        if (state.panel) ctx.drawImage(state.panel, 0, 0, ctx.canvas.width, ctx.canvas.height)
+        else drawDisplay(ctx, state.screenTime ?? t, state.preview ?? exampleScreen(state.example))
         tex.needsUpdate = true
         displayAt = t
         lastRev = machine.revision

@@ -30,3 +30,12 @@ registrations.json
 *.mp3
 *.mp4
 *.zip
+# Keep personal snapshots and optional engine assets outside the repository
+*.bin
+*.rom
+*.nand
+*.otp
+*.img
+*.ldr
+*.op1
+op1emu-web.*

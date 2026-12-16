@@ -1,3 +1,4 @@
+import { emulatorAsset, emulatorStatus, installEmulator } from './emulator.mjs'
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, resolve, join, sep } from 'node:path'
@@ -70,7 +71,12 @@ async function staticAsset(req, res, path) {
   } catch {
     throw missing()
   }
-  if (!['GET', 'HEAD'].includes(req.method) || !/^\/(?:(?:assets|hands)\/[\w.-]+|[\w.-]*)$/.test(name))
+  if (
+    !['GET', 'HEAD'].includes(req.method) ||
+    !/^\/(?:(?:assets|hands)\/[\w.-]+|op1\/(?:speaker\.js|core\.worker\.js|OP1EMU-LICENSE\.txt)|[\w.-]*)$/.test(
+      name,
+    )
+  )
     throw missing()
   const file = resolve(build, '.' + (name === '/' ? '/index.html' : name))
   const type = types[extname(file)]
@@ -122,6 +128,16 @@ export function createApp({ dev = false, providers = { teach, speak, transcribe 
     const url = new URL(raw, origin)
     if (url.origin !== origin) throw missing()
     const path = url.pathname
+    if (path.startsWith('/runtime/op1/')) {
+      if (method !== 'GET') throw missing()
+      const { bytes, type } = await emulatorAsset(path.slice('/runtime/op1/'.length))
+      return end(res, 200, bytes, type)
+    }
+    if (path === '/op1/core.worker.js')
+      res.setHeader(
+        'Content-Security-Policy',
+        `default-src 'none'; script-src ${origin}/runtime/op1/ 'wasm-unsafe-eval'; connect-src ${origin}/runtime/op1/; worker-src 'none'; base-uri 'none'; frame-ancestors 'none'`,
+      )
     if (path.startsWith('/auth/')) {
       if (method !== 'GET') throw missing()
       res.setHeader('Referrer-Policy', 'no-referrer')
@@ -161,6 +177,7 @@ export function createApp({ dev = false, providers = { teach, speak, transcribe 
     )
       throw new PublicError(403, 'This request must come from OP1 Academy.')
     if (method === 'GET') {
+      if (path === '/api/emulator') return json(res, await emulatorStatus())
       if (path === '/api/status') return json(res, status())
       if (path.startsWith('/api/guide/')) return json(res, { text: await localGuide(path.slice(11)) })
       if (path === '/api/guide-search') {
@@ -176,6 +193,12 @@ export function createApp({ dev = false, providers = { teach, speak, transcribe 
       throw missing()
     }
     if (method !== 'POST') throw missing()
+    if (path === '/api/emulator') {
+      const input = await data(req)
+      if (input?.install !== true || Object.keys(input).length !== 1)
+        throw new PublicError(400, 'Choose Install engine in Academy.')
+      return json(res, await installEmulator())
+    }
     if (path === '/api/settings') {
       const input = await data(req)
       if (input?.mode === 'chatgpt' && !accountStatus().hasAccount)
