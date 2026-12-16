@@ -1,0 +1,40 @@
+# Read an OP-1 screen with the teacher
+
+Press the little monitor next to **Ask Astra**. You can do this in a lesson or Jam, with or without an account. The picker opens on **Finger** in Drum mode.
+
+![Finger in Fill in mode. The second drummer takes a turn before the first drummer returns.](images/finger.webp)
+
+## Try the two drummers
+
+1. Choose **Drum** and **Fill in**. Press the speaker to hear the example from the beginning. Watch the white box and the miniature keyboard. When does the right drummer take over?
+2. Choose **Show on instrument**. Slow down to **0.5×** or **0.25×**. Pause, drag the time bar or nudge by a tenth of a second. **Notes** and **Hands** affect this example only.
+3. On the original OP-1, press **Drum**, hold **Shift** and press **Sequencer**. Turn blue to **Finger** and press **Sequencer** to confirm. While holding Shift, turn orange to **Fill in**. Use orange by itself to turn Hold off.
+4. Keep the first white key down. Add the second white key, then lift just that second finger. Listen for the return. The patterns stored on your hardware will probably sound different.
+5. Change one thing. Try the same gesture with **Join**. Then try **Replace** and release the *first* key while the second stays down. What did the second key do while you were holding both?
+6. Hide the picture and use a single fill in your own loop. Try a half-bar fill and a one-beat fill. Keep whichever makes the next downbeat feel better.
+
+| Finger setting | What happens as you press the second white key | Try this |
+| --- | --- | --- |
+| Join | Both patterns play | Release either to hear the remaining part |
+| Replace | The first continues, the second waits | Release the first to hand off to the second |
+| Fill in | The second takes over | Release the second to bring back the first |
+
+![Two white keys held together. In Fill in mode, the second drummer plays until you release the second key.](images/finger-study.webp)
+
+The same sequencer in Synth mode shows two keyboard players. The [original sequencer guide](https://teenage.engineering/guides/op-1/original/sequencers) covers the mode selector, pattern length, swing, Hold and note entry.
+
+## Get a picture into a question
+
+- **Start with a screen.** Choose any screen or hardware walkthrough. An enlarged example can show one setting, one encoder move or one step in a procedure. **Adjust the example** sets a target for each available encoder. Drag a slider to freeze the result, then restart the loop to see how to get there.
+- **Start with the virtual instrument.** While you have a patch, sequencer or mixer open, choose **Use virtual settings** in the picker. The app makes a separate demonstration. On Finger it moves the selected pattern and its neighbour to the first two white keys. On Sketch it copies your strokes. On Tape and the samplers it uses stand-in audio.
+- **Add to chat** puts a local example in the conversation. It stays there when you change a patch or erase a stroke. The next question can include up to three recent screen descriptions, including their settings and musical steps. A screen description contains no recorded audio, camera frames, URLs or patch files. To share a recording, use the attachment button and review the excerpt.
+- **Ask directly.** Try *“Show a 90 BPM Pattern with kick on beats 1 and 3 and snare on 2 and 4.”* Or *“Show the blue knob on the envelope. What changes when I turn it up?”* The teacher can offer a loop beside its explanation and a separate action you can choose to take.
+- **Try a walkthrough.** From the example, choose **Related guide**. Each step has its own loop. If you're stuck, go back one step and check which page and Shift state the example shows.
+
+## What the example is doing
+
+The miniature screen and the playable instrument use the same drawing code. Each chat example has its own state and clock. Playback never presses a hardware button, writes to the sequencer, arms a track, requests camera access or sends MIDI. A speaker button enables local audio on supported examples. Speech pauses during these previews. Closing, scrolling away or starting a take stops the sound. To open examples paused, enable reduced motion.
+
+A demonstration shows a configuration or gesture. It cannot read the real instrument's OLED from USB MIDI. To show the teacher the physical screen, use a camera clip, inspect the selected frames and send it explicitly. Keep private material out of the frame.
+
+The [original OP-1 screen reference](https://teenage.engineering/guides/op-1/original/reference) and individual chapters informed these independent drawings. They use geometric lettering, distinct synth and modulation panels, moving machines, a sampler waveform and handling for Shift and the soft keys. There is no firmware or vendor artwork in the player. Timings, fonts, indicator positions, patch ranges, DSP and some gesture responses are approximations. The [verification notes](testing.md) distinguish browser checks from comparisons that require hardware.

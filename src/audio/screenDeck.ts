@@ -1,0 +1,116 @@
+import { demoSource } from './arrange'
+import { gain, filter } from './sound'
+import { effect } from './effects'
+import { type Movie, screenMovie, tapeBeat } from '../instrument/movie'
+import { clamp, mod } from '../lib/music'
+import type { ScreenPlayback } from './screenPlayer'
+
+/** Render the miniature's four demo tracks only. Pulling audio from the
+ * live tape here would risk both feedback and leaking a private take. */
+export function demoTracks(movie: Movie, bpm: number, track: number) {
+  const stems = demoSource(bpm).stems
+  const rate = stems[0].rate
+  const seconds = movie.duration
+  const frames = Math.ceil(seconds * rate)
+  const quarter = 60 / bpm,
+    name = movie.title
+  const tracks = stems.map(() => new Float32Array(frames))
+  for (let i = 0; i < frames; i++) {
+    const t = i / rate,
+      beat = t / quarter
+    if (name === 'Break' && beat >= 3 && beat < 5) continue
+    const pos = tapeBeat(name, beat, true)
+    const index = Math.round(pos * quarter * rate)
+    let fade = Math.min(1, (i + 1) / 96, (frames - i) / 96)
+    if (name === 'Break') fade *= clamp(Math.min(Math.abs(beat - 3), Math.abs(beat - 5)) * quarter * 300)
+    if (name === 'Loop') fade *= clamp(Math.abs(beat - 4) * quarter * 300)
+    if (name === 'Chop' && beat >= 3 && beat < 5) {
+      const local = mod(beat - 3, 0.25)
+      fade *= clamp(Math.min(local, 0.25 - local) * quarter * 300)
+    }
+    for (let j = 0; j < 4; j++) {
+      if (name === 'Tape' && j === track && (beat < 2 || beat >= 7)) continue
+      tracks[j][i] = (stems[j].mono[index] ?? 0) * fade
+    }
+  }
+  return { tracks, rate }
+}
+
+export function playScreenDeck(
+  view: Movie,
+  c: AudioContext,
+  to: AudioNode,
+  speed: number,
+  fraction: number,
+): ScreenPlayback {
+  const movie = screenMovie(view.request!)
+  const initial = movie.sample(0).state
+  const { tracks, rate } = demoTracks(movie, initial.tempo, initial.tape.track)
+  const out = gain(c, to, 0.72)
+  const dynamics = c.createDynamicsCompressor()
+  dynamics.threshold.value = -9
+  dynamics.ratio.value = 7
+  dynamics.connect(out)
+  const balance = c.createStereoPanner()
+  balance.connect(dynamics)
+  const drive = gain(c, balance, 0.82)
+  const fx =
+    movie.title === 'Master effect'
+      ? effect(c, drive, initial.settings.mix.effect, initial.settings.mix.fx)
+      : undefined
+  const hi = filter(c, fx?.input ?? drive, 'highshelf', 5300),
+    mid = filter(c, hi, 'peaking', 1070),
+    lo = filter(c, mid, 'lowshelf', 220)
+  const channels = tracks.map((mono) => {
+    const clip = c.createBuffer(1, mono.length, rate)
+    clip.getChannelData(0).set(mono)
+    const source = c.createBufferSource()
+    source.buffer = clip
+    source.loop = true
+    source.loopEnd = movie.duration
+    source.playbackRate.value = speed
+    const pan = c.createStereoPanner()
+    pan.connect(lo)
+    const fader = gain(c, pan, 0.8)
+    source.connect(fader)
+    return { source, pan, fader }
+  })
+  const from = c.currentTime + 0.025
+  const position = () => mod(fraction + (Math.max(0, c.currentTime - from) * speed) / movie.duration, 1)
+  const ramp = (param: AudioParam, v: number) => param.setTargetAtTime(v, c.currentTime, 0.018)
+  const adjust = () => {
+    const {
+      tape: t,
+      settings: { mix: m },
+    } = movie.sample(position() * movie.duration).state
+    channels.forEach(({ pan, fader }, i) => {
+      ramp(pan.pan, t.pans[i])
+      ramp(fader.gain, t.volumes[i] / 100)
+    })
+    const [left, right, amount, release] = m.master
+    ramp(balance.pan, clamp((right - left) / 100, -1, 1))
+    ramp(drive.gain, ((left + right) / 200) * (1 + amount / 28))
+    ramp(dynamics.threshold, -9 - amount * 0.13)
+    ramp(dynamics.release, 0.03 + release / 360)
+    ;[lo, mid, hi].forEach((n, i) => ramp(n.gain, ((m.eq[i] - 50) * 0.3 * m.eq[3]) / 99))
+    fx?.change(m.fx)
+  }
+  adjust()
+  const timer = setInterval(adjust, 30)
+  for (const { source } of channels) source.start(from, fraction * movie.duration)
+  let done = false
+  return {
+    position,
+    stop() {
+      if (done) return
+      done = true
+      clearInterval(timer)
+      out.gain.setTargetAtTime(0, c.currentTime, 0.004)
+      channels.forEach(({ source }) => source.stop(c.currentTime + 0.03))
+      setTimeout(() => {
+        out.disconnect()
+        fx?.dispose()
+      }, 45)
+    },
+  }
+}

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { screenNames, readVisual } from '../src/instrument/displayProtocol.mjs'
 import { motionWindow } from '../src/lib/motion.mjs'
 import { chapters as guide, referenceFor } from './guide.mjs'
 import { access, accountStatus } from './session.mjs'
@@ -264,6 +265,11 @@ function instructions(req) {
     'Return only JSON with reply (a string), tone (one of ' +
       tones.join(', ') +
       '), and optional action. For a playing question include a helpful playable action. An action must be ONE of these forms:',
+    'For questions about a screen, control, sequencer, patch or physical procedure, ALWAYS include one inline looping visual beside reply, independent of action. It is a simulation, muted until they press its speaker button on supported screens (sequencers, synths, Tape playback, Mixer). Do not claim to have changed or seen their hardware. Choose one screen from ' +
+      screenNames.join(', ') +
+      '.',
+    'Example {"reply":"Hold the first white key, then add the next one. Which drummer moves when you lift the first key?","tone":"warmly","visual":{"screen":"Finger","voice":"drum","mode":"replace","bpm":86}}. Finger voice drum = two gorillas, synth = two keyboard players. With white key 1 held, add white key 2. Shift + orange selects the mode. "join" plays both together. "replace" keeps 1 playing, 2 waits until you release 1. "fill in" plays 2 immediately while 1 waits, lifting 2 brings 1 back. Choose the mode from which key is released, match visual.mode to your reply. For a bar, use {"screen":"Pattern","voice":"drum","swing":54,"length":16,"hits":[{"step":1,"note":53},{"step":5,"note":55}]}. Step numbers START AT 1, notes 53–76. Include every intended hit. Pattern holds 16, Finger and Endless here up to 32. The optional swing range is 50–75. Tape and Levels accept track 1–4.',
+    'To show how a setting changes, e.g. {"screen":"Envelope","turn":"blue","from":4,"values":[62,35,45,28]}. Engine, envelope, FX, LFO and mixer values are four 0–99 simulator readings ordered blue, green, white, orange. Optional turn chooses the one encoder to animate to its target. Do not invent exact hardware units. Match any numbers in your reply. For a button sequence, use visual {"recipe":"tape","step":4} with a 1-based step from hardwareGuide. previousScreens are examples the learner could see, never observations about the unit. Keep other questions conversational. No links, HTML or drawing code.',
     '{"type":"recipe","recipe":"pattern","label":"Walk through Pattern"} for one of ' +
       moves.join(', ') +
       '.',
@@ -400,6 +406,7 @@ export function cleanResponse(raw, req) {
     reply: result.reply.trim().slice(0, 3500),
     tone: tones.includes(result.tone) ? result.tone : 'warmly',
     action,
+    visual: readVisual(result.visual, moves),
     grounding,
   }
 }

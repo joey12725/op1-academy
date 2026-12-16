@@ -28,6 +28,10 @@ Try *“I like the first four bars. Where could I take something out so the next
 
 Audio reviews send a mono 24 kHz WAV of up to two minutes. The original stays local. A comparison includes one second of silence between the two excerpts. Camera review sends the selected time-stamped JPEGs with the sound, up to ten frames. Slow down the local video and use **Focus on this movement** for a short burst around a finger change. Uncheck frames to share only the audio and note context. The video stays in the browser. A hand can obscure a key, so treat posture suggestions as tentative.
 
+### Show a setting in chat
+
+Open the **monitor** beside the composer to see a loop, change a setting and add that example to the conversation. Astra can also answer with a screen demonstration. The browser draws these from a limited set of named screens, controls and notes. **Show on instrument** adds a synchronized view of the keys, knobs and hands. [Try the Finger exercise](screens.md) to hear how Join, Replace and Fill in differ.
+
 ### Trade two bars
 
 Use **Trade two bars** beside a take or with recent keys. Pick the starting bar. For an import, confirm the pulse and first beat, using tap tempo while you listen if needed. The app uses a four-beat bar and the tempo you choose. Key events retain their timing after the saved input offset is subtracted. The app builds a few one-change answers from those events, and Astra can pick one. When only audio is available, an answer is an interpretation of the sound. Recordings may contain backing.
@@ -54,7 +58,7 @@ For spoken replies, add an ElevenLabs key in Settings. Brian is the default male
 
 - Browser storage holds local progress, preferences, patches, takes, marks, conversations and working material. A video replay is temporary. Saving the take retains the audio and events. Export a backup before clearing site data.
 - The Node service keeps provider keys in `~/.config/op1-academy/providers.json` and account grants in `registrations.json` in the same directory. On Windows, `~` means the current user's home. Files are unencrypted, written with owner-only permissions where supported. The forms show whether a key exists without returning its value. Use Settings to clear keys and sign out. Check remote revocation in your provider account.
-- A regular teacher request can include your question, eight recent messages, current lesson or Jam state, timing, next goal, relevant keeper notes, selected take metadata and matching reference material. Audio and frames require an explicit send. Requests ask the Responses API to disable storage. Your provider sets its own access, retention, quota and billing policies. If you route through a proxy, check its logging policy too. Some proxies retain failed requests with their audio and images.
+- A regular teacher request can include your question, eight recent messages, up to three recent screen examples with numeric settings and notes or drawn strokes, current lesson or Jam state, timing, next goal, relevant keeper notes, selected take metadata and matching reference material. Audio and frames require an explicit send. Requests ask the Responses API to disable storage. Your provider sets its own access, retention, quota and billing policies. If you route through a proxy, check its logging policy too. Some proxies retain failed requests with their audio and images.
 - The library contacts YouTube when you load a player or open a link. Local guide downloads go directly to teenage engineering. No analytics or hosted Academy account is required.
 - The service binds to `127.0.0.1` and checks Host and web origins. It trusts local programs and users with access to the port. Run on a trusted computer. Do not expose the port through a public tunnel, shared proxy or remote development service. Avoid sharing configuration files, backups, traces or logs containing personal music.
 

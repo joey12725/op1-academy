@@ -67,6 +67,12 @@ export async function referenceFor(req, folder = guideFolder) {
   if (req.context?.trade || req.context?.comparison) return []
   const words = terms(req.question)
   if (!words.size) return []
+  // People often know the little players before they know the sequencer's name.
+  const finger =
+    /\b(monkeys?|gorillas?|finger sequencer|fill[- ]?in mode|both drummers|two drummers|keyboard players)\b/i.test(
+      req.question,
+    ) ||
+    (words.has('finger') && ['join', 'replace', 'fill', 'pattern', 'sequencer'].some((w) => words.has(w)))
   const chaptersWithText = await Promise.all(
     chapters.map(async (c) => [c, await cachedChapter(c.slug, folder)]),
   )
@@ -81,6 +87,8 @@ export async function referenceFor(req, folder = guideFolder) {
       let points = 0
       for (const w of words)
         points += (head.has(w) ? 4 : 0) + (title.has(w) ? 2 : 0) + (body.has(w) ? 1 : 0)
+      if (finger && v.slug === 'sequencers' && head.has('finger'))
+        points += head.has('functionality') ? 16 : 10
       if (points > 0 && v.slug === req.context?.hardwareGuide?.manual) points += 1
       return { ...v, points }
     })

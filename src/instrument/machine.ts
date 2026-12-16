@@ -7,7 +7,7 @@ import { wave } from '../audio/files'
 import { blendMemos, type Memo } from './memo'
 import { read, write } from '../lib/storage'
 import { midi } from '../lib/midi'
-import { clamp, keyIndex, noteName, whites, timeText, type Voice, type Phrase } from '../lib/music'
+import { clamp, LOW, keyIndex, noteName, whites, timeText, type Voice, type Phrase } from '../lib/music'
 import {
   boxVoice,
   defaultBank,
@@ -20,6 +20,7 @@ import {
   knobNames,
   patches,
   patchFor,
+  movePreset,
   playModes,
   type Engine,
   type Fx,
@@ -36,6 +37,7 @@ import {
   putStep,
   seqArrow,
   seqBank,
+  selectFinger,
   seqLabels,
   seqNames,
   seqTick,
@@ -89,7 +91,8 @@ type Page =
   | 'input'
   | 'signal'
   | 'erase'
-type MediaAction = 'sample' | 'audioInput' | 'album' | 'display' | 'connect' | 'files'
+type MediaAction =
+  'sample' | 'audioInput' | 'album' | 'playAlbum' | 'stopAlbum' | 'display' | 'connect' | 'files'
 export type PerformanceEvent = {
   duration?: number
   note: number
@@ -134,9 +137,21 @@ class Machine {
   angles = [-0.69, 0.78, 0.89, -0.07, -0.2]
   browser?: BrowserMenu
   message = ''
-  seqIndex = -1
+  // The scheduler queues notes ahead of the audio clock. Read the last
+  // audible tick so a hit, a live edit and the OLED cursor agree.
+  detached = false
+  private displayTicks: { step: number; number: number; at: number; seconds: number }[] = []
+  private get audibleTick() {
+    const now = engine.time
+    return this.displayTicks.findLast((t) => t.at <= now)
+  }
+  get seqIndex() {
+    return this.audibleTick?.step ?? -1
+  }
   angle = 0
   albumRecording = false
+  albumPlaying = false
+  albumPosition = 0
   tapeArmed = false
   inputEnabled = false
   inputFromTape?: 'tape' | 'mixer'
@@ -169,6 +184,13 @@ class Machine {
   private tickNo = 0
   private nextAt = -1
   private lastNotes: number[] = []
+  get fingerTriggers() {
+    return this.running ? this.lastNotes : []
+  }
+  get fingerTick() {
+    const tick = this.audibleTick
+    return tick ? tick.number + clamp((engine.time - tick.at) / tick.seconds, 0, 0.9999) : -1
+  }
   private sequenceTimer?: ReturnType<typeof setInterval>
   private nextClick = 0
   private nextClock = 0
@@ -184,6 +206,9 @@ class Machine {
   private memoChanged = false
   private priorPage: Page = 'synth'
   private erase = new Set<number>()
+  get confirmed() {
+    return [...this.erase]
+  }
   private recordHeld = false
   private helpHeld = false
   private oldReverse = false
@@ -225,6 +250,7 @@ class Machine {
     for (const kind of ['synth', 'drum'] as const)
       for (const s of Object.values(this.settings.sequences[kind])) {
         s.hold = false
+        if (s.name === 'Sketch') s.sketchDrum = kind === 'drum'
         s.balls = []
       }
   }
@@ -464,7 +490,12 @@ class Machine {
       this.priorSequences[this.kind + s.name] = structuredClone(s)
       write('previous-sequences', this.priorSequences)
     }
-    if (s.name === 'Finger') seqBank(s).forEach((v) => (v.notes = []))
+    if (s.name === 'Finger')
+      seqBank(s).forEach((v) => {
+        v.notes = []
+        v.length = 1
+        delete v.gates
+      })
     else this.settings.sequences[this.kind][s.name] = newSeq(s.name, this.kind)
     this.seq.on = true
     this.changed()
@@ -539,11 +570,15 @@ class Machine {
       return
     }
     if (this.page === 'album') {
-      if (tab === 0) this.onMedia?.('album')
-      if (tab === 1 || tab === 2) {
-        if (!this.albumRecording) this.settings.album = tab - 1
+      if (tab === 0 && !this.albumRecording) this.onMedia?.('album')
+      if (tab === 1 && !this.albumRecording) this.onMedia?.('playAlbum')
+      if (tab === 2) this.onMedia?.(this.albumRecording ? 'album' : 'stopAlbum')
+      if (tab === 3 && !this.albumRecording) {
+        this.onMedia?.('stopAlbum')
+        this.settings.album = 1 - this.settings.album
+        this.albumPosition = 0
+        this.changed()
       }
-      if (tab === 3 && this.albumRecording) this.onMedia?.('album')
       return
     }
     if (this.page === 'com') {
@@ -678,6 +713,10 @@ class Machine {
       ['Endless', 'Finger', 'Pattern'].includes(this.seq.name) &&
       (this.seq.name !== 'Endless' || this.shift)
     ) {
+      if (this.seq.name === 'Pattern' && this.running && this.shift && !this.detached) {
+        this.detached = true
+        if (this.seqIndex >= 0) this.seq.cursor = this.seqIndex
+      }
       seqArrow(this.seq, d, this.shift, this.noteHeldForSeq.size > 0)
     } else if (this.isTape || this.page === 'album') {
       const step = this.shift ? 240 / this.tempo : 1
@@ -859,7 +898,7 @@ class Machine {
           else this.playTape(this.recordHeld || this.tapeArmed)
           break
         case 'stop':
-          if (this.page === 'album' && this.albumRecording) this.onMedia?.('album')
+          if (this.page === 'album') this.onMedia?.(this.albumRecording ? 'album' : 'stopAlbum')
           this.stopTape()
           if (this.page === 'erase') this.page = 'tape'
           break
@@ -923,6 +962,9 @@ class Machine {
     if (this.isTape && /^s[1-8]/.test(id)) return tricks[Number(id[1]) - 1]
     if (/^t[1-4]/.test(id)) {
       const i = Number(id[1]) - 1
+      if (this.page === 'album') return ['Record album', 'Play album', 'Stop album', 'Switch album side'][i]
+      if (this.page === 'com') return ['OP-1 standalone', 'Controller', 'Disk', 'Options'][i]
+      if (this.page === 'erase') return 'Erase confirmation ' + (i + 1)
       return this.page === 'mixer'
         ? ['Levels / pan', 'EQ', 'Master effect', 'Master out'][i]
         : this.page === 'tape'
@@ -957,7 +999,9 @@ class Machine {
       m.volume = clamp(m.volume + d * 2, 0, 100)
       this.flash('Volume ' + m.volume, 750)
     } else if (this.browser) {
-      if (i === 0) this.browser.index = clamp(this.browser.index + d, 0, this.browser.items.length - 1)
+      if (this.browser.type === 'preset')
+        this.browser.index = movePreset(this.kind, this.browser.index, i, d)
+      else if (i === 0) this.browser.index = clamp(this.browser.index + d, 0, this.browser.items.length - 1)
     } else if (this.page === 'tempo') {
       if (i === 0 && s.clock !== 2) this.setBpm(s.tempo + d * (shift ? 0.1 : 1))
       if (i === 1) s.clock = clamp(s.clock + d, 0, 2)
@@ -1019,7 +1063,11 @@ class Machine {
     } else if (this.page === 'com') {
       if (shift && i < 2) midi.configure({ channel: clamp(midi.prefs.channel + d, 1, 16) })
     } else if (this.page === 'album') {
-      if (i === 0 && !this.albumRecording) s.album = clamp(s.album + d, 0, 1)
+      if (i === 0 && !this.albumRecording) {
+        this.onMedia?.('stopAlbum')
+        this.albumPosition = 0
+        s.album = clamp(s.album + d, 0, 1)
+      }
     } else if (this.page === this.kind) {
       if (this.tab === 0 && p.engine === 'Drum') {
         const sl = this.slice
@@ -1111,7 +1159,9 @@ class Machine {
       if (this.shift && seq.on && this.page === 'seq') {
         this.shiftUsed = true
         const live =
-          this.running && seq.name === 'Pattern' && this.seqIndex >= 0 ? this.seqIndex : undefined
+          this.running && !this.detached && seq.name === 'Pattern' && this.seqIndex >= 0
+            ? this.seqIndex
+            : undefined
         putStep(seq, actual, this.noteHeldForSeq.size > 0, live)
         this.noteHeldForSeq.add(id)
         if (!isMidi || midi.prefs.monitor) engine.play(id, actual, velocity)
@@ -1129,17 +1179,20 @@ class Machine {
               vy: 0.1,
               flash: 0,
             })
-        } else if (seq.name === 'Sketch' && this.page === 'seq') seq.xy[1] = actual
-        else if (seq.name === 'Finger') {
+        } else if (seq.name === 'Sketch' && this.page === 'seq') {
+          seq.xy[1] = LOW + keyIndex(actual)
+          seq.penLifted = true
+        } else if (seq.name === 'Finger') {
           const f = whites.indexOf(keyIndex(actual))
           if (f < 0) {
+            this.keys.delete(id)
             this.flash('Trigger a white key')
             return
           }
-          seq.finger = f
+          selectFinger(seq, f)
         }
         if (this.keys.size === 1 && this.running && seq.hold && seq.name !== 'Tombola') this.endSeq(false)
-        this.lastNotes = [...this.keys.values()]
+        this.lastNotes = [...this.keys].filter(([key]) => !this.noteHeldForSeq.has(key)).map(([, n]) => n)
         this.beginSeq()
       } else {
         if (!isMidi || midi.prefs.monitor) engine.play(id, actual, velocity)
@@ -1152,15 +1205,22 @@ class Machine {
         this.emit()
         return
       }
-      if (!this.keys.size && !seq.hold && seq.name !== 'Tombola') this.endSeq(false)
-      if (this.keys.size) this.lastNotes = [...this.keys.values()]
+      const triggers = [...this.keys]
+        .filter(([key]) => !this.noteHeldForSeq.has(key))
+        .map(([, note]) => note)
+      if (!triggers.length && !seq.hold && seq.name !== 'Tombola') this.endSeq(false)
+      if (triggers.length) {
+        this.lastNotes = triggers
+        if (seq.name === 'Finger') selectFinger(seq, whites.indexOf(keyIndex(triggers.at(-1)!)))
+      }
       this.events.forEach((fn) => fn(event))
     }
     this.emit()
   }
-  private sendSeq(n: number, when: number, length: number, v = 0.77) {
+  private sendSeq(n: number, when: number, length: number, v = 0.77, path?: number[]) {
     const id = 'seq:' + when + '-' + n
-    engine.play(id, n, v, when, length)
+    const voice = engine.play(id, n, v, when, length)
+    if (path?.length) voice.glide(path, length / path.length)
     const at = performance.now() + Math.max(0, when - engine.time) * 1000
     this.pulses.set(n, at + Math.max(110, length * 850))
     this.events.forEach((fn) =>
@@ -1170,9 +1230,23 @@ class Machine {
   private triggerSeq(when: number) {
     const s = this.seq,
       tick = seqTick(s, this.tickNo++, this.lastNotes)
-    this.seqIndex = tick.index
     const beat = 60 / this.tempo
-    tick.notes.forEach((n, i) => this.sendSeq(n, when, beat * (tick.gates[i] ?? tick.gate)))
+    this.displayTicks.push({
+      step: tick.index,
+      number: this.tickNo - 1,
+      at: when,
+      seconds: beat * tick.beats,
+    })
+    if (this.displayTicks.length > 24) this.displayTicks.shift()
+    tick.notes.forEach((n, i) =>
+      this.sendSeq(
+        n,
+        when + (tick.offsets?.[i] ?? 0) * beat,
+        beat * (tick.gates[i] ?? tick.gate),
+        0.77,
+        tick.pitchPaths?.[i],
+      ),
+    )
     this.emit()
     return beat * tick.beats
   }
@@ -1212,7 +1286,8 @@ class Machine {
     clearInterval(this.sequenceTimer)
     this.sequenceTimer = undefined
     this.nextAt = -1
-    this.seqIndex = -1
+    this.displayTicks = []
+    this.detached = false
     if (release) {
       this.seq.hold = false
       this.seq.balls = []
@@ -1263,6 +1338,12 @@ export type DisplayState = Pick<
   | 'time'
   | 'tip'
 > & {
+  albumPlaying?: boolean
+  albumPosition?: number
+  confirmed?: number[]
+  detached?: boolean
+  fingerTriggers?: number[]
+  fingerTick?: number
   settings: Pick<Settings, 'album' | 'input' | 'metronome' | 'mix' | 'clock' | 'tempo'>
 }
 export function screenDials(view: DisplayState): { labels: string[]; values: (string | number)[] } {
@@ -1275,6 +1356,11 @@ export function screenDials(view: DisplayState): { labels: string[]; values: (st
     labels: [...labels],
     values: values.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)),
   })
+  if (b?.type === 'preset')
+    return out(
+      ['Engine', 'Sound', '', 'Confirm'],
+      [patches[view.kind][b.index]?.engine ?? '', b.items[b.index], '', controls[b.button]],
+    )
   if (b) return out(['Choose', '', '', 'Confirm'], [b.items[b.index], '', '', controls[b.button]])
   if (view.page === 'seq')
     return out(seqLabels[view.seq.name][view.shift ? 1 : 0], seqValues(view.seq, view.shift))
@@ -1362,7 +1448,7 @@ export function screenDials(view: DisplayState): { labels: string[]; values: (st
       p.engine === 'Sampler'
         ? ['Reverse', 'Fine in', 'Fine out', 'Gain']
         : ['Pitch 2', 'Wave 2', 'Env 2', 'Cutoff'],
-      p.alt,
+      p.engine === 'Sampler' ? [p.alt[0] > 49 ? 'On' : 'Off', p.params[1], p.params[2], p.alt[3]] : p.alt,
     )
   return out(knobNames[p.engine], p.params)
 }

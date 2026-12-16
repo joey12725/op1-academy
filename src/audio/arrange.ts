@@ -196,14 +196,15 @@ export function matchLevel(a: Float32Array, b: Float32Array) {
   if (!lowest) return [1, 1]
   return [lowest / x, lowest / y]
 }
-export function demoSource(): LoopSource {
+export function demoSource(bpm = 80): LoopSource {
   const rate = renderRate,
-    seconds = 12,
+    beatSeconds = 60 / clamp(bpm, 35, 220),
+    seconds = 16 * beatSeconds,
     bars = 4
   const stems = ['Kick & snare', 'Hats', 'Low notes', 'Question'].map((name) => ({
     name,
     rate,
-    mono: new Float32Array(rate * seconds),
+    mono: new Float32Array(Math.ceil(rate * seconds)),
   }))
   let seed = 613
   const noise = () => {
@@ -211,7 +212,7 @@ export function demoSource(): LoopSource {
     return seed / 2147483648
   }
   const sound = (part: number, beat: number, duration: number, gen: (t: number) => number) => {
-    const at = Math.round(beat * 0.75 * rate)
+    const at = Math.round(beat * beatSeconds * rate)
     for (let i = 0; i < duration * rate && at + i < rate * seconds; i++)
       stems[part].mono[at + i] += gen(i / rate) * clamp((duration - i / rate) * 100)
   }

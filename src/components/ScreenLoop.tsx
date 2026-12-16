@@ -1,0 +1,638 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  MonitorPlay,
+  Pause,
+  Play,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react'
+import { playScreen, type ScreenPlayback } from '../audio/screenPlayer'
+import { engine } from '../audio/engine'
+import { capture } from '../audio/record'
+import { canHear } from '../instrument/screenScore'
+import { notify } from '../lib/ui'
+import { quietForMusic } from '../lib/teacher'
+import { drawDisplay } from '../instrument/display'
+import { screenMovie, validVisual, type ScreenSpec, type Movie } from '../instrument/movie'
+import { screenGroups, encoderColors, playChoices } from '../instrument/displayProtocol.mjs'
+import { recipes, type RecipeId } from '../course/recipes'
+import { getBook } from '../lib/progress'
+import { screenSettings } from '../instrument/screenSettings'
+import { machine, screenDials } from '../instrument/machine'
+import { clamp, mod } from '../lib/music'
+import { showRecipe, ui } from '../lib/ui'
+import { ScreenInstrument } from './ScreenInstrument'
+import './screen-loop.css'
+
+function Sheet({
+  title,
+  children,
+  close,
+  wide,
+}: {
+  title: string
+  children: ReactNode
+  close: () => void
+  wide?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = ref.current!
+    el.showModal()
+    return () => el.close()
+  }, [])
+  return createPortal(
+    <dialog
+      ref={ref}
+      className={'display-sheet' + (wide ? ' with-instrument' : '')}
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      <div>
+        <header className="between">
+          <h3>
+            <MonitorPlay />
+            {title}
+          </h3>
+          <button className="icon" aria-label="Close screen viewer" onClick={close}>
+            <X />
+          </button>
+        </header>
+        {children}
+      </div>
+    </dialog>,
+    document.body,
+  )
+}
+
+const reduced = () =>
+  getBook().preferences.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+type Playhead = { fraction: number; playing: boolean; speed: number }
+const start = (): Playhead => ({ fraction: reduced() ? 0.72 : 0, playing: !reduced(), speed: 1 })
+
+/** Keep frame updates out of React and the live instrument's store. Each
+ * clip owns a clock that is suspended when scrolled out of the chat. */
+function Player({
+  movie,
+  head,
+  expand,
+  large = false,
+  details = true,
+}: {
+  movie: Movie
+  head: Playhead
+  expand?: () => void
+  large?: boolean
+  details?: boolean
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const cue = useRef<HTMLSpanElement>(null)
+  const playbar = useRef<HTMLInputElement>(null)
+  const [playing, play] = useState(head.playing)
+  const [speed, rate] = useState(head.speed)
+  const [sound, enable] = useState(false)
+  const playback = useRef<ScreenPlayback | undefined>(undefined)
+  const mute = () => {
+    playback.current?.stop()
+    playback.current = undefined
+    enable(false)
+  }
+  const listen = () => {
+    if (capture.busy) {
+      notify('Finish recording before listening to this example.')
+      return
+    }
+    window.dispatchEvent(new Event('quiet-screen-loops'))
+    engine.start()
+    head.fraction = 0
+    change(true)
+    enable(true)
+  }
+  useEffect(() => {
+    if (!sound || !playing) return
+    quietForMusic('screen example', true)
+    const quiet = () => {
+      playback.current?.stop()
+      playback.current = undefined
+      enable(false)
+    }
+    const watch = () => {
+      if (document.hidden) quiet()
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.at(-1)?.isIntersecting) quiet()
+    })
+    observer.observe(canvas.current!)
+    const begin = () => {
+      playback.current?.stop()
+      try {
+        playback.current = playScreen(movie, speed, head.fraction)
+        if (!playback.current) {
+          quiet()
+          notify('This example has no notes.')
+        }
+      } catch {
+        quiet()
+        notify('Audio could not start. Try playing a key first.')
+      }
+    }
+    window.addEventListener('stop-players', quiet)
+    window.addEventListener('quiet-screen-loops', quiet)
+    document.addEventListener('visibilitychange', watch)
+    begin()
+    return () => {
+      observer.disconnect()
+      quietForMusic('screen example', false)
+      window.removeEventListener('stop-players', quiet)
+      window.removeEventListener('quiet-screen-loops', quiet)
+      document.removeEventListener('visibilitychange', watch)
+      playback.current?.stop()
+      playback.current = undefined
+    }
+  }, [sound, playing, movie, speed, head])
+  const redraw = useRef<() => void>(() => {})
+  useEffect(() => {
+    const element = canvas.current!,
+      ctx = element.getContext('2d', { alpha: false })
+    if (!ctx) return
+    let raf = 0,
+      last = 0,
+      near = false
+    const paint = () => {
+      const seconds = head.fraction * movie.duration
+      const frame = movie.sample(seconds)
+      drawDisplay(ctx, seconds * 1000, frame.state)
+      const label = cue.current!
+      if (label.textContent !== frame.cue) label.textContent = frame.cue
+      label.dataset.dial = String(frame.dial ?? '')
+      playbar.current!.value = String(Math.round(head.fraction * 1000))
+      playbar.current!.setAttribute(
+        'aria-valuetext',
+        seconds.toFixed(1) + ' seconds of ' + movie.duration.toFixed(1),
+      )
+    }
+    redraw.current = paint
+    const loop = (now: number) => {
+      if (!last || now - last >= 1000 / (large ? 45 : 30) - 1) {
+        const dt = last ? Math.min(100, now - last) : 0
+        head.fraction =
+          playback.current?.position() ?? mod(head.fraction + (dt * 0.001 * head.speed) / movie.duration, 1)
+        last = now
+        paint()
+      }
+      raf = requestAnimationFrame(loop)
+    }
+    const sync = () => {
+      cancelAnimationFrame(raf)
+      last = 0
+      if (near && !document.hidden && playing) raf = requestAnimationFrame(loop)
+    }
+    const observer = new IntersectionObserver((entries) => {
+      near = entries.at(-1)?.isIntersecting ?? false
+      sync()
+    })
+    observer.observe(element)
+    document.addEventListener('visibilitychange', sync)
+    paint()
+    return () => {
+      cancelAnimationFrame(raf)
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [movie, playing, head, large])
+  const change = (flag: boolean) => {
+    if (!flag) mute()
+    head.playing = flag
+    play(flag)
+  }
+  const jump = (fraction: number, keep = false) => {
+    if (!keep) change(false)
+    head.fraction = clamp(fraction, 0, 0.99999)
+    redraw.current()
+  }
+  return (
+    <div className={'screen-player' + (large ? ' expanded' : '')}>
+      <div className="display-heading">
+        <b>{movie.title}</b>
+        {expand && (
+          <button
+            title="Inspect screen"
+            aria-label={'Enlarge ' + movie.title + ' animation'}
+            onClick={expand}
+          >
+            <Maximize2 />
+          </button>
+        )}
+      </div>
+      <div className="oled-bezel">
+        <canvas
+          ref={canvas}
+          width={large ? 1280 : 640}
+          height={large ? 640 : 320}
+          role="img"
+          aria-label={movie.title + ' · simulated OP-1 display'}
+        />
+        <div className="screen-transport">
+          <button
+            title={playing ? 'Pause' : 'Play'}
+            aria-label={playing ? 'Pause screen loop' : 'Play screen loop'}
+            onClick={() => change(!playing)}
+          >
+            {playing ? <Pause /> : <Play />}
+          </button>
+          <button
+            title="Start again"
+            aria-label="Restart screen loop"
+            onClick={() => {
+              jump(0, true)
+              if (sound) {
+                playback.current?.stop()
+                playback.current = playScreen(movie, speed, 0)
+              }
+              change(true)
+            }}
+          >
+            <RotateCcw />
+          </button>
+          <input
+            ref={playbar}
+            type="range"
+            aria-label="Scrub screen loop"
+            min="0"
+            max="1000"
+            step="1"
+            defaultValue={Math.round(1000 * head.fraction)}
+            onInput={(e) => jump(e.currentTarget.valueAsNumber / 1000)}
+          />
+          {canHear(movie) && (
+            <button
+              aria-label={sound ? 'Mute screen example' : 'Hear screen example'}
+              aria-pressed={sound}
+              title={sound ? 'Mute example' : 'Hear this example from the start'}
+              onClick={sound ? mute : listen}
+            >
+              {sound ? <Volume2 /> : <VolumeX />}
+            </button>
+          )}
+          <button
+            className="loop-rate"
+            title="Change playback speed"
+            aria-label={'Animation speed ' + speed + '×'}
+            onClick={() => {
+              head.speed = speed === 1 ? 0.5 : speed === 0.5 ? 0.25 : 1
+              rate(head.speed)
+            }}
+          >
+            {speed}×
+          </button>
+        </div>
+      </div>
+      <div className="screen-status" aria-live="off">
+        <span ref={cue} />
+      </div>
+      {large && (
+        <div className="screen-jog">
+          <button className="chip" onClick={() => jump(mod(head.fraction - 0.1 / movie.duration, 1))}>
+            <ChevronLeft />
+            0.1 s
+          </button>
+          <button className="chip" onClick={() => jump(0.78)}>
+            Hold this setting
+          </button>
+          <button className="chip" onClick={() => jump(mod(head.fraction + 0.1 / movie.duration, 1))}>
+            0.1 s<ChevronRight />
+          </button>
+        </div>
+      )}
+      {details && <div className="setup-line">{movie.setup}</div>}
+    </div>
+  )
+}
+
+function Choices({
+  spec,
+  choose,
+}: {
+  spec: ScreenSpec
+  choose: (v: ScreenSpec, showGoal?: boolean) => void
+}) {
+  const scene = useMemo(() => screenMovie(spec), [spec])
+  const { state, dial = 0 } = scene.sample(scene.duration * 0.8)
+  const { labels, values: readings } = screenDials(state)
+  const modes = playChoices[spec.screen as keyof typeof playChoices]
+  const altControls = ['Drum', 'Sampler', 'D-Box', 'D-Synth', 'Tremolo', 'Value', 'Bender'].includes(
+    spec.screen,
+  )
+  const maxValue = (i: number) =>
+    spec.screen === 'Play mode' && i === 0
+      ? 3
+      : spec.screen === 'Drum' && i === 3 && !spec.shift
+        ? 2
+        : spec.shift && ['Tremolo', 'Value'].includes(spec.screen) && i === 3
+          ? 4
+          : 99
+  const slide = (i: number, n: number) => {
+    if (!scene.targets) return
+    const values = scene.targets.slice() as NonNullable<Movie['targets']>
+    values[i] = n
+    choose({ ...spec, values, turn: encoderColors[i], from: undefined }, true)
+  }
+  const isSequence = state.page === 'seq'
+  const knobs = scene.targets && !spec.recipe
+  const type = state.kind
+  const guide = spec.recipe ? recipes[spec.recipe as RecipeId] : undefined
+  const alt = spec.screen === 'Finger'
+  return (
+    <div className="display-options">
+      {guide && (
+        <label>
+          Guide step
+          <select value={scene.step! + 1} onChange={(e) => choose({ ...spec, step: +e.target.value })}>
+            {guide.moves.map((move, i) => (
+              <option key={i} value={i + 1}>
+                {i + 1}. {move.text.slice(0, 56)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {isSequence && !spec.recipe && (
+        <div className="row wrap">
+          {(['drum', 'synth'] as const).map((voice) => (
+            <button
+              key={voice}
+              className="chip"
+              aria-pressed={type === voice}
+              onClick={() => choose({ ...spec, voice, hits: voice === type ? spec.hits : undefined })}
+            >
+              {voice === 'drum' ? 'Drum' : 'Synth'}
+            </button>
+          ))}
+          {modes && (
+            <label>
+              Play mode
+              <select
+                value={spec.mode ?? modes[0]}
+                onChange={(e) => choose({ ...spec, mode: e.target.value })}
+              >
+                {modes.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {mode[0].toUpperCase() + mode.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {['Pattern', 'Finger', 'Endless'].includes(spec.screen) && (
+            <label>
+              Swing
+              <select
+                value={spec.swing ?? 50}
+                onChange={(e) => choose({ ...spec, swing: +e.target.value })}
+              >
+                {Array.from({ length: 26 }, (_, j) => (
+                  <option key={j} value={j + 50}>
+                    {j + 50}%
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+      {knobs && (
+        <div className="encoder-choices">
+          {labels.map(
+            (name, i) =>
+              name && (
+                <button
+                  key={i}
+                  className="chip"
+                  aria-pressed={dial === i}
+                  data-dial={i}
+                  onClick={() => choose({ ...spec, turn: encoderColors[i], from: undefined })}
+                >
+                  {name}
+                </button>
+              ),
+          )}
+          {altControls && (
+            <button
+              className="chip"
+              aria-pressed={!!spec.shift}
+              onClick={() => choose({ ...spec, shift: !spec.shift, values: undefined, from: undefined })}
+            >
+              Shift
+            </button>
+          )}
+        </div>
+      )}
+      {alt && (
+        <div className="setting-hint">
+          Hold Shift and turn orange to change how the second key comes in.
+        </div>
+      )}
+      {knobs && (
+        <details className="display-sliders">
+          <summary>Adjust the example</summary>
+          {labels.map(
+            (label, i) =>
+              label && (
+                <label data-dial={i} key={i}>
+                  <span>{label}</span>
+                  <input
+                    type="range"
+                    aria-label={encoderColors[i] + ' · ' + label}
+                    min="0"
+                    max={maxValue(i)}
+                    value={Math.min(scene.targets![i], maxValue(i))}
+                    onChange={(e) => slide(i, e.currentTarget.valueAsNumber)}
+                  />
+                  <output>{readings[i]}</output>
+                </label>
+              ),
+          )}
+          <div className="setting-hint">
+            Drag to hold the setting. Restart the loop to watch the change.
+          </div>
+        </details>
+      )}
+    </div>
+  )
+}
+
+function Inspector({
+  initial,
+  close,
+  add,
+  browse,
+  head,
+}: {
+  initial: ScreenSpec
+  close: () => void
+  add?: (v: ScreenSpec) => void
+  browse?: boolean
+  head?: Playhead
+}) {
+  const [{ spec, goal }, changeView] = useState({ spec: initial, goal: false })
+  const change = (spec: ScreenSpec, goal = false) => changeView({ spec, goal })
+  const [current] = useState(() => (browse ? screenSettings(machine) : undefined))
+  const [showInstrument, toggle] = useState(false)
+  const movie = useMemo(() => screenMovie(spec), [spec])
+  const playhead = useMemo(
+    () => (goal ? { fraction: 0.78, playing: false, speed: 1 } : spec === initial && head ? head : start()),
+    [initial, spec, head, goal],
+  )
+  const guide = movie.guide
+  const launch = () => {
+    close()
+    if (!guide) return
+    showRecipe(guide)
+    if (movie.step) ui({ step: movie.step })
+  }
+  return (
+    <Sheet wide={showInstrument} title={browse ? 'OP-1 screens' : 'Inspect screen'} close={close}>
+      {browse && (
+        <div className="screen-select">
+          <select
+            aria-label="Choose an OP-1 screen"
+            value={spec.recipe ? 'guide-' + spec.recipe : spec.screen}
+            onChange={(e) => {
+              const value = e.target.value
+              change(
+                value.startsWith('guide-')
+                  ? { screen: 'Guide', recipe: value.slice(6), step: 1 }
+                  : { screen: value },
+              )
+            }}
+          >
+            {Object.entries(screenGroups).map(([name, screens]) => (
+              <optgroup key={name} label={name}>
+                {screens.map((id) => (
+                  <option key={id} value={id}>
+                    {id}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+            <optgroup label="Hardware walkthroughs">
+              {Object.entries(recipes).map(([id, recipe]) => (
+                <option key={id} value={'guide-' + id}>
+                  {recipe.title}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+          {current && (
+            <button
+              className="chip"
+              title={'Preview ' + current.spec.screen + ' with your virtual settings'}
+              onClick={() => change(current.spec)}
+              aria-pressed={spec === current.spec}
+            >
+              Use virtual settings
+            </button>
+          )}
+          {spec === current?.spec && <div className="setting-hint">{current.detail}</div>}
+        </div>
+      )}
+      <div className="screen-inspection">
+        {showInstrument && <ScreenInstrument movie={movie} head={playhead} />}
+        <div>
+          <Player key={JSON.stringify(spec)} movie={movie} head={playhead} large />
+          <Choices spec={spec} choose={change} />
+        </div>
+      </div>
+      <footer className="between wrap">
+        <button className="chip" aria-pressed={showInstrument} onClick={() => toggle(!showInstrument)}>
+          {showInstrument ? 'Screen only' : 'Show on instrument'}
+        </button>
+        {guide && (
+          <button className="chip" onClick={launch}>
+            Related guide
+          </button>
+        )}
+        {add && (browse || spec !== initial) && (
+          <button
+            className="btn small primary"
+            onClick={() => {
+              add(spec)
+              close()
+            }}
+          >
+            Add to chat
+          </button>
+        )}
+      </footer>
+      <div className="setting-hint">
+        Local preview · only the settings and notes go into your next question.
+      </div>
+    </Sheet>
+  )
+}
+
+export function ScreenLoop({
+  spec,
+  add,
+  guide = false,
+}: {
+  spec: ScreenSpec
+  add?: (v: ScreenSpec) => void
+  guide?: boolean
+}) {
+  const [expanded, expand] = useState(false)
+  const key = JSON.stringify(spec)
+  const scene = useMemo(() => {
+    const request = validVisual(JSON.parse(key))
+    return request ? screenMovie(request) : undefined
+  }, [key])
+  const head = useMemo(() => start(), [scene])
+  if (!scene) return null
+  return (
+    <div className="inline-screen" role="group" aria-label={scene.title + ' animation'}>
+      {expanded ? (
+        <>
+          <div className="display-in-use">Screen enlarged</div>
+          <Inspector initial={spec} close={() => expand(false)} add={add} head={head} />
+        </>
+      ) : (
+        <Player movie={scene} head={head} details={!guide} expand={() => expand(true)} />
+      )}
+    </div>
+  )
+}
+
+export function ScreenPicker({ add, disabled }: { add: (v: ScreenSpec) => void; disabled: boolean }) {
+  const [open, set] = useState(false)
+  const [first] = useState<ScreenSpec>({ screen: 'Finger' })
+  return (
+    <>
+      <button
+        type="button"
+        className="icon"
+        aria-label="Show an OP-1 screen in chat"
+        title="OP-1 screen animations"
+        disabled={disabled}
+        onClick={() => set(true)}
+      >
+        <MonitorPlay />
+      </button>
+      {open && (
+        <Inspector initial={first} close={() => set(false)} browse add={disabled ? undefined : add} />
+      )}
+    </>
+  )
+}

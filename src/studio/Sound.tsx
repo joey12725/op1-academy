@@ -1,3 +1,4 @@
+import { SketchPad } from './SketchPad'
 import { Audition, engineTips, fxTips, lfoTips, ModulationControls } from './Listening'
 import { useEffect, useState } from 'react'
 import {
@@ -29,6 +30,8 @@ import { transport, useTransport } from '../lib/transport'
 import { stopSpeech } from '../lib/teacher'
 import {
   seqNames,
+  directions,
+  selectFinger,
   seqBank,
   fingerPerformance,
   seqDescriptions,
@@ -333,7 +336,7 @@ export function SequenceLab() {
     [4, 12].every((i) => bank[i]?.notes.includes(55))
   const hasSteps = !['Arpeggio', 'Tombola'].includes(s.name)
   const active = m.page === 'seq' && s.on
-  const showGrid = hasSteps && active
+  const showGrid = hasSteps && active && s.name !== 'Sketch'
   const isEndless = s.name === 'Endless'
   const run = m.running
   const page = Math.min(pg, Math.max(0, Math.ceil(bank.length / 16) - 1))
@@ -432,7 +435,7 @@ export function SequenceLab() {
                   <select
                     value={s.finger}
                     onChange={(e) => {
-                      s.finger = +e.target.value
+                      selectFinger(s, +e.target.value)
                       m.changed()
                     }}
                   >
@@ -464,6 +467,7 @@ export function SequenceLab() {
           </div>
           {s.name === 'Finger' && <FingerStudy />}
           <Encoders />
+          {s.name === 'Sketch' && <SketchPad />}
           {showGrid && (
             <>
               <div className="between wrap">
@@ -620,7 +624,7 @@ export function SequenceLab() {
                           (k.notes.map((n) => label(n, m.kind)).join(' and ') || 'rest')
                         }
                         className={
-                          (m.seqIndex === i || (!run && s.cursor === i) ? 'current ' : '') +
+                          (m.seqIndex === i || ((!run || m.detached) && s.cursor === i) ? 'current ' : '') +
                           (k.notes.length ? 'live ' : '') +
                           (foundation && cues && targets.includes(i) && !k.notes.includes(note)
                             ? 'suggested'
@@ -696,6 +700,32 @@ function FingerStudy() {
         Hold a white key for one bar. Release just before the next one. The first three white keys launch
         patterns 1, 2 and 3. Change the last hit in 3 and listen for the difference.
       </p>
+      <div role="group" className="row wrap" aria-label="Finger play mode">
+        {directions(m.seq).map((mode, i) => (
+          <button
+            key={mode}
+            className="chip"
+            disabled={!!triggers}
+            aria-pressed={m.seq.direction === i}
+            onClick={() => {
+              m.seq.direction = i
+              m.changed()
+            }}
+          >
+            {mode}
+          </button>
+        ))}
+      </div>
+      <p className="micro">
+        Shift + orange selects the play mode. Hold Z and add X.{' '}
+        {
+          [
+            'Both patterns sound together. Lift either key to leave one playing.',
+            'The second waits. Lift Z and pattern 2 takes over.',
+            'The second plays immediately. Lift X to hear pattern 1 return.',
+          ][m.seq.direction]
+        }
+      </p>
       <div className="finger-bars">
         {order.map((bank, i) => (
           <button
@@ -703,7 +733,7 @@ function FingerStudy() {
             aria-label={'Bar ' + (i + 1) + ' · edit pattern ' + (bank + 1)}
             disabled={t.live}
             onClick={() => {
-              m.seq.finger = bank
+              selectFinger(m.seq, bank)
               m.seq.cursor = 0
               m.emit()
             }}

@@ -1,0 +1,118 @@
+import type { SceneState } from './model'
+import type { Movie } from './movie'
+import { keyIndex, LOW, mod, noteName, clamp, whites, colorFor } from '../lib/music'
+import { demonstrate, liveHands } from './demonstration'
+import { recipes } from '../course/recipes'
+import type { Gesture } from './fingering'
+
+/** A pose is computed from the same timeline used by the inline OLED. No
+ * input event is synthesized and no button is sent to a real instrument. */
+export function movieActor(movie: Movie, seconds: number, hands: boolean, notes: boolean): SceneState {
+  const frame = movie.sample(seconds)
+  const m = frame.state
+  const pose: SceneState = {
+    preview: m,
+    screenTime: seconds * 1000,
+    gestures: [],
+    lit: [],
+    pressed: new Set(),
+    marks: new Map(),
+    pitch: 0.25,
+    yaw: 0,
+    zoom: 1,
+  }
+  const lit = pose.lit
+  let cues: Gesture[] = []
+  const press = (key: string, from: number, until: number, hand: 'L' | 'R' = 'R', finger = 2) => {
+    const touch = clamp(Math.min(1 + (seconds - from) / 0.13, 1 + (until - seconds) / 0.15))
+    const weight = clamp(Math.min(1 + (seconds - from) / 0.35, 1 + (until - seconds) / 0.35))
+    if (weight <= 0) return
+    lit.push(key)
+    if (touch > 0.8) pose.pressed.add(key)
+    cues.push({ key, finger, hand, touch, weight })
+  }
+  const p = seconds / movie.duration
+  const q = 60 / m.tempo
+  const dial = (i: number, direction = 1) => {
+    const key = 'k' + i
+    const progress = clamp((p - 0.09) / 0.51)
+    const angle = direction * (progress * progress * (3 - 2 * progress) - 0.5) * 1.04
+    const touch = clamp(Math.min(1 + (p - 0.09) * 15, 1 + (0.64 - p) * 8))
+    const weight = clamp(Math.min(1 + (p - 0.07) * 8, 1 + (0.72 - p) * 5))
+    lit.push(key)
+    if (m.shift) press('shift', 0, movie.duration * 0.77, 'L', 5)
+    for (const finger of [1, 2]) cues.push({ hand: 'R', key, finger, angle, weight, touch })
+    pose.dial = { id: key, angle }
+  }
+  if (movie.step !== undefined && movie.guide) {
+    const demo = demonstrate(recipes[movie.guide].moves[movie.step], seconds)
+    cues = demo.cues
+    pose.dial = demo.dial
+    pose.pressed = new Set(demo.pressed)
+    lit.push(...demo.lit)
+  } else if (m.browser) {
+    const key = m.browser.type === 'preset' ? 1 : 0
+    dial(key)
+  } else if (m.page === 'seq') {
+    const s = m.seq
+    if (s.name === 'Finger') {
+      const firstUntil = s.direction === 1 ? 5.5 * q : 8 * q
+      const nextUntil = s.direction === 1 ? 8 * q : 5.5 * q
+      press('n0', 0, firstUntil, 'L', 4)
+      press('n2', 3 * q, nextUntil, 'L', 3)
+      for (const [j, i] of whites.entries()) pose.marks.set(i, { label: String(j + 1), color: '#f7f7f5' })
+    } else if (s.name === 'Arpeggio') {
+      const indices = [...m.keys.values()].map(keyIndex)
+      cues = liveHands(indices)
+      indices.forEach((k) => {
+        lit.push('n' + k)
+        pose.pressed.add('n' + k)
+      })
+    } else if (s.name === 'Tombola') {
+      for (const [i, ball] of s.balls.entries()) press('n' + keyIndex(ball.note), i * 0.32, i * 0.32 + 0.22)
+    } else if (frame.dial !== undefined) dial(frame.dial)
+    else if (s.hold) dial(3)
+    else press('n7', 0, movie.duration)
+  } else if (m.page === 'tape') {
+    if (['Break', 'Reverse', 'Chop'].includes(movie.title))
+      press('s' + (4 + ['Break', 'Reverse', 'Chop'].indexOf(movie.title)), 3 * q, 5 * q)
+    else if (movie.title === 'Lift and drop') {
+      press('lift', 2 * q, 2.42 * q, 'L')
+      press('drop', 5 * q, 5.42 * q, 'L')
+    } else if (movie.title === 'Loop') press('s3', 0.1, 0.45)
+    else {
+      press('t' + (m.tape.track + 1), 0.1, 0.47, 'R')
+      press('rec', 1.72 * q, 6.95 * q, 'L', 3)
+      press('play', 2 * q, 2.6 * q, 'L', 2)
+    }
+  } else if (m.page === 'album') press('t1', 0, 0.5)
+  else if (m.page === 'signal') {
+    press('shift', 0, 0.8, 'L', 5)
+    press('mixer', 0.23, 0.64)
+  } else if (m.page === 'help') {
+    press('help', 0, movie.duration, 'L')
+    press('n' + keyIndex(m.current), 0, movie.duration)
+  } else if (m.page === 'com') press('t' + (m.tab + 1), 0, movie.duration)
+  else if (m.page === 'tools') dial(3)
+  else if (movie.title.endsWith(' off')) {
+    const key = m.tab === 2 ? 't3' : 't4'
+    press(key, 0.23 * movie.duration, 0.29 * movie.duration)
+    press(key, 0.8 * movie.duration, 0.86 * movie.duration)
+  } else if (frame.dial !== undefined) dial(frame.dial, frame.direction)
+  for (const key of pose.pressed)
+    if (/^n\d+$/.test(key)) {
+      const i = Number(key.slice(1))
+      pose.marks.set(i, { label: '', ...pose.marks.get(i), color: colorFor(LOW + i, m.kind), active: true })
+    }
+  if (notes)
+    for (let i = 0; i < 24; i++) {
+      const pitch = LOW + i
+      pose.marks.set(i, {
+        color: whites.includes(mod(i, 24)) ? '#f7f7f5' : '#24252a',
+        ...pose.marks.get(i),
+        label: noteName(pitch, false),
+      })
+    }
+  if (hands) pose.gestures = cues
+  return pose
+}

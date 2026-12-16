@@ -31,6 +31,14 @@ For a searchable personal copy of the [original instrument guide](https://teenag
 - **A question.** In a lesson or Jam, ask the teacher, attach a recording, or demonstrate with recent key presses. Review the material before you send. See [teacher setup and privacy](docs/teacher.md).
 - **A phrase that needs an answer.** Record a take, choose **Trade two bars**, then listen to your own bar and a variation. You get the last two bars. Try it locally or ask Astra for one change.
 
+## See what to press
+
+Open the **monitor** next to **Ask Astra**. Choose **Finger**, select **Fill in** and tap the speaker. Add the second white key while holding the first. Lift the second one to bring the first pattern back.
+
+![Animated Finger display with two drummers, pattern grid and keyboard](docs/images/finger.webp)
+
+Use **Show on instrument** to follow the keys and hands. Slow the loop down, scrub through it, adjust an encoder or choose **Use virtual settings**. **Add to chat** keeps a copy you can ask about. The [screen guide](docs/screens.md) includes a short listening exercise and explains what gets shared.
+
 ## Learn at your own pace
 
 A session suggests **3 minutes to warm up, 4 to follow a phrase, 11 to make something, 2 to compare and keep it**. The clock is a guide. Resume an old idea, skip ahead or just jam. Every lesson is open.

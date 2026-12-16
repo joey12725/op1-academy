@@ -33,6 +33,13 @@ Unit tests cover curriculum consistency, pitch and timing, finger exchanges, ges
 5. Check drift in each clock direction over a few bars. Record the OS version, browser, audio route and tempo with any discrepancy.
 6. Run a lesson without a network connection after initial setup. Then, if you have a provider, test a short synthetic phrase with a known answer. Use consenting participants and keep the camera pointed down at keys for gesture checks.
 
+## Check a screen example
+
+- Open the [screen picker](screens.md) with networking disabled. Try Finger in both voices and all three play modes. Scrub back through the transition. The drummer, pattern cursor, lit keys and hands should agree.
+- In Jam, use Sketch to draw two crossing strokes. Bring the settings into chat. Undo one stroke in Jam. The earlier example should still have both. Test with keyboard, pointer and touch where available.
+- On the original OP-1, compare a known two-pattern example at 50% and 60% swing. Check the release behavior, key markings and timing of the indicators. Note the OS build and starting page when documenting a difference.
+- Verify that an incoming example with unsupported controls or bad step data cannot execute code, access a device, modify the learner’s sequencer or erase a take. Example audio goes to the listening bus. Stop it before recording from an external microphone.
+
 ## Known differences
 
 - The simulator models the original OP-1 and its major modes. It does not execute firmware. DSP, envelope and filter curves, screen art, patch presets, radio, motion inputs and advanced sequencer behaviors are interpretations. Accessory, boot, storage and service functions are outside the virtual instrument.

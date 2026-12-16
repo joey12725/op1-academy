@@ -1,0 +1,687 @@
+import { setSketch, type InkPoint } from './sketch'
+import { recipes, type RecipeId } from '../course/recipes'
+import { clamp, label, mod, type Voice } from '../lib/music'
+import { demonstrate, span } from './demonstration'
+import { screenGroups, readVisual, encoderColors } from './displayProtocol.mjs'
+import { blankScreen, exampleScreen } from './exampleScreen'
+import { screenDials, controls, type DisplayState, type BrowserMenu } from './machine'
+import {
+  effects,
+  engines,
+  lfos,
+  playModes,
+  fxDefaults,
+  lfoDefaults,
+  patches,
+  patchFor,
+  type Quad,
+} from './patches'
+import { seqNames, emptyStep, moveBalls, seqTick, selectFinger, arpOrder, type SeqTick } from './sequencers'
+
+export type ScreenSpec = NonNullable<ReturnType<typeof readVisual>>
+export type ScreenFrame = { state: DisplayState; cue: string; dial?: number; direction?: number }
+export type Movie = {
+  title: string
+  setup: string
+  duration: number
+  guide?: RecipeId
+  step?: number
+  targets?: Quad
+  request?: ScreenSpec
+  pulses?: { at: number; event: SeqTick }[]
+  sample: (seconds: number) => ScreenFrame
+}
+type State = ReturnType<typeof blankScreen>
+const ids = Object.keys(recipes) as RecipeId[]
+export const validVisual = (value: unknown) => readVisual(value, ids)
+export const guideIds = ids
+const names = ['Blue', 'Green', 'White', 'Orange']
+const smooth = (v: number) => {
+  const p = clamp(v)
+  return p * p * (3 - 2 * p)
+}
+const pad = (v: number) => String(v).padStart(2, '0')
+const position = (i: number) => 'Step ' + pad(i + 1)
+const clean = (text: string) => text.replace(/\s+/g, ' ').trim()
+const inputNames = ['Mic', 'Line in', 'USB', 'Radio', 'Ear']
+const groups = screenGroups
+
+function guideMovie(id: RecipeId, step: number): Movie {
+  const recipe = recipes[id]
+  const index = clamp(step - 1, 0, recipe.moves.length - 1)
+  const move = recipe.moves[index]
+  const duration = move.grips.reduce((n, g) => n + span(g), 0)
+  return {
+    title: recipe.title,
+    setup: move.text,
+    duration,
+    guide: id,
+    step: index,
+    sample(seconds) {
+      const gesture = demonstrate(move, seconds)
+      const state = exampleScreen({ move, gesture, seconds })!
+      const cue = gesture.lit
+        .map(
+          (key) =>
+            controls[key] ?? (key.startsWith('n') ? label(53 + Number(key.slice(1)), state.kind) : key),
+        )
+        .join(move.grips[gesture.index].choice ? ' or ' : ' + ')
+      return { state, cue, dial: gesture.dial ? Number(gesture.dial.id[1]) : undefined }
+    },
+  }
+}
+
+function setKeys(m: State, notes: number[]) {
+  m.keys.clear()
+  notes.forEach((n, i) => m.keys.set(String(i), n))
+}
+function prepareSequence(v: ScreenSpec, m: State): Movie {
+  const s = m.seq
+  const quarter = 60 / m.tempo
+  s.on = true
+  m.page = 'seq'
+  m.running = true
+  s.hold = v.hold ?? ['Pattern', 'Sketch', 'Endless'].includes(s.name)
+  s.swing = v.swing ?? 50
+  const drum = m.kind === 'drum'
+  const name = s.name
+  const setup = (drum ? 'Drum' : 'Synth') + ' · Shift + Sequencer · blue to ' + name + ' · Sequencer'
+  const common = { setup, title: name, guide: name.toLowerCase() as RecipeId }
+  s.rate = v.rate ?? s.rate
+  s.pattern = v.rhythm ?? 0
+  s.rotation = v.rotation ?? 0
+  s.arpTrig = v.trigger ?? 0
+  s.arpType = v.arpType ?? 0
+  s.skip = !!v.skip
+  s.gate = v.gate ?? s.gate
+  const timed = (count: number, held: number[]) => {
+    const pulses: { at: number; event: SeqTick }[] = []
+    let duration = 0
+    do {
+      for (let i = 0; i < count; i++) {
+        const event = seqTick(s, i, held, () => mod(0.4 + i * 0.618, 1))
+        pulses.push({ at: duration, event })
+        duration += event.beats * quarter
+      }
+    } while (duration < 3)
+    const locate = (seconds: number) => {
+      const tick = Math.max(
+        0,
+        pulses.findLastIndex((p) => p.at <= seconds),
+      )
+      const { at, event } = pulses[tick]
+      m.fingerTick = tick + (seconds - at) / Math.max(0.001, event.beats * quarter)
+      m.seqIndex = event.index
+      return event
+    }
+    return { duration, pulses, locate }
+  }
+  if (name === 'Finger' || name === 'Pattern' || name === 'Endless') {
+    const endless = name === 'Endless'
+    const length = clamp(
+      v.length ?? (endless ? Math.max(4, ...(v.hits ?? []).map((h) => h.step)) : 16),
+      1,
+      name === 'Pattern' ? 16 : endless ? 128 : 32,
+    )
+    s.size = length
+    if (name === 'Pattern') s.start = clamp((v.start ?? 1) - 1, 0, 16 - length)
+    s.direction =
+      name === 'Finger'
+        ? v.mode === 'replace'
+          ? 1
+          : v.mode === 'fill in'
+            ? 2
+            : 0
+        : v.mode === 'reverse'
+          ? 1
+          : ['random', 'cycle'].includes(v.mode ?? '')
+            ? 2
+            : 0
+    if (endless)
+      s.steps[0] = Array.from({ length }, (_, i) => ({ ...emptyStep(), length: v.lengths?.[i] ?? 1 }))
+    const defaultHits = drum
+      ? [53, 61, 55, 61, 53, 61, 55, 61]
+      : endless
+        ? [60, 64, 67, 0]
+        : [60, 64, 67, 64, 60, 62, 64, 0]
+    if (v.hits || name !== 'Finger') {
+      const source = v.hits ?? defaultHits.map((note, j) => ({ note, step: 1 + j * (endless ? 1 : 2) }))
+      s.steps[0].forEach((step) => {
+        step.notes = []
+      })
+      for (const { note, step } of source)
+        if (note && s.steps[0][step - 1] && !s.steps[0][step - 1].notes.includes(note))
+          s.steps[0][step - 1].notes.push(note)
+    }
+    if (name === 'Finger') {
+      // Keep this demonstration repeatable when the timeline is scrubbed backwards.
+      s.fingerSettings = {
+        0: { size: length, swing: s.swing },
+        1: { size: v.second?.length ?? 16, swing: v.second?.swing ?? 50 },
+      }
+      if (v.second) {
+        s.steps[1].forEach((step) => {
+          step.notes = []
+        })
+        for (const { step, note } of v.second.hits)
+          if (!s.steps[1][step - 1].notes.includes(note)) s.steps[1][step - 1].notes.push(note)
+      }
+      const mode = ['Join', 'Replace', 'Fill in'][s.direction]
+      return {
+        ...common,
+        setup: setup + ' · Shift + orange to ' + mode,
+        title: 'Finger · ' + mode,
+        duration: quarter * 8,
+        sample(seconds) {
+          const beat = seconds / quarter,
+            first = beat < 3,
+            second = beat >= 3 && beat < 5.5
+          const notes = first ? [53] : second ? [53, 55] : s.direction === 1 ? [55] : [53]
+          selectFinger(s, notes.at(-1) === 55 ? 1 : 0)
+          m.fingerTriggers = notes
+          m.fingerTick = beat * 4
+          m.seqIndex = Math.floor(m.fingerTick) % s.size
+          setKeys(m, notes)
+          const cue = first
+            ? 'Hold the first white key'
+            : second
+              ? [
+                  'Add the second key · both play',
+                  'Add the second key · it waits',
+                  'Add the second key · fill plays',
+                ][s.direction]
+              : [
+                  'Lift the second · first plays alone',
+                  'Lift the first · second takes over',
+                  'Lift the second · first returns',
+                ][s.direction]
+          return { state: m, cue }
+        },
+      }
+    }
+    const count = s.direction === 2 && !endless ? Math.max(1, 2 * length - 2) : length
+    const { duration, pulses, locate } = timed(count, [60])
+    return {
+      ...common,
+      duration,
+      pulses,
+      sample(seconds) {
+        const event = locate(seconds)
+        const index = (s.cursor = event.index)
+        setKeys(m, event.notes)
+        return {
+          state: m,
+          cue:
+            position(index) +
+            ' · ' +
+            (event.notes.length ? event.notes.map((n) => label(n, m.kind)).join(' + ') : 'Rest'),
+        }
+      },
+    }
+  }
+  if (name === 'Arpeggio') {
+    const notes = [...new Set(v.hits?.map((h) => h.note) ?? [60, 64, 67])].slice(0, 8)
+    if (!notes.length) notes.push(60)
+    setKeys(m, notes)
+    const { duration, pulses, locate } = timed(
+      Math.min(64, Math.max(8, arpOrder(notes, s).length * 2)),
+      notes,
+    )
+    return {
+      ...common,
+      duration,
+      pulses,
+      sample(seconds) {
+        const { notes: now } = locate(seconds)
+        return {
+          state: m,
+          cue:
+            'Hold ' +
+            notes.map((n) => label(n, m.kind)).join(' + ') +
+            ' · ' +
+            (now.length ? label(now[0], m.kind, true) : 'Rest'),
+        }
+      },
+    }
+  }
+  if (name === 'Sketch') {
+    s.grid = v.grid ?? true
+    s.rate = v.rate ?? 3
+    const ink: InkPoint[] =
+      v.ink ??
+      Array.from({ length: 63 }, (_, i): InkPoint => [
+        i,
+        i < 14
+          ? 61 + Math.round(11 * (i / 14) ** 2)
+          : i < 26
+            ? 58 + Math.min(i - 14, 4)
+            : i < 35
+              ? 60 + Math.max(0, i - 29)
+              : i < 52
+                ? 62
+                : 57 + (i - 54) * 0.83,
+        i === 0 || i === 42 || i === 55 ? 1 : 0,
+      ]).filter(([x]) => x < 35 || (x >= 42 && x < 51) || x >= 55)
+    if (!v.ink) ink.splice(14, 0, [13, 57, 0])
+    const lead = 3.6
+    const period = quarter / 2 ** s.rate
+    const duration = lead + period * 64
+    let seen = -1
+    return {
+      ...common,
+      duration,
+      sample(seconds) {
+        const count = Math.min(ink.length, 1 + Math.floor((seconds / lead) * ink.length))
+        const point = ink[count - 1],
+          prior = ink[count - 2]
+        if (count !== seen) {
+          setSketch(s, ink.slice(0, count))
+          seen = count
+        }
+        const play = seconds >= lead
+        const pick = point?.[2] && prior ? 2 : point?.[1] === prior?.[1] ? 0 : 1
+        m.fingerTick = play ? (seconds - lead) / period : -1
+        m.seqIndex = Math.floor(m.fingerTick) % 64
+        s.hold = play
+        m.shift = play
+        return {
+          state: m,
+          cue: play
+            ? 'Shift + orange · play the line'
+            : pick === 2
+              ? 'White · move without drawing'
+              : 'Blue and green · draw the pitches',
+          dial: play ? 3 : pick,
+        }
+      },
+    }
+  }
+  // A deterministic simulation with the same collisions as the instrument.
+  const notes = v.hits?.map((h) => h.note).slice(0, 7) ?? [60, 64, 67]
+  if (v.values) s.physics = [...v.values]
+  let frame = 0
+  return {
+    ...common,
+    duration: 6,
+    sample(seconds) {
+      const target = Math.floor(seconds * 100) + 1
+      if (frame > target) {
+        frame = 0
+        s.balls = []
+        m.angle = 0
+      }
+      while (frame < target) {
+        if (frame % 32 === 0 && frame / 32 < notes.length) {
+          const j = frame / 32
+          s.balls.push({
+            note: notes[j],
+            x: 0.15 * Math.sin(j),
+            y: -0.45,
+            vx: 1.15 * Math.cos(j * 2),
+            vy: 0.08,
+            flash: 0,
+          })
+        }
+        m.angle = moveBalls(s, m.angle, 0.01, () => {})
+        frame++
+      }
+      return {
+        state: m,
+        cue: seconds < 1 ? 'Play a few notes into the tumbler' : 'Each impact triggers its note',
+      }
+    },
+  }
+}
+
+// Tape travel in beats, independent of drawing refresh and playback rate.
+// Break freezes free tape. Chop repeats the audio under a moving playhead.
+export function tapeBeat(title: string, beat: number, monitor = false) {
+  if (title === 'Loop') return 4 + mod(beat, 4)
+  if (title === 'Break') return beat < 3 ? beat : beat < 5 ? 3 : beat - 2
+  if (title === 'Reverse') return beat < 3 ? beat : beat < 5 ? 6 - beat : beat - 4
+  if (title === 'Chop' && monitor && beat >= 3 && beat < 5) return 3 + mod(beat - 3, 0.25)
+  if (title === 'Lift and drop') return clamp(beat, 2, 5)
+  return beat
+}
+function tapeScene(v: ScreenSpec, m: State): Movie {
+  const t = m.tape
+  const title = v.screen,
+    album = title === 'Album',
+    edit = title === 'Lift and drop',
+    loop = title === 'Loop'
+  const guide: RecipeId = album
+    ? 'album'
+    : edit
+      ? 'edit'
+      : loop
+        ? 'loop'
+        : title === 'Tape'
+          ? 'tape'
+          : 'tricks'
+  const hand = ['Break', 'Reverse', 'Chop'].indexOf(title)
+  const quarter = 60 / m.tempo
+  const tr = (v.track ?? 2) - 1
+  m.page = album ? 'album' : 'tape'
+  m.settings.album = v.side ?? 0
+  t.track = tr
+  t.playing = true
+  t.loop = loop
+  t.inPoint = quarter * 4
+  t.outPoint = quarter * 8
+  const originals = [0, 1, 2, 3].map((i) => [
+    {
+      start: edit && i === tr ? 2 * quarter : 0,
+      end: quarter * (edit && i === tr ? 4 : i === 0 ? 12 : 10),
+    },
+  ])
+  t.regions = originals.map((r) => [...r])
+  if (v.values) t.level = v.values[3]
+  return {
+    title,
+    guide,
+    duration: quarter * 8,
+    setup: album
+      ? 'Album · T1'
+      : edit
+        ? 'Tape · rehearse on a spare copy'
+        : loop
+          ? 'Tape · 1 in · 2 out · 3 loop'
+          : 'Tape · T' + (tr + 1),
+    sample(seconds) {
+      const beat = seconds / quarter,
+        inside = beat >= 3 && beat < 5
+      t.break = hand === 0 && inside
+      t.reverse = hand === 1 && inside
+      t.stutter = hand === 2 && inside
+      t.position = quarter * tapeBeat(title, beat)
+      m.albumRecording = album
+      if (album) m.albumPosition = seconds
+      t.recording = title === 'Tape' && beat >= 2 && beat < 7
+      if (title === 'Tape')
+        t.regions[tr] = beat < 2 ? [] : [{ start: 2 * quarter, end: Math.min(7, beat) * quarter }]
+      if (edit) {
+        t.regions[tr] =
+          beat < 2 ? [...originals[tr]] : beat < 5 ? [] : [{ start: 5 * quarter, end: 7 * quarter }]
+        t.position = quarter * clamp(beat, 2, 5)
+      }
+      const cue = album
+        ? 'Record to side ' + (m.settings.album ? 'B' : 'A') + ' · Play'
+        : edit
+          ? beat < 2
+            ? 'Select the copied region'
+            : beat < 3
+              ? 'Lift · the region leaves Tape'
+              : beat < 5
+                ? 'Blue · scrub to a new position'
+                : 'Drop · listen to the new placement'
+          : loop
+            ? '3 · loop between the marks'
+            : hand >= 0
+              ? inside
+                ? 'Hold ' + (hand + 4) + ' · ' + title
+                : beat < 3
+                  ? 'Press Play'
+                  : 'Release ' + (hand + 4) + ' · hear the return'
+              : beat < 2
+                ? 'Select track ' + (tr + 1)
+                : beat < 7
+                  ? 'Hold Record and press Play'
+                  : 'Release Record'
+      return { state: m, cue }
+    },
+  }
+}
+function chooser(v: ScreenSpec, m: State): Movie {
+  const title = v.screen
+  const [type, button, items, guide]: [BrowserMenu['type'], string, readonly string[], RecipeId] =
+    title === 'Sequencer list'
+      ? ['sequence', 'seq', seqNames, 'pattern']
+      : title === 'Effects list'
+        ? ['fx', 't3', effects, 'effect']
+        : title === 'LFO list'
+          ? ['lfo', 't4', lfos, 'lfo']
+          : title === 'Sounds'
+            ? ['preset', 's1', patches[m.kind].map((p) => p.name), 'snapshot']
+            : ['engine', 't1', engines, 'synth']
+  const menu = (m.browser = { type, button, items, index: 0 })
+  return {
+    title,
+    duration: 6,
+    guide,
+    setup: 'Shift + ' + controls[button],
+    sample(seconds) {
+      menu.index = Math.floor((seconds / 6) * items.length) % items.length
+      return {
+        state: m,
+        cue: (type === 'preset' ? 'Green · ' : 'Blue · ') + items[menu.index],
+        dial: type === 'preset' ? 1 : 0,
+      }
+    },
+  }
+}
+
+function parameterScene(v: ScreenSpec, m: State): Movie {
+  const p = m.patch,
+    t = m.tape,
+    settings = m.settings,
+    mix = settings.mix,
+    name = v.screen
+  let guide: RecipeId = 'synth',
+    setup = 'Synth · T1',
+    index = encoderColors.indexOf(v.turn ?? ''),
+    dial = index >= 0 ? index : 0
+  let target: Quad | number[] = p.params
+  let defaultValues: number[] | undefined
+  const input = inputNames.indexOf(name)
+  const effect = effects.find((f) => f === name)
+  const lfo = lfos.find((f) => f === name)
+  if (groups.Mixer.includes(name)) {
+    m.page = name === 'Signal flow' ? 'signal' : 'mixer'
+    m.tab = name === 'Equalizer' ? 1 : name === 'Master effect' ? 2 : name === 'Drive' ? 3 : 0
+    guide = 'mix'
+    setup = name === 'Signal flow' ? 'Shift + Mixer' : 'Mixer · T' + (m.tab + 1)
+    m.shift = name === 'Pan'
+    t.playing = true
+    mix.effect = effects.find((n) => n === v.effect) ?? 'Punch'
+    mix.fx = [...fxDefaults[mix.effect]]
+    mix.fxOn = true
+    target = m.tab === 1 ? mix.eq : m.tab === 2 ? mix.fx : m.tab === 3 ? mix.master : t.volumes
+    defaultValues = m.shift
+      ? [46, 78, 32, 50]
+      : m.tab === 0
+        ? [74, 42, 51, 65]
+        : m.tab === 1
+          ? [31, 63, 51, 81]
+          : m.tab === 3
+            ? [65, 65, 28, 68]
+            : undefined
+    if (index < 0) dial = !m.tab ? (v.track ?? 2) - 1 : m.tab === 3 ? 2 : 1
+    if (m.shift) setup += ' · hold Shift'
+  } else if (input >= 0) {
+    m.page = 'input'
+    settings.input = [input, 54, 39, 77]
+    target = settings.input
+    guide = input === 3 ? 'radio' : input === 4 ? 'resample' : input === 2 ? 'usbTape' : 'sample'
+    setup = 'Shift + Mic · blue to ' + (input === 4 ? 'the ear' : name)
+    if (index < 0) dial = input === 3 ? 1 : 2
+  } else if (name === 'Tempo') {
+    m.page = 'tempo'
+    guide = 'tempo'
+    setup = 'Tempo · blue sets BPM'
+    target = [settings.tempo, v.clock ?? 1, 1, 40]
+  } else if (effect || name === 'FX off') {
+    m.tab = 2
+    p.effect = effect ?? 'Delay'
+    p.fxOn = !!effect
+    p.fx = [...fxDefaults[p.effect]]
+    target = p.fx
+    guide = 'effect'
+    setup = effect ? 'Shift + T3 · ' + effect + ' · T3' : 'T3 again · bypass'
+  } else if (lfo || name === 'LFO off') {
+    m.tab = 3
+    p.lfo = lfo ?? 'Tremolo'
+    p.modOn = !!lfo
+    p.mod = [...lfoDefaults[p.lfo]]
+    target = p.mod
+    guide = 'lfo'
+    setup = lfo ? 'Shift + T4 · ' + lfo + ' · T4' : 'T4 again · bypass'
+    if (index < 0) dial = 1
+  } else if (name === 'Envelope' || name === 'Play mode') {
+    guide = 'envelope'
+    m.tab = 1
+    m.shift = name === 'Play mode'
+    setup = m.shift ? 'T2 · hold Shift' : 'T2 · hold a key'
+    target = m.shift ? [0, 37, 0, 0] : p.adsr
+    if (!m.shift) defaultValues = [37, 44, 47, 38]
+    if (index < 0 && m.shift) dial = 1
+  } else if (name === 'D-Box' || name === 'D-Synth') {
+    setup = (name === 'D-Box' ? 'Drum' : 'Synth') + ' · Shift + T1 · ' + name
+    if (name === 'D-Box') {
+      guide = 'welcome'
+      target = m.shift ? m.dbox.second : m.dbox.main
+    } else if (m.shift) target = p.alt
+  } else if (name === 'Drum' || name === 'Sampler') {
+    const drum = name === 'Drum'
+    setup = drum ? 'Drum · T1 · pick a key' : 'Synth · Sampler · T1'
+    if (m.shift) setup += ' · hold Shift'
+    guide = drum ? 'sample' : 'melodicSample'
+    defaultValues = drum
+      ? m.shift
+        ? [99, 20, 72, 65]
+        : [50, 20, 72, 0]
+      : m.shift
+        ? [99, 25, 55, 60]
+        : [8, 25, 55, 88]
+    if (!drum && m.shift) target = [...defaultValues]
+    if (index < 0) dial = drum ? 1 : 0
+  } else if (groups.Controls.includes(name)) {
+    m.page = name === 'Clock' ? 'tools' : name === 'COM' ? 'com' : name === 'Help' ? 'help' : 'erase'
+    setup =
+      name === 'COM'
+        ? 'Shift + Album'
+        : name === 'Clock'
+          ? 'Shift + Help'
+          : name === 'Help'
+            ? 'Hold Help · tap a key'
+            : 'Example only · keep your recordings safe'
+    guide = name === 'COM' ? 'album' : name === 'Help' ? 'pitch' : 'welcome'
+  } else setup = 'Synth · Shift + T1 · ' + name + ' · T1'
+  const values = [...(v.values ?? defaultValues ?? target)]
+  const adjust = !m.browser && ['synth', 'drum', 'mixer'].includes(m.page) && !name.endsWith(' off')
+  const goal = name === 'Tempo' && dial === 0 ? (v.bpm ?? 96) : values[dial]
+  const from = v.from ?? (name === 'Tempo' ? Math.max(40, goal - 22) : goal > 40 ? goal - 35 : goal + 36)
+  const duration = groups.Mixer.includes(name) ? (8 * 60) / m.tempo : 4.8
+  return {
+    title: name,
+    duration,
+    guide,
+    setup,
+    targets: adjust ? (values.map((n) => clamp(Math.round(n), 0, 99)) as Quad) : undefined,
+    sample(seconds) {
+      const progress = smooth((seconds / duration - 0.09) / 0.51)
+      const value = Math.round(from + (goal - from) * progress)
+      for (let j = 0; j < 4; j++) target[j] = j === dial ? value : values[j]
+      if (name === 'Drum') {
+        m.slice.start = clamp(target[1] / 100, 0, 0.98)
+        m.slice.end = clamp(target[2] / 100, m.slice.start + 0.01, 1)
+        if (m.shift) {
+          m.slice.reverse = target[0] > 49
+          m.slice.gain = target[3] / 66
+        } else {
+          m.slice.mode = clamp(target[3], 0, 2)
+          m.slice.pitch = Math.round((target[0] - 50) * 0.48)
+        }
+      }
+      if (name === 'Sampler') {
+        if (m.shift) {
+          p.alt[0] = target[0]
+          p.alt[3] = target[3]
+          p.params = [8, clamp(target[1], 8, 88), clamp(target[2], 8, 88), 88]
+        }
+        const a = p.params
+        a[3] = Math.max(0.1, a[3])
+        a[0] = clamp(a[0], 0, a[3] - 0.1)
+        a[1] = clamp(a[1], a[0], a[3])
+        a[2] = clamp(a[2], a[1], a[3])
+      }
+      if (m.shift && m.tab === 3 && m.page === m.kind) {
+        if (p.lfo === 'Bender') p.flipBend = target[3] > 49
+        if (p.lfo === 'Tremolo' || p.lfo === 'Value') p.shape = clamp(target[3], 0, 4)
+      }
+      if (m.page === 'input') settings.input[0] = input
+      if (name === 'Pan') {
+        t.pans = target.map((x) => clamp((x - 50) / 50, -1, 1))
+        t.volumes = [71, 58, 83, 42]
+      }
+      if (name === 'Play mode') {
+        p.play = playModes[clamp(target[0], 0, 3)]
+        p.glide = target[1]
+      }
+      if (name === 'Tempo') {
+        m.tempo = settings.tempo = clamp(target[0], 35, 220)
+        settings.metronome = target[3]
+        settings.clock = clamp(target[1], 0, 6)
+      }
+      const key = m.current
+      const pressed = mod(seconds, 1.6) < 1.02
+      setKeys(m, pressed ? [key] : [])
+      if (m.page === 'help') {
+        m.current = pressed ? (v.key ?? 60) : 64
+        m.tip = label(m.current, m.kind, true)
+      }
+      t.peaks = [0.79, 0.54, 0.24, 0.64].map((level, i) => level * (1 - mod(seconds * 1.5 + i * 0.4, 1)))
+      if (m.page === 'tools') m.time = new Date(2026, 0, 1, 12, Math.floor(seconds))
+      if (m.page === 'com') m.tab = Math.floor((seconds * 4) / duration)
+      if (m.page === 'erase')
+        m.confirmed = Array.from({ length: Math.floor((seconds * 4) / duration) }, (_, i) => i)
+      const readout = screenDials(m)
+      if (name.endsWith(' off')) {
+        const on = seconds / duration < 0.23 || seconds / duration >= 0.8
+        p.fxOn = p.modOn = on
+        const key = name === 'FX off' ? 'T3' : 'T4'
+        return { state: m, cue: on ? 'Tap ' + key + ' to bypass' : 'Tap ' + key + ' again to enable' }
+      }
+      const fixed: Record<string, string> = {
+        Clock: 'White · hour / orange · minute',
+        Help: 'Hold Help · ' + m.tip,
+        COM: ['OP-1', 'CTRL', 'DISK', 'OPT'][m.tab],
+        'Signal flow': 'Follow the signal from left to right',
+        Erase: 'No changes are being made',
+      }
+      if (fixed[name]) return { state: m, cue: fixed[name] }
+      const content = [names[dial], readout.labels[dial], readout.values[dial]]
+        .filter((x) => x !== '' && x !== undefined)
+        .join(' · ')
+      return { state: m, dial, cue: clean(content), direction: Math.sign(goal - from) }
+    },
+  }
+}
+
+/** Compile a clip once and animate a private display state. Scrubbing has
+ * no dependency on the live machine, browser clock, capture or transport. */
+export function screenMovie(request: ScreenSpec): Movie {
+  const v = validVisual(request) ?? { screen: 'Finger' }
+  if (v.recipe) return guideMovie(v.recipe as RecipeId, v.step ?? 1)
+  const screen = v.screen
+  const synth = screen === 'Play mode' || engines.some((e) => e === screen)
+  const voice: Voice = synth
+    ? 'synth'
+    : ['Drum', 'D-Box'].includes(screen)
+      ? 'drum'
+      : (v.voice ?? (['Finger', 'Pattern'].includes(screen) ? 'drum' : 'synth'))
+  const seq = seqNames.find((s) => s === screen)
+  const patch = patchFor(
+    voice,
+    Math.max(
+      0,
+      patches[voice].findIndex((p) => p.engine === screen),
+    ),
+  )
+  const m = blankScreen(voice, v.key ?? (voice === 'drum' ? 53 : 60), patch, seq)
+  m.tempo = m.settings.tempo = v.bpm ?? 88
+  m.shift = v.shift ?? false
+  if (seq) return { ...prepareSequence(v, m), request: v }
+  if (groups.Recording.includes(screen)) return { ...tapeScene(v, m), request: v }
+  if (screen.endsWith(' list') || screen === 'Sounds') return chooser(v, m)
+  return { ...parameterScene(v, m), request: v }
+}

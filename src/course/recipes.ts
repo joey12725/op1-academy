@@ -110,7 +110,7 @@ export const recipes = {
     'k0 shift+s3|Move into that take with blue. Shift + 3 sets the loop to its length. Aim for less than six seconds.',
     'shift+lift|Shift + Lift removes this span on all four tracks. Keep it in memory.',
     'drop|Drop it back immediately to restore your layers. They are still in memory until you lift something else.',
-    'synth shift+s8|Pick a spare slot. Choose a sampler sound with blue and tap that slot again to confirm.',
+    'synth shift+s8|Pick a spare slot. Choose Sampler with blue, pick the sound with green and tap that slot again to confirm.',
     'drop n7|Drop into the sampler, then play C. Try the same recording an octave down. Drum sampler gives you 12 seconds for separate slices.',
   ),
   memo: how(
@@ -208,7 +208,7 @@ export const recipes = {
   sample: how(
     'Slice a drum kit',
     'drum-mode',
-    'drum shift+s1|Press Drum. Hold Shift and tap a sound slot you can spare. Use blue to find a drum sampler preset and confirm with that slot.',
+    'drum shift+s1|Press Drum. Hold Shift and tap a sound slot you can spare. Choose Drum with blue and a kit with green. Confirm with that slot.',
     'shift+mic|Shift + Mic opens input selection. Choose mic with blue. White sets threshold and orange gain.',
     'n0|On hardware, hold a musical key while making your sound. Release to finish. Drum samples can be up to 12 seconds. Use Sample in Jam here.',
     't1 n0|Press T1, then choose a key. Each key can play a different window of the same recording.',
@@ -218,7 +218,7 @@ export const recipes = {
   melodicSample: how(
     'Play a recording in tune',
     'recording-external-sources',
-    'synth shift+s1|Choose Synth, then Shift + a spare sound slot. Find a sampler patch with blue and confirm.',
+    'synth shift+s1|Choose Synth, then Shift + a spare sound slot. Turn blue to Sampler, pick a patch with green and confirm.',
     'shift+mic|Shift + Mic selects the source. Try a hum with a stable middle.',
     'n7|On hardware hold C to sample the sound, then release. Keep it under six seconds. In Jam use Sample and choose Pitched.',
     't1 k0 k3|On T1, blue adjusts the start and orange the end. Test a few pitches.',

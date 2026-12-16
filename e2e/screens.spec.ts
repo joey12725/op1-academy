@@ -1,0 +1,187 @@
+import { test, expect, btn, instrumentKey, noOverflow, tab, tool } from './academy'
+import type { Locator } from '@playwright/test'
+
+const pixel = (node: Locator) =>
+  node.locator('.oled-bezel canvas').evaluate((canvas: HTMLCanvasElement) => {
+    // Repeated getImageData on the original can switch Chromium from GPU
+    // to software rasterisation mid-test, changing antialiasing on rewind.
+    const ref = document.createElement('canvas')
+    ref.width = canvas.width
+    ref.height = canvas.height
+    const ctx = ref.getContext('2d', { willReadFrequently: true })!
+    ctx.drawImage(canvas, 0, 0)
+    const data = ctx.getImageData(0, 0, ref.width, ref.height).data
+    let code = 0
+    for (let i = 0; i < data.length; i += 4)
+      code = (Math.imul(code, 31) + (data[i] << 16) + (data[i + 1] << 8) + data[i + 2]) | 0
+    return code
+  })
+const scrub = (node: Locator, v: string) => node.getByLabel('Scrub screen loop').fill(v)
+test('@portable the inline Finger clip pauses, rewinds, mirrors two players and works offline', async ({
+  ready: p,
+}) => {
+  let requests = 0
+  p.on('request', (r) => {
+    if (r.method() === 'POST') requests++
+  })
+  const initial = await p.locator('.assist-keys button').allTextContents()
+  await btn(p, 'Show an OP-1 screen in chat').click()
+  const d = p.getByRole('dialog', { name: 'OP-1 screens' })
+  await d.getByLabel('Play mode').selectOption('replace')
+  await scrub(d, '500')
+  await expect(d.getByText('Add the second key · it waits')).toBeVisible()
+  const a = await pixel(d)
+  await scrub(d, '830')
+  await expect(d.getByText('Lift the first · second takes over')).toBeVisible()
+  const b = await pixel(d)
+  expect(b).not.toBe(a)
+  await d.getByRole('button', { name: 'Show on instrument' }).click()
+  await expect(d.getByRole('img', { name: /controls on a virtual OP-1/ })).toBeVisible()
+  await d.getByRole('button', { name: 'Notes', exact: true }).click()
+  await expect(d.getByLabel('Scrub screen loop')).toHaveValue('830')
+  expect(await pixel(d)).toBe(b)
+  await scrub(d, '500')
+  expect(await pixel(d)).toBe(a)
+  await d.getByRole('button', { name: 'Hear screen example' }).click()
+  await expect(d.getByRole('button', { name: 'Mute screen example' })).toBeVisible()
+  await d.getByRole('button', { name: 'Animation speed 1×' }).click()
+  await expect(d.getByRole('button', { name: 'Animation speed 0.5×' })).toBeVisible()
+  await d.getByRole('button', { name: 'Pause screen loop' }).click()
+  await expect(d.getByRole('button', { name: 'Hear screen example' })).toBeVisible()
+  await d.getByRole('button', { name: 'Add to chat' }).click()
+  const clip = p.getByRole('group', { name: 'Finger · Replace animation' })
+  await expect(clip).toBeVisible()
+  await clip.getByRole('button', { name: /Enlarge Finger/ }).click()
+  const inspect = p.getByRole('dialog', { name: 'Inspect screen' })
+  await inspect.getByRole('button', { name: 'Synth', exact: true }).click()
+  await inspect.getByLabel('Play mode').selectOption('fill in')
+  await scrub(inspect, '810')
+  await expect(inspect.getByText('Lift the second · first returns')).toBeVisible()
+  await inspect.getByRole('button', { name: 'Add to chat' }).click()
+  expect(await p.locator('.assist-keys button').allTextContents()).toEqual(initial)
+  expect(requests).toBe(0)
+  await p.reload()
+  const added = p.getByRole('group', { name: 'Finger · Fill in animation' })
+  await expect(added).toBeVisible()
+  await scrub(added, '500')
+  await expect(added.getByText('Add the second key · fill plays')).toBeVisible()
+  await added.getByRole('button', { name: /Enlarge Finger/ }).click()
+  await p.setViewportSize({ width: 375, height: 782 })
+  await noOverflow(p, 'narrow screen picker')
+  expect(await inspect.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  await inspect.getByRole('button', { name: 'Related guide' }).click()
+  await expect(p.getByRole('button', { name: 'Close guide' })).toBeVisible()
+  await expect(p.locator('.coach-body')).toHaveJSProperty('scrollTop', 0)
+  await expect(p.locator('.coach-body .inline-screen')).toHaveCount(3)
+})
+
+test('@portable the teacher answers with an editable screen and can refer to the exact revision', async ({
+  ready: p,
+}) => {
+  const requests: { context: { previousScreens?: unknown[] } }[] = []
+  await p.route('**/api/status', (r) =>
+    r.fulfill({ json: { teacher: true, audio: true, mode: 'api', model: 'test' } }),
+  )
+  await p.route('**/api/teacher', (r) => {
+    requests.push(r.request().postDataJSON())
+    return r.fulfill({
+      json:
+        requests.length === 1
+          ? {
+              reply: 'Watch the attack change.',
+              visual: { screen: 'Envelope', values: [21, 35, 65, 28], from: 0, turn: 'blue' },
+            }
+          : { reply: 'Now try that slower fade.' },
+    })
+  })
+  await p.reload()
+  await expect(p.locator('.teacher-name .online')).toBeVisible()
+  const ask = async (q: string) => {
+    const box = p.getByLabel('Ask Astra', { exact: true })
+    await box.fill(q)
+    await box.press('Enter')
+  }
+  await ask('Show me how to use blue on T2')
+  const clip = p.getByRole('group', { name: 'Envelope animation' }).first()
+  await clip.getByRole('button', { name: /Enlarge Envelope/ }).click()
+  const d = p.getByRole('dialog', { name: 'Inspect screen' })
+  await d.getByText('Adjust the example').click()
+  await d.getByLabel('blue · Attack').fill('72')
+  await expect(d.getByText('Blue · Attack · 72')).toBeVisible()
+  await d.getByRole('button', { name: 'Add to chat' }).click()
+  await expect(p.getByRole('group', { name: 'Envelope animation' })).toHaveCount(2)
+  expect(requests.length).toBe(1)
+  await ask('What will my edit sound like?')
+  await expect(p.getByText('Now try that slower fade.')).toBeVisible()
+  expect(requests[1].context.previousScreens).toEqual([
+    { screen: 'Envelope', values: [21, 35, 65, 28], from: 0, turn: 'blue' },
+    { screen: 'Envelope', values: [72, 35, 65, 28], turn: 'blue' },
+  ])
+})
+test('Album soft keys record the master, stop, play the unsaved side and switch sides', async ({
+  ready: p,
+}) => {
+  const button = (name: string) =>
+    btn(p, 'Instrument ' + name).evaluate((el: HTMLButtonElement) => el.click())
+  await instrumentKey(p, 'a')
+  await button('Album / COM')
+  await button('Record album')
+  await expect(p.getByText(/Recording · 0/).first()).toBeVisible()
+  await instrumentKey(p, 'a')
+  await p.waitForTimeout(1000)
+  await button('Stop album')
+  const dialog = p.getByRole('dialog', { name: 'Album' })
+  await expect(dialog.getByLabel('Name this take')).toHaveValue('Side A · 1')
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await p.evaluate(() => {
+    const plays: string[] = []
+    Object.assign(window, { albumPlays: plays })
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      plays.push(this.src)
+      return play.call(this)
+    }
+  })
+  await button('Play album')
+  await expect
+    .poll(() => p.evaluate(() => (window as Window & { albumPlays?: string[] }).albumPlays?.[0]))
+    .toMatch(/^blob:/)
+  await button('Stop album')
+  await button('Switch album side')
+  await button('Play album')
+  await expect(p.getByText(/Side B is empty/)).toBeVisible()
+})
+test('Sketch remembers crossing strokes in chat after the player undoes one on the instrument', async ({
+  ready: p,
+}) => {
+  await tab(p, 'Jam')
+  await tool(p, 'Sequencer')
+  await btn(p, 'Sketch').click()
+  const pad = p.locator('.sketch-pad canvas')
+  await pad.scrollIntoViewIfNeeded()
+  const rect = (await pad.boundingBox())!
+  const draw = async (y: number, z: number) => {
+    await p.mouse.move(rect.x + 0.07 * rect.width, rect.y + y * rect.height)
+    await p.mouse.down()
+    await p.mouse.move(rect.x + 0.39 * rect.width, rect.y + z * rect.height, { steps: 6 })
+    await p.mouse.up()
+  }
+  await draw(0.5, 0.14)
+  await draw(0.14, 0.5)
+  await expect(pad).toHaveAttribute('aria-label', /2 strokes/)
+  await btn(p, 'Show an OP-1 screen in chat').click()
+  const d = p.getByRole('dialog', { name: 'OP-1 screens' })
+  await d.getByRole('button', { name: 'Use virtual settings' }).click()
+  await expect(d.getByLabel('Choose an OP-1 screen')).toHaveValue('Sketch')
+  await d.getByRole('button', { name: 'Synth', exact: true }).click()
+  await scrub(d, '550')
+  await expect(d.getByText(/play the line/)).toBeVisible()
+  const old = await pixel(d)
+  await d.getByRole('button', { name: 'Add to chat' }).click()
+  await btn(p, 'Last stroke').click()
+  await expect(pad).toHaveAttribute('aria-label', /1 strokes?/)
+  await p.getByRole('button', { name: 'Enlarge Sketch animation' }).click()
+  const inspector = p.getByRole('dialog', { name: 'Inspect screen' })
+  await scrub(inspector, '550')
+  expect(await pixel(inspector)).toBe(old)
+})

@@ -20,5 +20,16 @@ export default defineConfig({
       ],
     },
   },
-  build: { target: 'es2022', chunkSizeWarningLimit: 700 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 700,
+    // Keep the framework cacheable across instrument and course releases.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'react', test: /[\\/]node_modules[\\/](?:react-dom|react|scheduler)[\\/]/ }],
+        },
+      },
+    },
+  },
 })

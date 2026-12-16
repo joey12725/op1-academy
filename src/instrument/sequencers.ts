@@ -1,3 +1,4 @@
+import { turnPen, backtrack, sketchLines, type InkPoint } from './sketch'
 import { clamp, inRange, LOW, mod, whites, type Voice, type Phrase } from '../lib/music'
 import type { Quad } from './patches'
 
@@ -26,6 +27,7 @@ export type SeqState = {
   hold: boolean
   cursor: number
   finger: number
+  fingerSettings?: Record<number, { size: number; swing: number }>
   rate: number
   swing: number
   size: number
@@ -39,6 +41,9 @@ export type SeqState = {
   skip: boolean
   manual: boolean
   grid: boolean
+  ink?: InkPoint[]
+  penLifted?: boolean
+  sketchDrum?: boolean
   xy: [number, number]
   physics: Quad
   steps: Grid[]
@@ -92,6 +97,7 @@ export function newSeq(name: SeqName, kind: Voice): SeqState {
     skip: false,
     manual: false,
     grid: false,
+    ...(name === 'Sketch' ? { sketchDrum: kind === 'drum' } : {}),
     xy: [0, 60],
     physics: [67, 56, 0, 72],
     steps,
@@ -100,6 +106,31 @@ export function newSeq(name: SeqName, kind: Voice): SeqState {
 }
 export const newSequences = (kind: Voice) =>
   Object.fromEntries(seqNames.map((name) => [name, newSeq(name, kind)])) as Record<SeqName, SeqState>
+export function fingerTiming(s: SeqState, bank: number) {
+  return bank === s.finger
+    ? { size: s.size, swing: s.swing }
+    : (s.fingerSettings?.[bank] ?? { size: 16, swing: 50 })
+}
+/** Each white key recalls its own loop length and swing. Keep the active
+ * values in the shared dials so old saved sequences still open correctly. */
+export function selectFinger(s: SeqState, bank: number) {
+  if (s.name !== 'Finger' || bank === s.finger || !s.steps[bank]) return
+  const next = fingerTiming(s, bank)
+  s.fingerSettings ??= {}
+  s.fingerSettings[s.finger] = { size: s.size, swing: s.swing }
+  s.finger = bank
+  s.size = next.size
+  s.swing = next.swing
+  s.cursor = mod(s.cursor, s.size)
+}
+export function fingerLayers(s: SeqState, held: number[]) {
+  const keys = [...new Set(held.map((n) => whites.indexOf(mod(n - LOW, 24))).filter((i) => i >= 0))]
+  const chosen = keys.length ? keys.slice(-2) : [s.finger]
+  return {
+    chosen,
+    playing: s.direction === 1 ? chosen.slice(0, 1) : s.direction === 2 ? chosen.slice(-1) : chosen,
+  }
+}
 export const seqBank = (s: SeqState) => s.steps[s.finger] ?? s.steps[0]
 export const seqLength = (s: SeqState) => (s.name === 'Endless' ? s.steps[0].length : s.size)
 export const seqDescriptions: Record<SeqName, string> = {
@@ -188,7 +219,10 @@ export function putStep(s: SeqState, note: number, append = false, liveIndex?: n
     if (!step) return
     if (!step.notes.includes(note)) step.notes.push(note)
     if (liveIndex === undefined && !append) s.cursor = mod(s.cursor + 1, grid.length)
-  } else if (s.name === 'Sketch') s.xy[1] = note
+  } else if (s.name === 'Sketch') {
+    s.xy[1] = LOW + mod(note - LOW, 24)
+    s.penLifted = true
+  }
 }
 export function seqArrow(s: SeqState, d: number, shift: boolean, held: boolean) {
   const grid = seqBank(s)
@@ -211,24 +245,11 @@ export function editSeq(s: SeqState, i: number, d: number, shift: boolean) {
     return
   }
   if (s.name === 'Sketch') {
-    if (shift) {
-      if (i === 0 && d < 0)
-        for (let k = 0; k > Math.max(d, -64); k--) {
-          grid[s.xy[0]] = emptyStep()
-          s.xy[0] = mod(s.xy[0] - 1, 64)
-        }
-      if (i === 1) s.rate = clamp(s.rate + d, 0, 6)
-      if (i === 2) s.grid = positive
-      if (i === 3) s.hold = positive
-    } else {
-      for (let k = 0; k < Math.min(Math.abs(d), 64); k++) {
-        if (i < 2) grid[s.xy[0]] = { notes: [s.xy[1]], length: 1 }
-        if (i % 2 === 0) s.xy[0] = mod(s.xy[0] + Math.sign(d), 64)
-        else s.xy[1] = clamp(s.xy[1] + Math.sign(d), LOW, LOW + 23)
-        if (i < 2) grid[s.xy[0]] = { notes: [s.xy[1]], length: 1 }
-      }
-    }
-    s.cursor = s.xy[0]
+    if (!shift) turnPen(s, i, d)
+    else if (i === 0 && d < 0) backtrack(s, -d)
+    else if (i === 1) s.rate = clamp(s.rate + d, 0, 6)
+    else if (i === 2) s.grid = positive
+    else if (i === 3) s.hold = positive
     return
   }
   if (s.name === 'Arpeggio' && shift) {
@@ -291,6 +312,8 @@ export type SeqTick = {
   beats: number
   gate: number
   gates: (number | undefined)[]
+  offsets?: number[]
+  pitchPaths?: number[][]
 }
 export function seqTick(s: SeqState, tick: number, held: number[], random = Math.random): SeqTick {
   const grid = seqBank(s)
@@ -316,6 +339,26 @@ export function seqTick(s: SeqState, tick: number, held: number[], random = Math
   let notes: number[] = [],
     length = 1,
     gates: (number | undefined)[] = []
+  if (s.name === 'Sketch' && s.ink?.length) {
+    const pitchPaths: number[][] = []
+    const delta = held.length ? held[0] - 60 : 0
+    for (const line of sketchLines(s.ink)) {
+      if (notes.length >= 6) break
+      const column = index - line.start
+      if (column < 0 || column >= line.pitches.length) continue
+      const base = Math.round(line.pitches[column])
+      if (s.sketchDrum) {
+        if (column && Math.round(line.pitches[column - 1]) === base) continue
+        notes.push(clamp(base + delta, 0, 127))
+        gates.push(division * 0.85)
+      } else if (column === 0) {
+        notes.push(clamp(base + delta, 0, 127))
+        gates.push(division * line.pitches.length)
+        pitchPaths.push(line.pitches.map((v) => (v - base) * 100))
+      }
+    }
+    return { index, notes, gates, pitchPaths, beats: division, gate: division }
+  }
   if (s.name === 'Arpeggio') {
     const list = arpOrder(held, s)
     const elapsed = s.skip
@@ -325,15 +368,21 @@ export function seqTick(s: SeqState, tick: number, held: number[], random = Math
     index = mod(elapsed, list.length || 1)
     if (enabled && list.length && list[index] >= 0) notes = [list[index]]
   } else if (s.name === 'Finger') {
-    const selected = held.map((n) => whites.indexOf(n - LOW)).filter((n) => n >= 0)
-    const layers = !selected.length
-      ? [s.finger]
-      : s.direction === 0
-        ? selected.slice(-2)
-        : s.direction === 1
-          ? [selected[0]]
-          : selected.slice(-1)
-    notes = [...new Set(layers.flatMap((p) => s.steps[p]?.[index]?.notes ?? []))]
+    const offsets: number[] = []
+    // A shared sixteenth clock keeps different-length patterns in phase.
+    // Delay only offbeats so joining a second pattern cannot retime the first.
+    for (const bank of fingerLayers(s, held).playing) {
+      const timing = fingerTiming(s, bank)
+      const step = s.steps[bank][mod(tick, timing.size)]
+      const offset = tick % 2 ? (timing.swing - 50) / 200 : 0
+      for (const note of step.notes) {
+        if (notes.some((other, i) => other === note && offsets[i] === offset)) continue
+        notes.push(note)
+        offsets.push(offset)
+        gates.push(step.gates?.[note] === undefined ? undefined : step.gates[note] * division)
+      }
+    }
+    return { index, notes, gates, offsets, beats: division, gate: division * 0.82 }
   } else {
     index += s.start
     const step = grid[index]
@@ -436,7 +485,11 @@ export function fingerPerformance(s: SeqState, kind: Voice, order: number[]) {
     for (let i = 0; i < 16; i++) {
       const event = seqTick(s, i, [note])
       for (const [j, n] of event.notes.entries())
-        sound.hits.push({ beat, note: n, length: event.gates[j] ?? event.gate })
+        sound.hits.push({
+          beat: beat + (event.offsets?.[j] ?? 0),
+          note: n,
+          length: event.gates[j] ?? event.gate,
+        })
       beat += event.beats
     }
   }

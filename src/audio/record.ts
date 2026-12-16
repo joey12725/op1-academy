@@ -157,6 +157,7 @@ export class Capture {
       this.emit()
       return false
     }
+    window.dispatchEvent(new Event('quiet-screen-loops'))
     const c = engine.start()
     this.error = ''
     this.options = options
@@ -308,6 +309,10 @@ export class Capture {
     this.emit()
     this.timer = setInterval(() => {
       this.seconds = (performance.now() - this.startAt) / 1000
+      if (this.options?.lesson === 'album') {
+        machine.albumPosition = this.seconds
+        machine.emit()
+      }
       if (this.seconds >= (this.options?.maxSeconds ?? 120)) void this.finish()
       this.emit()
     }, 120)

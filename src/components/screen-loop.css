@@ -1,0 +1,340 @@
+.inline-screen {
+  width: 100%;
+  max-width: 100%;
+  text-align: left;
+  min-width: 0;
+  border: 1px solid #e4e6e6;
+  background: #fafbfa;
+  padding: 10px 10px 9px;
+  border-radius: 16px;
+}
+.display-heading,
+.screen-transport,
+.screen-jog,
+.encoder-choices,
+.display-sheet h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.display-heading {
+  justify-content: space-between;
+  line-height: 1.2;
+  font-size: 14px;
+  margin: 0 3px 7px;
+  letter-spacing: -0.02em;
+}
+.display-heading button,
+.screen-transport button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 26px;
+  height: 27px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  border-radius: 7px;
+}
+.display-heading button:hover {
+  background: #e8ebea;
+}
+.display-heading svg,
+.screen-transport svg {
+  width: 16px;
+  height: 16px;
+}
+.oled-bezel {
+  background: #060609;
+  border-radius: 11px;
+  color: white;
+  padding: 4px 5px 4px;
+  overflow: hidden;
+}
+.oled-bezel canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  aspect-ratio: 2;
+}
+.screen-transport {
+  padding: 3px 3px 0;
+  border-top: 1px solid #292a2f;
+  gap: 3px;
+}
+.screen-transport button:hover {
+  background: #323437;
+}
+.screen-transport button {
+  color: #fdfdff;
+}
+.screen-transport button.loop-rate {
+  font-size: 11px;
+  width: 37px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.screen-transport input[type='range'] {
+  width: 100%;
+  min-width: 42px;
+  flex: 1;
+  accent-color: #00edaf;
+  margin: 0 5px;
+  cursor: ew-resize;
+  height: 22px;
+}
+.screen-status,
+.display-in-use {
+  font-size: 12.5px;
+  font-weight: 650;
+  margin: 9px 3px 4px;
+  line-height: 1.3;
+  min-height: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.screen-status span:not([data-dial='']):before,
+.encoder-choices button:before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 10px;
+  height: 10px;
+  margin: 0 6px 1px 0;
+  background: var(--dial);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #1112171a;
+}
+[data-dial='0'] {
+  --dial: #459af5;
+}
+[data-dial='1'] {
+  --dial: #18be88;
+}
+[data-dial='2'] {
+  --dial: white;
+}
+[data-dial='3'] {
+  --dial: #fa6234;
+}
+.screen-player .setup-line,
+.setting-hint {
+  color: #5d6268;
+  font-size: 12px;
+  line-height: 1.4;
+  margin: 2px 3px;
+  overflow-wrap: anywhere;
+}
+dialog.display-sheet {
+  max-width: min(94vw, 640px);
+  max-height: 94dvh;
+}
+.display-sheet > div {
+  padding: 20px 22px;
+}
+.display-sheet header {
+  margin-bottom: 12px;
+}
+.display-sheet h3 {
+  font-size: 20px;
+  letter-spacing: -0.035em;
+}
+.display-sheet h3 svg {
+  width: 21px;
+}
+.display-sheet .screen-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 13px;
+}
+.display-sheet .screen-select .setting-hint {
+  flex-basis: 100%;
+}
+.display-sheet .screen-select select {
+  flex: 1;
+  min-width: 10em;
+  width: 100%;
+  font-size: 15px;
+}
+.display-sheet select {
+  padding: 9px 10px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  background: white;
+  color: inherit;
+  max-width: 100%;
+  min-width: 0;
+}
+.display-sheet .display-heading {
+  font-size: 15px;
+  margin-bottom: 9px;
+}
+.display-sheet .screen-status {
+  font-size: 15px;
+  text-align: center;
+}
+.expanded .screen-transport button {
+  min-width: 36px;
+  height: 32px;
+}
+.expanded .screen-transport button.loop-rate {
+  font-size: 13px;
+  width: 43px;
+}
+.expanded .screen-transport svg {
+  width: 18px;
+  height: 18px;
+}
+.expanded .screen-jog {
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 8px 0 11px;
+  gap: 6px;
+}
+.expanded .setup-line {
+  font-size: 14px;
+  color: #2e383c;
+  margin: 8px 0;
+}
+.display-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.display-options .setting-hint {
+  margin-top: 8px;
+}
+.encoder-choices {
+  flex-wrap: wrap;
+}
+.display-sheet .chip {
+  padding: 8px 12px;
+  font-size: 13px;
+  border-radius: 16px;
+  gap: 4px;
+}
+.display-sheet .chip[aria-pressed='true'] {
+  background: #202529;
+  color: white;
+}
+.display-options,
+.display-sheet footer {
+  margin: 12px 0;
+}
+.display-sheet footer {
+  border-top: 1px solid var(--soft-line);
+  padding-top: 14px;
+  gap: 8px;
+}
+.display-sheet .screen-jog .chip {
+  padding: 6px 9px;
+  font-size: 12px;
+}
+.display-in-use {
+  min-height: 216px;
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 500px) {
+  .display-sheet > div {
+    padding: 15px;
+  }
+  .display-sheet .screen-jog .chip {
+    padding: 6px 7px;
+    font-size: 11px;
+    gap: 1px;
+  }
+  .display-sheet .chip {
+    font-size: 12px;
+    padding: 8px 9px;
+  }
+  .screen-transport button {
+    min-height: 31px;
+  }
+}
+dialog.display-sheet.with-instrument {
+  max-width: min(96vw, 1232px);
+}
+.screen-instrument {
+  position: relative;
+  min-width: 0;
+  align-self: center;
+  border-radius: 19px;
+  overflow: hidden;
+  background: linear-gradient(153deg, #f5f4ef, #ebece8);
+}
+.screen-instrument canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.83;
+}
+.screen-instrument .row {
+  justify-content: flex-end;
+  padding: 12px 14px 0;
+  gap: 7px;
+}
+.screen-instrument .chip svg {
+  width: 15px;
+  height: 15px;
+}
+.screen-inspection > div {
+  min-width: 0;
+}
+@media (min-width: 920px) {
+  .with-instrument .screen-inspection {
+    display: grid;
+    grid-template-columns: 1.82fr 1fr;
+    gap: 24px;
+    align-items: center;
+  }
+}
+@media (max-width: 919px) {
+  dialog.display-sheet.with-instrument {
+    max-width: min(96vw, 592px);
+  }
+  .screen-instrument {
+    margin-bottom: 12px;
+  }
+  .screen-instrument canvas {
+    aspect-ratio: 2;
+  }
+  .screen-instrument .row {
+    padding: 6px 8px 0;
+  }
+  .screen-instrument .chip {
+    padding: 6px 9px;
+  }
+}
+.display-sliders {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.display-sliders summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 3px 0;
+}
+.display-sliders label {
+  display: grid;
+  grid-template-columns: minmax(5em, 1fr) 2fr minmax(5em, 1fr);
+  padding: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+.display-sliders input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--dial);
+  cursor: ew-resize;
+}
+.display-sliders [data-dial='2'] input {
+  accent-color: #656b72;
+}
+.display-sliders output {
+  text-align: right;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

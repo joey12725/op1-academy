@@ -6,6 +6,7 @@ import { engine } from '../audio/engine'
 import { pcmRecorder } from '../audio/pcm'
 import { capture, captureError, makeRecorder, openInput, stopTracks, type Take } from '../audio/record'
 import { machine } from '../instrument/machine'
+import { validVisual, type ScreenSpec } from '../instrument/movie'
 import { midi } from './midi'
 import { transport } from './transport'
 import { lessonById, stages } from '../course/course'
@@ -61,6 +62,7 @@ export type ChatMessage = {
   text: string
   tone?: string
   action?: Suggestion
+  visual?: ScreenSpec
   source?: string
   example?: { phrase: Phrase; bpm: number; change?: string }
   movement?: { take: string; start: number; end: number }
@@ -266,6 +268,31 @@ function setConversation(key: string, list: ChatMessage[]) {
   tutor({ messages })
   write('dialogue', messages)
 }
+export function postScreen(visual: ScreenSpec) {
+  const key = threadKey(),
+    state = useTutor.getState()
+  const spec = validVisual(visual)
+  if (!spec || state.busy) return
+  setConversation(key, [
+    ...(state.messages[key] ?? []),
+    { role: 'coach', text: '', source: 'OP-1 · local example', visual: spec },
+  ])
+}
+function screenFor(action?: Suggestion): ScreenSpec | undefined {
+  if (!action) return
+  if (action.type === 'tempo') return { screen: 'Tempo', bpm: action.bpm }
+  if (action.type === 'recipe' && action.recipe) {
+    const id = action.recipe
+    if (['pattern', 'finger', 'endless', 'arpeggio', 'tombola', 'sketch'].includes(id))
+      return validVisual({ screen: id })
+    return validVisual({ recipe: id, step: 1 })
+  }
+  if (action.type === 'studio') {
+    if (action.tool === 'sequence' && action.sequence) return { screen: action.sequence }
+    if (action.tool === 'synth' && action.tab === 'envelope') return { screen: 'Envelope' }
+    if (action.tool === 'tape') return { screen: 'Tape' }
+  }
+}
 export function cancelReview() {
   request?.abort('cancel')
 }
@@ -412,6 +439,11 @@ export async function ask(
       // Preserve what Astra offered on previous turns. No recordings, frame
       // URLs or local IDs cross this boundary. A blind comparison is separate.
       trade: trade ? tradeRequest(trade, !!media?.audio) : undefined,
+      previousScreens: history
+        .slice(-8)
+        .map((v) => validVisual(v.visual))
+        .filter(Boolean)
+        .slice(-3),
       previousExamples: history
         .slice(-8)
         .flatMap<unknown>(({ role, action, example }) => {
@@ -445,6 +477,7 @@ export async function ask(
       tone: string
       turn?: TradeReply
       action?: Suggestion
+      visual?: ScreenSpec
       grounding: string
       references?: string[]
     }
@@ -457,7 +490,12 @@ export async function ask(
             voice: book.preferences.voice,
           }
         : context,
-      history: comparison ? [] : history.slice(-8).map(({ role, text }) => ({ role, text })),
+      history: comparison
+        ? []
+        : history
+            .filter((v) => v.text)
+            .slice(-8)
+            .map(({ role, text }) => ({ role, text })),
       ...media,
     }
     const allowLook = motion && take?.video && meta && frames?.length
@@ -524,6 +562,7 @@ export async function ask(
       text: response.reply,
       tone: response.tone,
       action: response.action,
+      visual: response.visual ? validVisual(response.visual) : screenFor(response.action),
       source: response.grounding,
       movement,
       example,

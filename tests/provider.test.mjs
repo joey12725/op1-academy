@@ -31,7 +31,7 @@ let url = ''
 beforeAll(async () => {
   writeFileSync(
     join(temp, 'sequencers.txt'),
-    '7.3 Endless sequencer\nUse Endless to recall notes.\n7.4 Tombola sequencer\nSet gravity and a rebound.',
+    '7.3 Endless sequencer\nUse Endless to recall notes.\n7.4 Tombola sequencer\nSet gravity and a rebound.\n7.9 Finger sequencer\nWhite keys choose patterns.\n7.10 Finger functionality\nDrum uses two gorillas.',
   )
   await new Promise((resolve, reject) => {
     server.once('error', reject)
@@ -102,6 +102,7 @@ describe('Local service', () => {
     const r = await request('guide-search?q=tombola')
     expect(await r.json()).toEqual({ matches: ['sequencers'] })
     expect((await referenceFor({ question: 'How do I use Tombola?' }))[0].heading).toContain('Tombola')
+    expect((await referenceFor({ question: 'How do the two monkeys work?' }))[0].heading).toContain('7.10')
     expect(await cachedChapter('../other')).toBeUndefined()
     expect(await referenceFor({ question: 'How do I make a melody?' })).toEqual([])
   })
@@ -200,6 +201,18 @@ describe('Teacher and media', () => {
         JSON.stringify({ reply: 'Try a gap.', action, tone: '[unknown]' }),
         validateMedia(example),
       )
+    const visual = (data) =>
+      cleanResponse(
+        JSON.stringify({ reply: 'Watch this.', action: demo, visual: data }),
+        validateMedia(example),
+      ).visual
+    expect(visual({ screen: 'finger', mode: 'fill-in', voice: 'drum', data: '<svg />' })).toEqual({
+      screen: 'Finger',
+      mode: 'fill in',
+      voice: 'drum',
+    })
+    expect(visual({ screen: 'Pattern', hits: [{ step: 0, note: 53 }] })).toBeUndefined()
+    expect(visual({ recipe: 'tape', step: 3 })).toEqual({ screen: 'Guide', recipe: 'tape', step: 3 })
     expect(run(demo).action.phrase.hits[0].note).toBe(64)
     expect(
       run({ ...demo, phrase: { ...demo.phrase, hits: [{ note: 100, beat: 0, length: 1 }] } }).action,

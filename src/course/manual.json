@@ -37,7 +37,7 @@
   {
     "slug": "sequencers",
     "title": "Six sequencers",
-    "summary": "Hold Shift and press Sequencer, turn blue to choose and confirm with Sequencer. Endless stores a line, Pattern a grid, Finger triggers patterns. Arpeggio, Sketch and Tombola transform what you play. Synth and Drum remember separate settings."
+    "summary": "Hold Shift and press Sequencer, turn blue to choose and confirm with Sequencer. Endless stores a line, Pattern a grid, Finger triggers patterns with the white keys. Hold one and add another. Shift + orange chooses Join for both, Replace to wait until you release the first, or Fill in to return when you release the second. Blue moves, Shift + blue erases, green sets swing, white sets length and orange sets Hold. Arpeggio, Sketch and Tombola transform what you play. Synth and Drum remember separate settings."
   },
   {
     "slug": "tape-mode",

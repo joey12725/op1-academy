@@ -1,0 +1,91 @@
+import { screenGroups } from './displayProtocol.mjs'
+import { seqTick } from './sequencers'
+import { boxVoice, type Patch } from './patches'
+import { keyIndex } from '../lib/music'
+import { screenMovie, type Movie } from './movie'
+
+export type ScreenNote = {
+  at: number
+  note: number
+  gate: number
+  strength: number
+  patch: Patch
+  glide?: number[]
+}
+export const hasDeckAudio = (movie: Movie) =>
+  !!movie.request &&
+  [...screenGroups.Recording, ...screenGroups.Mixer].includes(movie.request.screen) &&
+  movie.title !== 'Lift and drop'
+export function canHear(movie: Movie) {
+  if (hasDeckAudio(movie)) return true
+  return Boolean(
+    movie.request &&
+    (movie.targets ||
+      ['FX off', 'LFO off', 'Finger', 'Pattern', 'Endless', 'Sketch', 'Arpeggio', 'Tombola'].includes(
+        movie.request.screen,
+      )) &&
+    movie.guide !== 'mix',
+  )
+}
+
+/** The event list lives on the same time axis as the movie. In particular
+ * playing a second Finger key changes which banks sound, not their phase. */
+export function screenScore(view: Movie) {
+  const events: ScreenNote[] = []
+  if (!view.request) return events
+  const movie = screenMovie(view.request)
+  const m = movie.sample(0).state
+  const q = 60 / m.tempo
+  const add = (at: number, note: number, gate: number, strength = 0.8, patch = m.patch) => {
+    if (at >= movie.duration - 1e-6) return
+    events.push({ at, note, gate, strength, patch })
+  }
+  if (m.page === 'seq') {
+    const seq = m.seq
+    if (seq.name === 'Finger') {
+      for (let i = 0; i < 32; i++) {
+        const t = (i * q) / 4
+        movie.sample(t + 0.00001)
+        const beat = seqTick(seq, i, m.fingerTriggers ?? [])
+        beat.notes.forEach((n, j) =>
+          add(t + (beat.offsets?.[j] ?? 0) * q, n, (beat.gates?.[j] ?? beat.gate) * q),
+        )
+      }
+    } else if (movie.pulses) {
+      for (const { at, event } of movie.pulses)
+        event.notes.forEach((n, i) => add(at, n, (event.gates?.[i] ?? event.gate) * q))
+    } else if (seq.name === 'Sketch') {
+      movie.sample(movie.duration - 0.0001)
+      const step = q / 2 ** seq.rate
+      const lead = movie.duration - 64 * step
+      for (let i = 0; i < 64; i++) {
+        const ev = seqTick(seq, i, [])
+        ev.notes.forEach((n, j) =>
+          events.push({
+            at: lead + i * step,
+            note: n,
+            gate: (ev.gates[j] ?? ev.gate) * q,
+            strength: 0.7,
+            patch: m.patch,
+            glide: ev.pitchPaths?.[j],
+          }),
+        )
+      }
+    } else {
+      for (let i = 0; i < 600; i++) {
+        movie.sample((i + 0.1) / 100)
+        for (const b of seq.balls) if (b.flash === 1) add(i / 100, b.note, 0.14, 0.56)
+      }
+    }
+  } else if (m.page === m.kind && !m.browser) {
+    for (let i = 0; i < 3; i++) {
+      const at = i * 1.6
+      movie.sample(at)
+      const patch = structuredClone(m.patch)
+      if (patch.engine === 'D-Box')
+        Object.assign(boxVoice(patch, keyIndex(m.current)), structuredClone(m.dbox))
+      add(at, m.current, 1.02, 0.74, patch)
+    }
+  }
+  return events.sort((a, b) => a.at - b.at)
+}

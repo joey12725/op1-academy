@@ -1,0 +1,210 @@
+import { sketchPoints } from './sketch'
+import { validVisual, type ScreenSpec } from './movie'
+import type { DisplayState } from './machine'
+import { playModes, type Quad } from './patches'
+import { directions, fingerTiming, type Grid } from './sequencers'
+import { clamp, LOW, keyIndex } from '../lib/music'
+
+/** Rebuild only an illustrative configuration. No audio, file names, tape
+ * contents or actual patch objects are ever part of a chat attachment. */
+export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: string } | undefined {
+  const bpm = Math.round(m.tempo)
+  const quad = (xs: readonly number[]) => xs.map((n) => clamp(Math.round(n), 0, 99)) as Quad
+  const patch = m.patch
+  const shown = (data: ScreenSpec, detail = 'The example uses these virtual settings.') => {
+    const spec = validVisual(data)
+    return spec ? { spec, detail } : undefined
+  }
+  const voice = m.kind
+  const shift = m.shift
+  const key = LOW + keyIndex(m.current)
+  const module = (screen: string, params: readonly number[], alt = false, explanation?: string) =>
+    shown({ screen, voice, key, values: quad(params), shift: alt }, explanation)
+  if (m.browser) {
+    const screen = {
+      engine: 'Engine list',
+      preset: 'Sounds',
+      fx: 'Effects list',
+      sequence: 'Sequencer list',
+      lfo: 'LFO list',
+    }[m.browser.type]
+    return shown({ screen, voice }, 'This demonstrates scrolling through the same menu.')
+  }
+  if (m.page === m.kind) {
+    if (m.tab === 1) {
+      if (shift && m.kind === 'synth')
+        return module('Play mode', [playModes.indexOf(patch.play), patch.glide, 0, 0], true)
+      return module('Envelope', patch.adsr)
+    }
+    if (m.tab === 2) return module(patch.fxOn ? patch.effect : 'FX off', patch.fx)
+    if (m.tab === 3) {
+      const mod = [...patch.mod]
+      if (shift && patch.lfo === 'Bender') mod[3] = patch.flipBend ? 99 : 0
+      if (shift && ['Tremolo', 'Value'].includes(patch.lfo)) mod[3] = patch.shape
+      return module(patch.modOn ? patch.lfo : 'LFO off', mod, shift)
+    }
+    if (patch.engine === 'D-Box') return module('D-Box', shift ? m.dbox.second : m.dbox.main, shift)
+    if (patch.engine === 'D-Synth') return module('D-Synth', shift ? patch.alt : patch.params, shift)
+    const sample = 'The trim settings are yours. A practice sound stands in for your audio.'
+    if (patch.engine === 'Drum') {
+      const s = m.slice
+      return module(
+        'Drum',
+        [
+          shift ? (s.reverse ? 99 : 0) : 50 + s.pitch / 0.48,
+          s.start * 100,
+          s.end * 100,
+          shift ? s.gain * 66 : s.mode,
+        ],
+        shift,
+        sample,
+      )
+    }
+    if (patch.engine === 'Sampler')
+      return module(
+        'Sampler',
+        shift ? [patch.alt[0], patch.params[1], patch.params[2], patch.alt[3]] : patch.params,
+        shift,
+        sample,
+      )
+    return module(patch.engine, patch.params)
+  }
+  if (m.page === 'seq') {
+    const s = m.seq
+    const base = { screen: s.name, bpm, voice, hold: s.hold }
+    const steps = (grid: Grid, length: number, start = 0) =>
+      grid
+        .slice(start, start + length)
+        .flatMap((row, i) => row.notes.map((n) => ({ step: start + i + 1, note: LOW + keyIndex(n) })))
+    const mode = directions(s)[s.direction].toLowerCase()
+    const swing = s.swing
+    const rate = s.rate
+    const rhythm = s.pattern
+    const rotation = s.rotation
+    if (s.name === 'Finger') {
+      const i = s.finger,
+        j = (i + 1) % s.steps.length
+      const other = fingerTiming(s, j)
+      return shown(
+        {
+          ...base,
+          swing,
+          mode,
+          length: s.size,
+          hits: steps(s.steps[i], s.size),
+          second: { length: other.size, swing: other.swing, hits: steps(s.steps[j], other.size) },
+        },
+        'Your patterns ' +
+          (i + 1) +
+          ' and ' +
+          (j + 1) +
+          ' play on the first two white keys in the example.',
+      )
+    }
+    if (s.name === 'Pattern')
+      return shown(
+        {
+          ...base,
+          swing,
+          mode,
+          start: s.start + 1,
+          length: s.size,
+          hits: steps(s.steps[0], s.size, s.start),
+        },
+        'The active steps use your notes, direction and swing.',
+      )
+    if (s.name === 'Endless') {
+      const grid = s.steps[0]
+      if (!grid.length) return
+      return shown(
+        {
+          ...base,
+          swing,
+          mode,
+          rate,
+          rhythm,
+          rotation,
+          length: grid.length,
+          lengths: grid.map((step) => step.length),
+          hits: steps(grid, grid.length),
+        },
+        'Your steps include rests and ties. The example uses a practice sound.',
+      )
+    }
+    if (s.name === 'Arpeggio') {
+      const held = Array.from(m.keys.values())
+      const hits = held.length
+        ? held.slice(0, 8).map((n, i) => ({ step: i + 1, note: LOW + keyIndex(n) }))
+        : undefined
+      return shown(
+        {
+          ...base,
+          swing,
+          rate,
+          rhythm,
+          rotation,
+          trigger: s.arpTrig,
+          arpType: s.arpType,
+          skip: s.skip,
+          gate: s.gate,
+          hits,
+        },
+        hits ? 'Your held notes and arpeggiator settings.' : 'Your settings with a C major chord.',
+      )
+    }
+    if (s.name === 'Sketch')
+      return shown(
+        { ...base, ink: sketchPoints(s), rate, grid: s.grid },
+        'This example redraws your strokes and plays the result with a practice sound.',
+      )
+    if (s.name === 'Tombola')
+      return shown({ ...base, values: quad(s.physics) }, 'Your tumbler settings with three example notes.')
+    return
+  }
+  if (m.page === 'mixer') {
+    const { mix } = m.settings
+    const screen = [shift ? 'Pan' : 'Levels', 'Equalizer', 'Master effect', 'Drive'][m.tab]
+    const params = [
+      shift ? m.tape.pans.map((n) => (n + 1) * 50) : m.tape.volumes,
+      mix.eq,
+      mix.fx,
+      mix.master,
+    ][m.tab]
+    return shown(
+      {
+        screen,
+        bpm,
+        values: quad(params),
+        track: m.tape.track + 1,
+        effect: m.tab === 2 ? mix.effect : undefined,
+      },
+      'Four practice tracks stand in for your recording.',
+    )
+  }
+  if (m.page === 'tape') {
+    const t = m.tape
+    const screen = t.break ? 'Break' : t.stutter ? 'Chop' : t.reverse ? 'Reverse' : t.loop ? 'Loop' : 'Tape'
+    return shown(
+      { screen, track: t.track + 1, bpm, values: [0, 0, 0, Math.round(t.level)] },
+      'Your tempo and selected track with example audio. No tape contents are attached.',
+    )
+  }
+  if (m.page === 'tempo') return shown({ screen: 'Tempo', bpm, clock: m.settings.clock })
+  if (m.page === 'input')
+    return shown(
+      {
+        screen: ['Mic', 'Line in', 'USB', 'Radio', 'Ear'][m.settings.input[0]],
+        values: quad(m.settings.input),
+      },
+      'This shows the input settings. No audio is attached.',
+    )
+  if (m.page === 'album')
+    return shown(
+      { screen: 'Album', side: m.settings.album, bpm },
+      'The selected side with a practice recording.',
+    )
+  if (m.page === 'signal') return shown({ screen: 'Signal flow' })
+  if (m.page === 'tools') return shown({ screen: 'Clock' }, 'This shows how to set the clock.')
+  if (m.page === 'com') return shown({ screen: 'COM' }, 'This shows the four communication options.')
+  if (m.page === 'help') return shown({ screen: 'Help', key, voice })
+}

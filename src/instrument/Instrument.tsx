@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
 import {
   Box,
   Hand,
@@ -244,6 +244,22 @@ export function Instrument({
       if (a.id !== 'display') tryStep(guide.move)
     })
   }, [guide.move])
+  // Soft keys change meaning as pages change. Subscribe only to the label
+  // inputs, so transport ticks don't remount the instrument or its toolbar.
+  useSyncExternalStore(m.subscribe, () =>
+    [
+      m.page,
+      m.tab,
+      m.shift,
+      m.kind,
+      m.patch.engine,
+      m.patch.effect,
+      m.patch.lfo,
+      m.seq.name,
+      m.octave,
+      m.settings.mix.effect,
+    ].join('|'),
+  )
   const parent = useRef<HTMLDivElement>(null),
     ref = useRef<HTMLCanvasElement>(null)
   const renderer = useRef<Model | undefined>(undefined)
@@ -328,6 +344,8 @@ export function Instrument({
         guide.playing ||
         m.running ||
         m.tape.playing ||
+        m.albumRecording ||
+        m.albumPlaying ||
         m.keys.size ||
         m.pulses.size ||
         (guide.move && !reduce.matches)

@@ -6,6 +6,7 @@ type Ctx = BaseAudioContext
 export type Sound = {
   stop: (time: number, fast?: boolean) => void
   bend: (cents: number) => void
+  glide: (cents: number[], seconds: number) => void
   at: number
   note: number
   readonly ends: number
@@ -499,6 +500,15 @@ export function sound(
         timbre = next
       }
       changeModulation?.(v)
+    },
+    glide: (cents, seconds) => {
+      if (!cents.length) return
+      for (const target of detunes) {
+        const param = target.param
+        param.setValueAtTime(target.start + cents[0], at)
+        for (let i = 1; i < cents.length; i++)
+          param.linearRampToValueAtTime(target.start + cents[i], at + i * seconds)
+      }
     },
     bend: (cents) => {
       for (const t of detunes) t.param.setTargetAtTime(t.start + cents, c.currentTime, 0.012)

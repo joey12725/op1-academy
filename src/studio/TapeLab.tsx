@@ -1,3 +1,4 @@
+import { recordAlbum, stopAlbum } from '../audio/album'
 import { useState, useEffect } from 'react'
 import {
   Archive,
@@ -27,14 +28,13 @@ import { bounceProblem } from '../audio/tape'
 import { resample44100, aiff } from '../audio/aiff'
 import { download, mediaStore } from '../lib/storage'
 import { timeText, clamp, colors } from '../lib/music'
-import { ui, panel, showRecipe, useUI } from '../lib/ui'
+import { ui, panel, showRecipe } from '../lib/ui'
 import { stopSpeech } from '../lib/teacher'
 import { Encoders, FxControl, ShiftControl } from './Sound'
 import { TakeList, TakePreview } from '../components/Takes'
 import { fileTypes } from '../components/Attach'
 import { jumpTo } from './state'
 import { useDevices, toggleTapeInput } from '../lib/devices'
-import { transport } from '../lib/transport'
 
 const keys = [0, 1, 2, 3]
 const clock = (n: number) => timeText(n) + '.' + String(Math.floor((n % 1) * 100)).padStart(2, '0')
@@ -659,29 +659,7 @@ export function Album() {
   const name = 'Side ' + side
   const active = cap.options?.lesson === 'album'
   const album = takes.filter((t) => t.lesson === 'album' && t.guide === name)
-  const start = async () => {
-    if (active) {
-      await cap.finish()
-      return
-    }
-    stopSpeech()
-    transport.stop()
-    if (
-      await cap.arm({
-        lesson: 'album',
-        intent: 'Stereo master, ' + name,
-        guide: name,
-        source: '',
-        name: name + ' · ' + (album.length + 1),
-        maxSeconds: 360,
-      })
-    ) {
-      m.albumRecording = true
-      m.emit()
-      cap.begin()
-      if (useUI.getState().modal === 'album') panel()
-    }
-  }
+  const start = recordAlbum
   return (
     <div className="stack">
       <div className="between">
@@ -693,7 +671,9 @@ export function Album() {
               className={side === k ? 'selected' : ''}
               disabled={active}
               onClick={() => {
+                stopAlbum()
                 m.settings.album = i
+                m.albumPosition = 0
                 m.changed()
               }}
             >

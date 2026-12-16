@@ -196,3 +196,26 @@ export function boxVoice(p: Patch, idx: number) {
   p.box ??= Array.from({ length: 24 }, (_, i) => boxPreset(i))
   return p.box[idx]
 }
+// The sound browser has a blue engine column and a green patch column.
+// Keep referring to the flat bank index so existing sounds keep their slot.
+export function presetGroups(kind: Voice) {
+  const bank = patches[kind]
+  return (kind === 'drum' ? drumEngines : engines)
+    .map((engine) => ({
+      engine,
+      indices: bank.flatMap((patch, i) => (patch.engine === engine ? [i] : [])),
+    }))
+    .filter((group) => group.indices.length)
+}
+export function movePreset(kind: Voice, current: number, encoder: number, delta: number) {
+  const groups = presetGroups(kind)
+  const index = Math.max(
+    0,
+    groups.findIndex((g) => g.indices.includes(current)),
+  )
+  const bank = groups[index].indices
+  const bound = (i: number, n: number) => Math.max(0, Math.min(n - 1, i))
+  if (encoder === 0) return groups[bound(index + delta, groups.length)].indices[0]
+  if (encoder === 1) return bank[bound(bank.indexOf(current) + delta, bank.length)]
+  return current
+}

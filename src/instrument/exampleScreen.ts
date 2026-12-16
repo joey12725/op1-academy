@@ -2,7 +2,7 @@ import { type Move, type RecipeId, recipes, recipeVoice } from '../course/recipe
 import { clamp, keyIndex, LOW, mod, type Voice } from '../lib/music'
 import { tapeState } from '../audio/tape'
 import { defaultMix } from '../audio/engine'
-import { boxPreset, effects, engines, lfos, patchFor, type Quad } from './patches'
+import { boxPreset, effects, engines, lfos, patches, patchFor, type Quad } from './patches'
 import { editSeq, newSeq, seqNames } from './sequencers'
 import type { DisplayState, BrowserMenu } from './machine'
 import type { demonstrate } from './demonstration'
@@ -43,39 +43,8 @@ export function exampleScreen(cue?: ScreenCue): DisplayState | undefined {
         ? 55
         : 53
   const patch = initialPatch(kind, ['melodicSample', 'resample', 'layerSample'].includes(id))
-  const tape = tapeState()
-  const seq = newSeq(seqName ?? 'Endless', kind)
-  const settings = {
-    mix: defaultMix(),
-    tempo: 80,
-    input: [0, 41, 20, 70] as Quad,
-    album: 0,
-    metronome: 0,
-    clock: 0,
-  }
-  const m: { -readonly [K in keyof DisplayState]: DisplayState[K] } = {
-    kind,
-    page: kind,
-    settings,
-    current,
-    tape,
-    patch,
-    shift: g.pressed.includes('shift'),
-    tip: '',
-    message: '',
-    tab: 0,
-    slice: patch.slices[keyIndex(current)],
-    dbox: boxPreset(keyIndex(current)),
-    seq,
-    seqIndex: -1,
-    keys: new Map(g.pressed.filter((k) => /^n\d+$/.test(k)).map((k) => [k, LOW + Number(k.slice(1))])),
-    running: false,
-    tapeArmed: false,
-    albumRecording: false,
-    angle: 0,
-    tempo: 80,
-    time: new Date(),
-  }
+  const m = blankScreen(kind, current, patch, seqName, g.pressed)
+  const { seq, tape, settings } = m
   if (seqName) {
     if (step < 2 || (step === 2 && !reached())) {
       const target = seqNames.indexOf(seqName)
@@ -117,7 +86,9 @@ export function exampleScreen(cue?: ScreenCue): DisplayState | undefined {
     if (id === 'finger') {
       seq.finger = step === 3 && g.pressed.includes('n2') ? 1 : 0
       m.running = step >= 3
-      m.seqIndex = m.running ? Math.floor((seconds * 16) / 3) % 16 : -1
+      m.fingerTick = m.running ? (seconds * 16) / 3 : -1
+      m.fingerTriggers = m.running ? [seq.finger === 0 ? 53 : 55] : []
+      m.seqIndex = m.running ? Math.floor(m.fingerTick) % 16 : -1
     }
     if (id === 'arpeggio' && step >= 3) {
       m.keys = new Map([60, 64, 67].map((n) => [String(n), n]))
@@ -269,9 +240,9 @@ export function exampleScreen(cue?: ScreenCue): DisplayState | undefined {
       } else if (step === 0 && g.index === 1) {
         m.browser = choose(
           'preset',
-          's8',
-          kind === 'drum' ? ['Kit', 'Percussion', 'D-Box'] : ['Keys', 'My sample', 'Pulse'],
-          kind === 'drum' ? 0 : 1,
+          g.lit.find((key) => /^s[1-8]$/.test(key)) ?? 's8',
+          patches[kind].map((p) => p.name),
+          kind === 'drum' ? 0 : 10,
         )
       } else if (kind === 'drum') {
         m.slice.start = 0.05 + at() * 0.14
@@ -363,6 +334,49 @@ export function exampleScreen(cue?: ScreenCue): DisplayState | undefined {
       const absent: never = id
       return absent
     }
+  }
+  return m
+}
+
+export function blankScreen(
+  kind: Voice,
+  current = kind === 'synth' ? 60 : 53,
+  patch = patchFor(kind, 0),
+  seqName?: (typeof seqNames)[number],
+  pressed: string[] = [],
+) {
+  const tape = tapeState()
+  const seq = newSeq(seqName ?? 'Endless', kind)
+  const settings = {
+    mix: defaultMix(),
+    tempo: 80,
+    input: [0, 41, 20, 70] as Quad,
+    album: 0,
+    metronome: 0,
+    clock: 0,
+  }
+  const m: { -readonly [K in keyof DisplayState]: DisplayState[K] } = {
+    kind,
+    page: kind,
+    settings,
+    current,
+    tape,
+    patch,
+    shift: pressed.includes('shift'),
+    tip: '',
+    message: '',
+    tab: 0,
+    slice: patch.slices[keyIndex(current)],
+    dbox: boxPreset(keyIndex(current)),
+    seq,
+    seqIndex: -1,
+    keys: new Map(pressed.filter((k) => /^n\d+$/.test(k)).map((k) => [k, LOW + Number(k.slice(1))])),
+    running: false,
+    tapeArmed: false,
+    albumRecording: false,
+    angle: 0,
+    tempo: 80,
+    time: new Date(),
   }
   return m
 }

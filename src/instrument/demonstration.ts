@@ -10,7 +10,7 @@ const ease = (n: number) => {
 }
 const position = (id: string) => byId.get(id)?.x ?? 0
 const simultaneous = (g: Grip) => g.keys.length > 1 && !g.choice
-function span(g: Grip) {
+export function span(g: Grip) {
   if (g.hold) return g.hold + 0.76
   return (g.keys.some(knob) ? 1.85 : 1.24) + (simultaneous(g) ? 0.36 : 0)
 }

@@ -2,6 +2,11 @@ import { wave } from './files'
 import { clamp } from '../lib/music'
 import { analyze } from './signal'
 import type { Slice } from '../instrument/patches'
+let example: Float32Array | undefined
+// The example OLED and the demo voice share one generated sample. It
+// never reads a recording or microphone input from the learner.
+export const exampleRate = 24000
+export const exampleSignal = () => (example ??= foleySignal(3, exampleRate))
 export const objects = ['Bottle pop', 'Tin lid', 'Paper rip', 'Spring', 'Cupboard', 'Rain stick']
 // Short original foley studies. Each impact uses a fresh attack and resonant body.
 export function foley(index: number, rate = 44100) {

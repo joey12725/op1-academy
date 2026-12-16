@@ -1,3 +1,4 @@
+import { recordAlbum, playAlbum, stopAlbum } from './audio/album'
 import { lazy, Suspense, useEffect } from 'react'
 import {
   AudioLines,
@@ -19,7 +20,7 @@ import { Logo } from './components/Icons'
 import { closeTapeInput, useDevices, toggleTapeInput } from './lib/devices'
 import { AttachDialog } from './components/Attach'
 import { machine, useMidi } from './instrument/machine'
-import { capture, useCapture } from './audio/record'
+import { useCapture } from './audio/record'
 import { recentKeys } from './lib/keyHistory'
 import { checkProviders, stopSpeech, useTutor } from './lib/teacher'
 import { useUI, ui, notify, panel, navigate, setupGlobalKeys } from './lib/ui'
@@ -189,6 +190,7 @@ export function App() {
       if (!document.hidden && (page === 'jam' || page === 'practice')) recentKeys.push(e)
       if (e.down && useTutor.getState().speaking) stopSpeech()
     })
+    window.addEventListener('stop-players', stopAlbum)
     machine.onMedia = (id) => {
       if (id === 'audioInput') {
         if (useDevices.getState().tapeStream || useDevices.getState().opening) closeTapeInput()
@@ -205,11 +207,10 @@ export function App() {
           })
           notify('Output to input · Choose a free track to combine one loop.')
         } else panel('connect')
-      } else if (id === 'album' && capture.recording && machine.albumRecording) {
-        void capture.finish().then(() => panel('album'))
-        machine.albumRecording = false
-        machine.emit()
-      } else panel(id)
+      } else if (id === 'album') void recordAlbum()
+      else if (id === 'playAlbum') void playAlbum()
+      else if (id === 'stopAlbum') stopAlbum()
+      else panel(id)
     }
     void checkProviders().then(() => {
       const result = new URL(location.href).searchParams.get('signin')
@@ -224,6 +225,8 @@ export function App() {
     return () => {
       cleanup()
       unsub()
+      window.removeEventListener('stop-players', stopAlbum)
+      stopAlbum()
       clearInterval(trim)
       recentKeys.clear()
       if (useDevices.getState().opening || useDevices.getState().tapeStream) closeTapeInput()

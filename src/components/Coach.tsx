@@ -24,6 +24,7 @@ import {
   FolderOpen,
   Video,
 } from 'lucide-react'
+import { ScreenLoop, ScreenPicker } from './ScreenLoop'
 import { KeyboardMusic } from 'lucide-react'
 import { recentKeys as recent, type KeyClip } from '../lib/keyHistory'
 import { useBook, prefs } from '../lib/progress'
@@ -33,6 +34,7 @@ import {
   cancelReview,
   dictate,
   resetConversation,
+  postScreen,
   say,
   stopSpeech,
   suggest,
@@ -151,6 +153,7 @@ function RecipeCoach({ id }: { id: RecipeId }) {
         ))}
       </div>
       <p>{move.text}</p>
+      <ScreenLoop guide spec={{ screen: 'Guide', recipe: id, step: step + 1 }} />
       {performed && (
         <div className="micro success">
           <Check />
@@ -226,7 +229,7 @@ export function Coach({
   const key = threadKey(),
     conversation = messages[key] ?? []
   const { voice } = useBook((s) => s.preferences)
-  const { page, recipe: guide } = useUI()
+  const { page, recipe: guide, step: guideStep } = useUI()
   const [menu, setMenu] = useState(false)
   const [extras, setExtras] = useState(false)
   const [keys, chooseKeys] = useState<KeyClip>()
@@ -258,10 +261,15 @@ export function Coach({
   const cap = useCapture()
   const body = useRef<HTMLDivElement>(null),
     textarea = useRef<HTMLTextAreaElement>(null)
+  const guidePosition = guide ? key + '/' + guide + '/' + guideStep : ''
+  const lastPosition = useRef('')
   useEffect(() => {
-    if (body.current)
-      body.current.scrollTop = guide ? 0 : conversation.length || error ? body.current.scrollHeight : 0
-  }, [conversation.length, busy, guide, tip, error])
+    const el = body.current
+    if (!el) return
+    const openedStep = guidePosition && lastPosition.current !== guidePosition
+    lastPosition.current = guidePosition
+    el.scrollTop = openedStep || (!conversation.length && !error) ? 0 : el.scrollHeight
+  }, [key, conversation.length, busy, guidePosition, tip, error])
   useEffect(
     () => () => {
       cancelSpeechInput()
@@ -272,7 +280,7 @@ export function Coach({
   const audition = useSyncExternalStore(transport.subscribe, () =>
     transport.options?.audition ? transport.phrase : undefined,
   )
-  const spoken = conversation.findLast((v) => v.role === 'coach')
+  const spoken = conversation.findLast((v) => v.role === 'coach' && v.text)
   const voiceLine = guide
     ? recipes[guide].moves[useUI.getState().step]?.text
     : (spoken?.text ?? [intro, tip].filter(Boolean).join(' '))
@@ -407,7 +415,8 @@ export function Coach({
         {conversation.map((v, i) => (
           <div key={i} className={'chat message-' + v.role}>
             {v.source && <div className="source">{v.source}</div>}
-            <p>{v.text}</p>
+            {v.text && <p>{v.text}</p>}
+            {v.visual && <ScreenLoop spec={v.visual} add={busy ? undefined : postScreen} />}
             {v.movement && cap.preview?.video && v.movement.take === cap.preview.meta.id && (
               <MovementReplay video={cap.preview.video} movement={v.movement} />
             )}
@@ -629,6 +638,7 @@ export function Coach({
               >
                 <Plus />
               </button>
+              {!cap.recording && <ScreenPicker disabled={busy} add={postScreen} />}
               {cap.recording ? (
                 <button
                   type="button"

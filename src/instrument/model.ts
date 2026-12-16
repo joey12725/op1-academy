@@ -22,6 +22,7 @@ import type { Gesture } from './fingering'
 
 export type SceneState = {
   preview?: DisplayState
+  screenTime?: number
   example?: ScreenCue
   marks: Map<number, KeyMark>
   lit: string[]
@@ -396,18 +397,18 @@ export function createModel(el: HTMLCanvasElement, gl: WebGL2RenderingContext): 
     update(state, t, dt) {
       project(state, dt)
       if (t - displayAt > 54 || lastRev !== machine.revision || !displayAt) {
-        drawDisplay(ctx, t, state.preview ?? exampleScreen(state.example))
+        drawDisplay(ctx, state.screenTime ?? t, state.preview ?? exampleScreen(state.example))
         tex.needsUpdate = true
         displayAt = t
         lastRev = machine.revision
       }
       for (const ctrl of controls) ctrl.update(state, t, dt)
       for (const hand of hands) hand.update(state.gestures, dt)
-      const vol = engine.level
+      const screen = state.preview ?? machine
+      const vol = state.preview ? Math.max(0, ...screen.tape.peaks) : engine.level
       leds.forEach(
         (l, i) =>
-          (l.visible =
-            machine.page === 'help' || (i === 4 && !!machine.keys.size) || vol > (5 - i) * 0.057),
+          (l.visible = screen.page === 'help' || (i === 4 && !!screen.keys.size) || vol > (5 - i) * 0.057),
       )
       renderer.render(scene, cam)
     },
