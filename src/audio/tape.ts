@@ -1,3 +1,4 @@
+import { queueLoop, clearsQueue, type LoopMove, type LoopWindow } from './loopQueue'
 import { clamp, mod, type Voice } from '../lib/music'
 import type { Patch, Slice } from '../instrument/patches'
 
@@ -19,6 +20,7 @@ export type TapeState = {
   chopDuration: number
   level: number
   loop: boolean
+  queued?: LoopWindow
   inPoint: number
   outPoint: number
   break: boolean
@@ -63,6 +65,7 @@ export type TapeMessage = {
   sound?: SoundMemory
   readMemory?: 6 | 12
   crank?: number
+  loopMove?: LoopMove
   set?: Partial<TapeState>
   edit?: Edit
   delta?: number
@@ -136,6 +139,7 @@ export class Tape {
     return {
       state: {
         ...this.state,
+        queued: undefined,
         recording: false,
         manual: false,
         bouncing: false,
@@ -394,6 +398,14 @@ export class Tape {
         { sound: m.sound, track: s.track, all: false, data: new Float32Array(this.rate), offset: 0 },
       ]
     }
+    if (m.loopMove) {
+      const change = queueLoop(s, m.loopMove)
+      if (change.position !== undefined) {
+        this.finish()
+        if (s.stutter) this.stutterStart += change.position - s.position
+      }
+      Object.assign(s, change)
+    }
     if (m.crank && s.manual && Number.isFinite(m.crank)) {
       if (Math.sign(m.crank) !== Math.sign(this.crankSpeed)) {
         this.finish()
@@ -407,6 +419,7 @@ export class Tape {
       this.state = {
         ...tapeState(),
         ...m.load.state,
+        queued: undefined,
         playing: false,
         recording: false,
         manual: false,
@@ -466,6 +479,7 @@ export class Tape {
         next.reverse !== undefined
       )
         this.finish()
+      if (clearsQueue(next)) s.queued = undefined
       if (next.recording && !s.recording) this.remember()
       if (next.stutter && !s.stutter) this.stutterStart = s.position
       Object.assign(s, next)
@@ -511,9 +525,9 @@ export class Tape {
     // Advance in tape frames. Repeatedly adding seconds and flooring the
     // product skipped samples at normal speed and slipped by one at a wrap.
     const delta = ((s.manual ? this.crankSpeed : s.speed * (s.reverse ? -1 : 1)) * this.rate) / outputRate
-    const start = s.inPoint * this.rate,
-      end = s.outPoint * this.rate,
-      limit = s.duration * this.rate
+    let start = s.inPoint * this.rate,
+      end = s.outPoint * this.rate
+    const limit = s.duration * this.rate
     const snap = (n: number) => (Math.abs(Math.round(n) - n) < 1e-7 ? Math.round(n) : n)
     let frame = snap(s.position * this.rate)
     const levels = s.volumes.map((v, t) => (s.mute[t] ? 0 : v / 80))
@@ -528,7 +542,16 @@ export class Tape {
         }
         s.position = delta > 0 ? s.outPoint : s.inPoint
         this.finish()
-        frame = start + mod(frame - start, end - start)
+        const phase = mod(frame - start, end - start)
+        if (s.queued) {
+          if (s.stutter) this.stutterStart += s.queued.start - s.inPoint
+          s.inPoint = s.queued.start
+          s.outPoint = s.queued.end
+          s.queued = undefined
+          start = s.inPoint * this.rate
+          end = s.outPoint * this.rate
+        }
+        frame = snap(start + phase)
       }
       if (frame < 0 || frame >= limit) {
         frame = clamp(frame, 0, limit)

@@ -1,3 +1,4 @@
+import { adjacentBar, queueLoop } from '../audio/loopQueue'
 import { tapeBar } from '../instrument/clock'
 import { recordAlbum, stopAlbum } from '../audio/album'
 import { useState, useEffect } from 'react'
@@ -107,8 +108,12 @@ function Timeline() {
   const m = useMachine(),
     s = m.tape
   const [span, setSpan] = useState(32)
-  const extent = Math.min(span, s.duration)
-  const start = Math.min(s.duration - extent, Math.floor(s.position / (extent * 0.9)) * extent * 0.9)
+  const left = s.queued ? Math.min(s.queued.start, s.inPoint) : s.position
+  const right = s.queued ? Math.max(s.queued.end, s.outPoint) : s.position
+  const extent = Math.min(Math.max(span, (right - left) * 1.12), s.duration)
+  const start = s.queued
+    ? clamp((left + right - extent) / 2, 0, s.duration - extent)
+    : Math.min(s.duration - extent, Math.floor(s.position / (extent * 0.9)) * extent * 0.9)
   const pct = (n: number) => ((n - start) / extent) * 100 + '%'
   const setPos = (n: number) => engine.setTape({ position: clamp(n, 0, s.duration) })
   const click = (e: React.MouseEvent<HTMLButtonElement>, track: number) => {
@@ -199,6 +204,15 @@ function Timeline() {
                   style={{ left: pct(s.inPoint), width: ((s.outPoint - s.inPoint) / extent) * 100 + '%' }}
                 />
               )}
+              {s.queued && (
+                <i
+                  className="tape-loop next"
+                  style={{
+                    left: pct(s.queued.start),
+                    width: ((s.queued.end - s.queued.start) / extent) * 100 + '%',
+                  }}
+                />
+              )}
               <i className="head" style={{ left: pct(s.position) }} />
             </button>
             <button
@@ -258,6 +272,11 @@ export function TapeLab() {
     engine.send({ edit })
   }
   const bar = tapeBar(m.tempo, s.speed)
+  const travel = s.loop && s.playing && !s.manual && !s.bouncing
+  const navigate = (d: 1 | -1) =>
+    travel
+      ? engine.send({ loopMove: d })
+      : engine.setTape({ position: adjacentBar(s.position, d, bar, s.duration) })
   const loop = (start: number) =>
     engine.setTape({
       loop: true,
@@ -341,17 +360,19 @@ export function TapeLab() {
             </button>
             <button
               className="icon"
-              title="Previous bar"
-              aria-label="Previous bar"
-              onClick={() => engine.setTape({ position: Math.max(0, s.position - bar) })}
+              title={travel ? 'Shift + ← · queue previous loop' : 'Previous bar'}
+              aria-label={travel ? 'Queue previous loop' : 'Previous bar'}
+              disabled={travel && !('queued' in queueLoop(s, -1))}
+              onClick={() => navigate(-1)}
             >
               <ChevronLeft />
             </button>
             <button
               className="icon"
-              title="Next bar"
-              aria-label="Next bar"
-              onClick={() => engine.setTape({ position: Math.min(s.duration, s.position + bar) })}
+              title={travel ? 'Shift + → · queue next loop' : 'Next bar'}
+              aria-label={travel ? 'Queue next loop' : 'Next bar'}
+              disabled={travel && !('queued' in queueLoop(s, 1))}
+              onClick={() => navigate(1)}
             >
               <ChevronRight />
             </button>
@@ -360,6 +381,36 @@ export function TapeLab() {
               Show me
             </button>
           </div>
+          {travel &&
+            (s.queued ? (
+              <div className="row wrap tape-cue">
+                <span>
+                  Up next ·{' '}
+                  <b>
+                    {clock(s.queued.start)} – {clock(s.queued.end)}
+                  </b>
+                </span>
+                <span className="micro">
+                  In{' '}
+                  {Math.max(
+                    0,
+                    (s.reverse ? s.position - s.inPoint : s.outPoint - s.position) / s.speed,
+                  ).toFixed(1)}{' '}
+                  s
+                </span>
+                <button className="chip" onClick={() => engine.send({ loopMove: 'jump' })}>
+                  <Play />
+                  Jump now
+                </button>
+                <button className="text-link" onClick={() => engine.send({ loopMove: 'cancel' })}>
+                  Stay here
+                </button>
+              </div>
+            ) : (
+              <p className="setting-hint">
+                Shift + ← or → queues another loop. Press Play to jump there on the same beat.
+              </p>
+            ))}
           {tab === 'track' ? (
             <>
               <div className="row wrap">

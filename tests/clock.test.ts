@@ -45,3 +45,11 @@ describe('Tempo links on the original', () => {
     })
   })
 })
+import { adjacentBar } from '../src/audio/loopQueue'
+it('snaps bar arrows to the grid from a partial bar', () => {
+  expect(adjacentBar(2.81, -1, 2, 360)).toBe(2)
+  expect(adjacentBar(2.81, 1, 2, 360)).toBe(4)
+  expect(adjacentBar(2.00001, -1, 2, 360)).toBe(0)
+  expect(adjacentBar(1.99999, 1, 2, 360)).toBe(4)
+  expect(adjacentBar(359, 1, 3, 360)).toBe(360)
+})

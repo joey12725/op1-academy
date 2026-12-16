@@ -43,6 +43,12 @@ export const screenGroups = {
 export const screenNames = Object.values(screenGroups).flat()
 export const encoderColors = ['blue', 'green', 'white', 'orange']
 export const playChoices = {
+  Tape: ['record', 'overdub', 'crank', 'speed'],
+  Loop: ['set points', 'loop a take', 'queue next', 'jump now', 'queue back', 'leave and return'],
+  'Lift and drop': ['move', 'repeat drop', 'lift all', 'split', 'join', 'slide'],
+  Break: ['free', 'loop'],
+  Reverse: ['hold', 'play backwards'],
+  Album: ['record', 'listen'],
   Finger: ['join', 'replace', 'fill in'],
   Pattern: ['forward', 'reverse', 'cycle'],
   Endless: ['forward', 'reverse', 'random'],

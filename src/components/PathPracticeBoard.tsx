@@ -32,14 +32,16 @@ const colors = ['Blue', 'Green', 'White', 'Orange']
 
 export function PathPracticeBoard({
   spec,
+  deck = false,
   back,
   result,
 }: {
   spec: ScreenSpec
+  deck?: boolean
   back: () => void
   result: () => void
 }) {
-  const [study] = useState(() => new PathPractice(spec))
+  const [study] = useState(() => new PathPractice(spec, deck))
   const [revision, render] = useReducer((n) => n + 1, 0)
   const canvas = useRef<HTMLCanvasElement>(null)
   const bridge = useMidi()
@@ -87,14 +89,40 @@ export function PathPracticeBoard({
   }, [bridge, input, study])
   const { done, hints, path, part, pressed } = study
   const hint = done
-    ? 'You found it. Listen to the example or try the same route unaided.'
+    ? deck
+      ? 'You have the button order. Listen to the timing, then try it from memory.'
+      : 'You found it. Listen to the example or try the same route unaided.'
     : hints
-      ? part!.hint
-      : 'Find the screen from memory. The shortcuts are below the instrument.'
+      ? (deck ? part!.label + ' · ' : '') + part!.hint
+      : deck
+        ? 'Try the button sequence from memory.'
+        : 'Find the screen from memory. The shortcuts are below the instrument.'
   const highlighted = (key: string) => hints && part?.grip.keys.includes(key)
-  const keys = controlKeys.concat(
-    path.flatMap((p) => p.grip.keys.filter((k) => k.startsWith('n') || k === 'line')),
-  )
+  const keys = deck
+    ? [
+        'tape',
+        'album',
+        't1',
+        't2',
+        't3',
+        't4',
+        's1',
+        's2',
+        's3',
+        's4',
+        's5',
+        's6',
+        'lift',
+        'drop',
+        'split',
+        'rec',
+        'play',
+        'stop',
+        'left',
+        'right',
+        'shift',
+      ]
+    : controlKeys.concat(path.flatMap((p) => p.grip.keys.filter((k) => k.startsWith('n') || k === 'line')))
   const target =
     spec.screen === 'Erase' ? 'Leave the erase prompt' : spec.screen + (spec.mode ? ' · ' + spec.mode : '')
   const reset = (show: boolean) => {
@@ -163,7 +191,11 @@ export function PathPracticeBoard({
                     aria-pressed={pressed.has(key)}
                     data-next={!!highlighted(key)}
                   >
-                    {controls[key] ?? label(LOW + Number(key.slice(1)), study.voice, true)}
+                    {deck && /^s[1-6]$/.test(key)
+                      ? key[1] +
+                        ' · ' +
+                        ['In', 'Out', 'Loop', 'Break', 'Reverse', 'Chop'][Number(key[1]) - 1]
+                      : (controls[key] ?? label(LOW + Number(key.slice(1)), study.voice, true))}
                   </button>
                 ))}
               </div>
@@ -191,7 +223,9 @@ export function PathPracticeBoard({
         This is a practice copy.{' '}
         {done
           ? 'Your sounds and Tape are untouched.'
-          : 'Tap a control or drag a dial. Tap Shift once to latch it for a chord.'}
+          : deck
+            ? 'Follow the button order here at your pace. Tap the first button once to hold it. No sound is recorded.'
+            : 'Tap a control or drag a dial. Tap Shift once to latch it for a chord.'}
       </p>
       <footer className="between wrap">
         <button className="chip" onClick={back}>

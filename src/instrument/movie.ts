@@ -1,4 +1,6 @@
 import { fitOctave, pitchOf, registerName } from './register'
+import { tapeScene, type DeckMove } from './deckMovie'
+export { tapeBeat } from './deckMovie'
 import { signalMovie } from './signalFlow'
 import { inputAt, inputNames, inputPosition } from './inputSources'
 import { traceAt, traceStrikes } from './dialTrace'
@@ -56,6 +58,7 @@ export type Movie = {
   targets?: Quad
   startValue?: number
   strikes?: { at: number; gate: number }[]
+  deck?: DeckMove[]
   entryIssue?: string
   entry?: EntryAction[]
   playAt?: number
@@ -439,102 +442,6 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
 
 // Tape travel in beats, independent of drawing refresh and playback rate.
 // Break freezes free tape. Chop repeats the audio under a moving playhead.
-export function tapeBeat(title: string, beat: number, monitor = false) {
-  if (title === 'Loop') return 4 + mod(beat, 4)
-  if (title === 'Break') return beat < 3 ? beat : beat < 5 ? 3 : beat - 2
-  if (title === 'Reverse') return beat < 3 ? beat : beat < 5 ? 6 - beat : beat - 4
-  if (title === 'Chop' && monitor && beat >= 3 && beat < 5) return 3 + mod(beat - 3, 0.25)
-  if (title === 'Lift and drop') return clamp(beat, 2, 5)
-  return beat
-}
-function tapeScene(v: ScreenSpec, m: State): Movie {
-  const t = m.tape
-  const title = v.screen,
-    album = title === 'Album',
-    edit = title === 'Lift and drop',
-    loop = title === 'Loop'
-  const guide: RecipeId = album
-    ? 'album'
-    : edit
-      ? 'edit'
-      : loop
-        ? 'loop'
-        : title === 'Tape'
-          ? 'tape'
-          : 'tricks'
-  const hand = ['Break', 'Reverse', 'Chop'].indexOf(title)
-  const quarter = 60 / m.tempo
-  const tr = (v.track ?? 2) - 1
-  m.page = album ? 'album' : 'tape'
-  m.settings.album = v.side ?? 0
-  t.track = tr
-  t.playing = true
-  t.loop = loop
-  t.inPoint = quarter * 4
-  t.outPoint = quarter * 8
-  const originals = [0, 1, 2, 3].map((i) => [
-    {
-      start: edit && i === tr ? 2 * quarter : 0,
-      end: quarter * (edit && i === tr ? 4 : i === 0 ? 12 : 10),
-    },
-  ])
-  t.regions = originals.map((r) => [...r])
-  if (v.values) t.level = v.values[3]
-  return {
-    title,
-    guide,
-    duration: quarter * 8,
-    setup: album
-      ? 'Album · T1'
-      : edit
-        ? 'Tape · rehearse on a spare copy'
-        : loop
-          ? 'Tape · 1 in · 2 out · 3 loop'
-          : 'Tape · T' + (tr + 1),
-    sample(seconds) {
-      const beat = seconds / quarter,
-        inside = beat >= 3 && beat < 5
-      t.break = hand === 0 && inside
-      t.reverse = hand === 1 && inside
-      t.stutter = hand === 2 && inside
-      t.position = quarter * tapeBeat(title, beat)
-      m.albumRecording = album
-      if (album) m.albumPosition = seconds
-      t.recording = title === 'Tape' && beat >= 2 && beat < 7
-      if (title === 'Tape')
-        t.regions[tr] = beat < 2 ? [] : [{ start: 2 * quarter, end: Math.min(7, beat) * quarter }]
-      if (edit) {
-        t.regions[tr] =
-          beat < 2 ? [...originals[tr]] : beat < 5 ? [] : [{ start: 5 * quarter, end: 7 * quarter }]
-        t.position = quarter * clamp(beat, 2, 5)
-      }
-      const cue = album
-        ? 'Record to side ' + (m.settings.album ? 'B' : 'A') + ' · Play'
-        : edit
-          ? beat < 2
-            ? 'Select the copied region'
-            : beat < 3
-              ? 'Lift · the region leaves Tape'
-              : beat < 5
-                ? 'Blue · scrub to a new position'
-                : 'Drop · listen to the new placement'
-          : loop
-            ? '3 · loop between the marks'
-            : hand >= 0
-              ? inside
-                ? 'Hold ' + (hand + 4) + ' · ' + title
-                : beat < 3
-                  ? 'Press Play'
-                  : 'Release ' + (hand + 4) + ' · hear the return'
-              : beat < 2
-                ? 'Select track ' + (tr + 1)
-                : beat < 7
-                  ? 'Hold Record and press Play'
-                  : 'Release Record'
-      return { state: m, cue }
-    },
-  }
-}
 function chooser(v: ScreenSpec, m: State): Movie {
   const title = v.screen
   const [type, button, items, guide]: [BrowserMenu['type'], string, readonly string[], RecipeId] =

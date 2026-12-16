@@ -1,3 +1,4 @@
+import { editSource, switchingLoops } from '../instrument/deckMovie'
 import { MasterBus } from './master'
 import { demoSource } from './arrange'
 import { gain, filter } from './sound'
@@ -15,23 +16,36 @@ export function demoTracks(movie: Movie, bpm: number, track: number) {
   const frames = Math.ceil(seconds * rate)
   const quarter = 60 / bpm,
     name = movie.title
+  const mode = movie.request?.mode
+  const sparse = name === 'Loop' && switchingLoops(mode)
+  track = (movie.request?.track ?? track + 1) - 1
   const tracks = stems.map(() => new Float32Array(frames))
   for (let i = 0; i < frames; i++) {
     const t = i / rate,
       beat = t / quarter
     if (name === 'Break' && beat >= 3 && beat < 5) continue
-    const pos = tapeBeat(name, beat, true)
+    const pos = tapeBeat(name, beat, true, mode)
+    if (pos < 0) continue
     const index = Math.round(pos * quarter * rate)
     let fade = Math.min(1, (i + 1) / 96, (frames - i) / 96)
     if (name === 'Break') fade *= clamp(Math.min(Math.abs(beat - 3), Math.abs(beat - 5)) * quarter * 300)
-    if (name === 'Loop') fade *= clamp(Math.abs(beat - 4) * quarter * 300)
+    if (name === 'Loop') fade *= clamp(Math.min(mod(pos, 4), 4 - mod(pos, 4)) * quarter * 300)
     if (name === 'Chop' && beat >= 3 && beat < 5) {
       const local = mod(beat - 3, 0.25)
       fade *= clamp(Math.min(local, 0.25 - local) * quarter * 300)
     }
     for (let j = 0; j < 4; j++) {
-      if (name === 'Tape' && j === track && (beat < 2 || beat >= 7)) continue
-      tracks[j][i] = (stems[j].mono[index] ?? 0) * fade
+      if (sparse && j % 2 === 0 && pos >= 4) continue
+      if (name === 'Lift and drop') {
+        const source = editSource(mode, pos, j, track)
+        if (source >= 0) tracks[j][i] = (stems[j].mono[Math.round(source * quarter * rate)] ?? 0) * fade
+        continue
+      }
+      if (name === 'Tape' && mode === 'crank' && j !== track) continue
+      const recording = name === 'Tape' && j === track && mode !== 'speed'
+      const level = recording ? (movie.request?.values?.[3] ?? 80) / 80 : 1
+      const layer = recording && mode === 'overdub' ? (stems[(j + 1) % 4].mono[index] ?? 0) * 0.62 : 0
+      tracks[j][i] = ((stems[j].mono[index] ?? 0) * level + layer) * fade
     }
   }
   return { tracks, rate }

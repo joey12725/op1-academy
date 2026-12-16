@@ -336,3 +336,83 @@ describe('OP-1 Disk onto virtual Tape', () => {
     expect(tape.state.regions.flat()).toHaveLength(0)
   })
 })
+describe('live arrangement between two loops', () => {
+  function demo() {
+    const tape = new Tape(1000)
+    const data = Float32Array.from({ length: 8000 }, (_, i) => (i + 1) / 10000)
+    tape.control({ import: data, sampleRate: 1000 })
+    tape.control({
+      set: {
+        playing: true,
+        track: 1,
+        loop: true,
+        inPoint: 0,
+        outPoint: 2,
+        position: 1.998,
+        pans: [-1, 0, 0, 0],
+      },
+    })
+    return tape
+  }
+  it('waits until the actual sample boundary before a multi-loop leap, then keeps playing that window', () => {
+    const t = demo()
+    t.control({ loopMove: 1 })
+    t.control({ loopMove: 1 })
+    expect(t.state.queued).toEqual({ start: 4, end: 6 })
+    expect(t.snapshot().state.queued).toBeUndefined()
+    expect(t.state.position).toBe(1.998)
+    const { left } = render(t, 2004)
+    expect([...left.slice(0, 4)]).toEqual([...Float32Array.from([0.1999, 0.2, 0.4001, 0.4002])])
+    expect(left[2002]).toBeCloseTo(0.4001)
+    expect(t.state.queued).toBeUndefined()
+    expect(t.state.position).toBeCloseTo(4.002)
+  })
+  it('commits a request at the same beat when Play is pressed and respects reverse motion', () => {
+    const t = demo()
+    t.control({ loopMove: 1 })
+    t.control({ loopMove: 'jump' })
+    expect(t.state.position).toBeCloseTo(3.998)
+    t.control({ set: { position: 2.001, reverse: true } })
+    t.control({ loopMove: -1 })
+    expect([...render(t, 4).left]).toEqual([...Float32Array.from([0.2002, 0.2001, 0.2, 0.1999])])
+    expect(t.state.inPoint).toBe(0)
+    expect(t.state.outPoint).toBe(2)
+  })
+  it('preserves recording boundaries without writing across a skipped section', () => {
+    const t = demo()
+    t.control({ set: { recording: true } })
+    t.control({ loopMove: 1 })
+    t.control({ loopMove: 1 })
+    render(t, 6, new Float32Array(6).fill(0.5))
+    t.control({ set: { playing: false } })
+    expect(t.state.regions[1]).toEqual([
+      { start: 1.998, end: 2 },
+      { start: 4, end: 4.004 },
+    ])
+    expect(t.read(1, 3000)).toBe(0)
+    expect(t.read(1, 4000)).toBe(0.5)
+  })
+  it('cancels a move when returning to the current section, moving a brace, seeking or stopping', () => {
+    const t = demo()
+    t.control({ loopMove: -1 })
+    expect(t.state.queued).toBeUndefined()
+    t.control({ loopMove: 1 })
+    t.control({ loopMove: -1 })
+    expect(t.state.queued).toBeUndefined()
+    for (const set of [{ position: 0.1 }, { inPoint: 0.01 }, { outPoint: 2.02 }, { playing: false }]) {
+      t.control({ loopMove: 1 })
+      expect(t.state.queued).toBeDefined()
+      t.control({ set })
+      expect(t.state.queued).toBeUndefined()
+    }
+  })
+  it('keeps the fractional position during a change between different sample clocks', () => {
+    const t = demo()
+    t.control({ set: { position: 1.99925 } })
+    t.control({ loopMove: 1 })
+    t.control({ loopMove: 1 })
+    const { left } = render(t, 5, undefined, 2000)
+    expect(left[2]).toBeCloseTo(0.400125, 6)
+    expect(t.state.position).toBeCloseTo(4.00175, 6)
+  })
+})

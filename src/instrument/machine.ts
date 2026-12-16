@@ -30,6 +30,7 @@ import {
   turnTarget,
 } from '../audio/targets'
 import { engine, defaultMix } from '../audio/engine'
+import { adjacentBar } from '../audio/loopQueue'
 import { segmentAt } from '../audio/tape'
 import { wave } from '../audio/files'
 import { releaseMs } from '../audio/dynamics'
@@ -292,6 +293,7 @@ class Machine {
   private recordHeld = false
   private helpHeld = false
   private oldReverse = false
+  private tricksHeld = new Set<string>()
   private priorSequences = read<Partial<Record<string, SeqState>>>('previous-sequences', {})
   get canRestoreSequence() {
     return !!this.priorSequences[this.kind + this.seq.name]
@@ -843,6 +845,7 @@ class Machine {
       return
     }
     const s = this.tape
+    if (index >= 3 && index <= 5) this.tricksHeld.add('s' + (index + 1))
     switch (index) {
       case 0:
         engine.setTape({ inPoint: s.position })
@@ -895,15 +898,11 @@ class Machine {
       }
       seqArrow(this.seq, d, this.shift, this.noteHeldForSeq.size > 0)
     } else if (this.isTape || this.page === 'album') {
-      const step = this.shift ? tapeBar(this.tempo, s.speed) : 1
       if (this.shift && s.loop && s.playing) {
-        const delta = clamp(step * d, -s.inPoint, s.duration - s.outPoint)
-        engine.setTape({
-          inPoint: s.inPoint + delta,
-          outPoint: s.outPoint + delta,
-          position: s.position + delta,
-        })
-      } else engine.setTape({ position: clamp(s.position + step * d, 0, s.duration) })
+        engine.send({ loopMove: d > 0 ? 1 : -1 })
+      } else if (this.shift)
+        engine.setTape({ position: adjacentBar(s.position, d, tapeBar(this.tempo, s.speed), s.duration) })
+      else engine.setTape({ position: clamp(s.position + d, 0, s.duration) })
     } else if (this.shift) engine.bend(200 * d)
     else {
       this.settings.octave[this.kind] = clamp(this.octave + d, -4, 4)
@@ -962,6 +961,7 @@ class Machine {
     schedule()
   }
   stopTape() {
+    this.tricksHeld.clear()
     clearInterval(this.metTimer)
     this.pocket?.cancel()
     if (beatMatch(this.settings.clock)) midi.clock(252)
@@ -1111,10 +1111,14 @@ class Machine {
           break
         case 'play':
           if (this.page === 'erase') this.page = 'tape'
+          else if (this.tape.playing && this.tape.queued && !this.shift && !this.recordHeld)
+            engine.send({ loopMove: 'jump' })
           else this.playTape(this.recordHeld || this.tapeArmed)
           break
         case 'stop':
           if (this.page === 'album') this.onMedia?.(this.albumRecording ? 'album' : 'stopAlbum')
+          if (this.isTape && !this.tape.playing && !this.tapeArmed)
+            engine.setTape({ position: this.tape.inPoint })
           this.stopTape()
           if (this.page === 'erase') this.page = 'tape'
           break
@@ -1157,7 +1161,7 @@ class Machine {
       this.tip = ''
     }
     if (id === 'left' || id === 'right') engine.bend(0)
-    if (this.isTape) {
+    if (this.tricksHeld.delete(id)) {
       if (id === 's4') engine.setTape({ break: false })
       if (id === 's5') engine.setTape({ reverse: this.oldReverse })
       if (id === 's6') engine.setTape({ stutter: false })

@@ -1,3 +1,4 @@
+import { segmentAt } from '../audio/tape'
 import { stopPoints } from './signalFlow'
 import { releaseMs, type OutputLevels } from '../audio/dynamics'
 import { externalClock, pulseCount, tapeBar } from './clock'
@@ -45,7 +46,10 @@ export function drawTape(c: Pen, m: DisplayState) {
     at = t.position
   const time = mmss(at) + ':' + pad(mod(at, 1) * 100)
   const recording = t.recording || m.tapeArmed
-  const pos = (s: number) => 160 + (s - at) * 17
+  const width = t.queued
+    ? Math.max(9, at - Math.min(t.inPoint, t.queued.start), Math.max(t.outPoint, t.queued.end) - at)
+    : 9
+  const pos = (s: number) => 160 + (s - at) * (153 / width)
   box(c, 17, 11, 26, 26, white, 1.6)
   text(c, t.track + 1, 30, 24, 14, white, 'center', 17, 1.65)
   text(c, time, 160, 18, 15, recording ? red : white, 'center', 81, 1.55)
@@ -123,8 +127,9 @@ export function drawTape(c: Pen, m: DisplayState) {
   )
   dot(c, 296, 117 - t.level * 1.02, 3.4, red)
   if (m.settings.clock !== 0) {
-    const bar = tapeBar(m.tempo, t.speed)
-    for (let n = Math.max(0, Math.floor((at - 9) / bar)); n * bar <= at + 9; n++) {
+    const interval = tapeBar(m.tempo, t.speed)
+    const bar = interval * Math.max(1, Math.ceil(width / (interval * 50)))
+    for (let n = Math.max(0, Math.floor((at - width) / bar)); n * bar <= at + width; n++) {
       const x = pos(n * bar)
       plot(
         c,
@@ -146,11 +151,26 @@ export function drawTape(c: Pen, m: DisplayState) {
         [start, 132],
         [end, 132],
       ],
-      t.loop ? green : teal,
+      t.loop && !t.queued ? green : teal,
       1.55,
     )
-    for (const x of [start, end]) dot(c, x, 132, 1.9, t.loop ? green : teal)
+    for (const x of [start, end]) dot(c, x, 132, 1.9, t.loop && !t.queued ? green : teal)
+    if (t.queued) {
+      const a = clamp(pos(t.queued.start), 9, 311),
+        b = clamp(pos(t.queued.end), 9, 311)
+      plot(
+        c,
+        [
+          [a, 131],
+          [b, 131],
+        ],
+        green,
+        1.65,
+      )
+      for (const x of [a, b]) dot(c, x, 131, 2.1, green)
+    }
   }
+  const selected = !t.playing ? segmentAt(t.regions[t.track], t.position) : undefined
   // Leave a small gap at edit boundaries so touching regions stay legible.
   for (const [j, row] of t.regions.entries())
     for (const region of row) {
@@ -164,7 +184,7 @@ export function drawTape(c: Pen, m: DisplayState) {
           [l, y],
           [r, y],
         ],
-        region.sound ? green : t.mute[j] ? line : t.track === j ? red : dim,
+        region.sound ? green : region === selected ? blue : t.mute[j] ? line : t.track === j ? red : dim,
         j === t.track ? 1.95 : 1.5,
       )
     }

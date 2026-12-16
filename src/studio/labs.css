@@ -1149,3 +1149,16 @@ select.loop-choose {
 .tape-pass .text-link {
   overflow-wrap: anywhere;
 }
+.tape-loop.next {
+  background: repeating-linear-gradient(120deg, #00896029 0 5px, transparent 5px 10px);
+  border-color: #008360;
+}
+.tape-cue {
+  border-left: 3px solid #008360;
+  padding: 6px 12px;
+  background: #e2f5eb;
+  color: #175044;
+  border-radius: 4px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

@@ -15,9 +15,7 @@ export type ScreenNote = {
   legato?: boolean
 }
 export const hasDeckAudio = (movie: Movie) =>
-  !!movie.request &&
-  [...screenGroups.Recording, ...screenGroups.Mixer].includes(movie.request.screen) &&
-  movie.title !== 'Lift and drop'
+  !!movie.request && [...screenGroups.Recording, ...screenGroups.Mixer].includes(movie.request.screen)
 export function canHear(movie: Movie) {
   if (hasDeckAudio(movie)) return true
   return Boolean(

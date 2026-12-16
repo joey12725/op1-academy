@@ -214,7 +214,22 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
     const t = m.tape
     const screen = t.break ? 'Break' : t.stutter ? 'Chop' : t.reverse ? 'Reverse' : t.loop ? 'Loop' : 'Tape'
     return shown(
-      { screen, track: t.track + 1, bpm, values: [0, 0, 0, Math.round(t.level)] },
+      {
+        screen,
+        track: t.track + 1,
+        bpm,
+        values: [0, 0, 0, Math.round(t.level)],
+        mode:
+          screen === 'Loop' && t.queued
+            ? t.queued.start > t.inPoint
+              ? 'queue next'
+              : 'queue back'
+            : screen === 'Break' && t.loop
+              ? 'loop'
+              : t.manual && screen === 'Tape'
+                ? 'crank'
+                : undefined,
+      },
       'Your tempo and selected track with example audio. No tape contents are attached.',
     )
   }
@@ -229,7 +244,7 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
     )
   if (m.page === 'album')
     return shown(
-      { screen: 'Album', side: m.settings.album, bpm },
+      { screen: 'Album', side: m.settings.album, bpm, mode: m.albumPlaying ? 'listen' : undefined },
       'The selected side with a practice recording.',
     )
   if (m.page === 'signal') {

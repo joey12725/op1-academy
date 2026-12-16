@@ -132,6 +132,24 @@ The browser uses virtual tilt and test control changes for examples. Jam accepts
 - **Ask directly.** Try *“Show a 90 BPM Pattern with kick on beats 1 and 3 and snare on 2 and 4.”* Or *“Show the blue knob on the envelope. What changes when I turn it up?”* The teacher can offer a loop beside its explanation and a separate action you can choose to take.
 - **Try a walkthrough.** From the example, choose **Related guide**. Each step has its own loop. If you're stuck, go back one step and check which page and Shift state the example shows.
 
+## Get out of a short groove
+
+Open **Loop → Leave and return**. Turn on the speaker. The same bar plays with four parts, then with only the high tune and hats, then with all four again. The return can feel bigger without changing the master volume.
+
+1. Select **Show on instrument**. On beat three the left thumb holds Shift while the left index finger taps →. The green marks move ahead of the playhead. The sound changes at the end of this bar.
+2. In the thinner bar, tap **Shift + ←** on beat three. Let the full groove come back on its own.
+3. Compare **Queue next** with **Jump now**. In the second example, Play brings in the new section immediately at the same point in the bar. Which version leaves more room to anticipate the change?
+4. Choose **Try these moves** to learn the order on a separate practice copy. In **Jam → Tape**, try it on two adjacent, equally long sections of your own. Start with one section looped and playing. Leave recording off. The arrows beside Loop queue a move and show the time until the change. **Stay here** cancels it.
+5. Repeat without prompts. This time play a new two-note answer when the full version returns. Take a second pass and change only the timing of that answer.
+
+The [original Tape guide, section 8.15](https://teenage.engineering/guides/op-1/original/tape-mode) explains moving sections while the loop plays. [Players describe the queued switch and Play shortcut](https://op-forums.com/t/shift-arrow-keys-while-tape-is-playing/3904). The Academy uses whole loop lengths for that move. When stopped, Shift and an arrow move to the neighboring bar line. The stopped [Stop shortcut](https://op-forums.com/t/how-do-i-remove-a-loop/14262) returns to the In marker. Test the timing on your own unit before a performance.
+
+### Hear an edit before touching the real tape
+
+**Lift and drop** has examples for splitting, joining, sliding, repeating a drop and lifting all tracks. Choose a move to stop on it. The playback uses example audio, including the empty space where the lifted take used to be. Try the **Break** animation once with Loop off and once with Loop on. Count through both gaps.
+
+**Tape → Record** shows when to let go of the Record and Play keys. Recording continues until Stop. **Album → Record** shows the trip from Album T1 to Tape and Play, then back to Album T3. Back up the chosen side before using T1 on hardware. See [song rendering and connectivity](https://teenage.engineering/guides/op-1/original/song-rendering-and-connectivity).
+
 ## Play a reverb change on the downbeat
 
 Watch [Dirtyhands by bgm, 0:50–0:59](https://makertube.net/videos/watch/5965e3e9-38df-4f36-80bb-41826dbf540d?start=50s). Follow the orange knob as the spring appears. In **Master effect → Playback settings**, choose **Spring** and **Tap T3 on bar 2**. The first bar adds space to the practice mix. The second bypasses the effect. Keep tapping through both. Which change did you hear more clearly?

@@ -26,9 +26,18 @@ const cards: Record<string, [string, string]> = {
     'Hear a chord one note at a time.',
     'sequencer music paper score runs arp arpeggiator notes stave staff lines dots dashes',
   ],
-  Tape: ['Layer sounds on four tracks.', 'record tape deck reels spools recorder overdub'],
-  Loop: ['Repeat just the bars you choose.', 'tape repeat loop in out brackets'],
-  'Lift and drop': ['Move a piece of recorded sound.', 'tape edit cut copy paste scissors split'],
+  Tape: [
+    'Layer sounds on four tracks.',
+    'record tape deck reels spools recorder overdub speed pitch crank',
+  ],
+  Loop: [
+    'Repeat just the bars you choose.',
+    'tape repeat loop in out brackets move markers jump next queue back return shift section arrange',
+  ],
+  'Lift and drop': [
+    'Move a piece of recorded sound.',
+    'tape edit cut copy paste scissors split join lift all slide',
+  ],
   Break: ['Stop the tape for a beat.', 'tape brake pause slow down 4 silence'],
   Reverse: ['Hear the tape backwards.', 'tape flip rewind backwards 5'],
   Chop: ['Stutter on a short slice.', 'tape repeat glitch cut 6 retrigger'],

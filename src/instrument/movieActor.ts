@@ -39,7 +39,6 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
   const p = frame.entry
     ? (seconds - frame.entry.at) / (frame.entry.until - frame.entry.at)
     : (frame.dialFraction ?? seconds / movie.duration)
-  const q = 60 / m.tempo
   const dial = (i: number, direction = 1) => {
     const key = 'k' + i
     const progress = clamp((p - 0.09) / (movie.request?.bypass ? 0.33 : 0.51))
@@ -112,20 +111,7 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
     } else if (frame.dial !== undefined) dial(frame.dial)
     else if (s.hold) dial(3)
     else press('n7', 0, movie.duration)
-  } else if (m.page === 'tape') {
-    if (['Break', 'Reverse', 'Chop'].includes(movie.title))
-      press('s' + (4 + ['Break', 'Reverse', 'Chop'].indexOf(movie.title)), 3 * q, 5 * q)
-    else if (movie.title === 'Lift and drop') {
-      press('lift', 2 * q, 2.42 * q, 'L')
-      press('drop', 5 * q, 5.42 * q, 'L')
-    } else if (movie.title === 'Loop') press('s3', 0.1, 0.45)
-    else {
-      press('t' + (m.tape.track + 1), 0.1, 0.47, 'R')
-      press('rec', 1.72 * q, 6.95 * q, 'L', 3)
-      press('play', 2 * q, 2.6 * q, 'L', 2)
-    }
-  } else if (m.page === 'album') press('t1', 0, 0.5)
-  else if (m.page === 'signal') {
+  } else if (m.page === 'signal') {
     press('shift', 0, 0.8, 'L', 5)
     press('mixer', 0.23, 0.64)
   } else if (m.page === 'help') {

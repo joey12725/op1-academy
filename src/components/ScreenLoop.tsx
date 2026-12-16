@@ -236,8 +236,8 @@ function Player({
         second.canvas.hidden = !panel
         if (panelText.current.textContent !== caption) panelText.current.textContent = caption
       }
-      if (movie.path && links.current) {
-        const index = pathIndex(movie.path, seconds)
+      if ((movie.path || movie.deck) && links.current) {
+        const index = movie.path ? pathIndex(movie.path, seconds) : (frame.gesture?.index ?? -1)
         for (const [i, child] of Array.from(links.current.children).entries()) {
           const current = i === index ? 'step' : 'false'
           if (child.getAttribute('aria-current') !== current) child.setAttribute('aria-current', current)
@@ -448,6 +448,20 @@ function Player({
           </button>
         </div>
       )}
+      {large && movie.deck && (
+        <div ref={links} className="path-jumps" aria-label="Tape gestures">
+          {movie.deck.map((step, i) => (
+            <button
+              type="button"
+              key={i}
+              title={step.hint}
+              onClick={() => jump((step.at + step.lift) / 2 / movie.duration)}
+            >
+              {step.label}
+            </button>
+          ))}
+        </div>
+      )}
       {movie.path && (
         <div ref={links} className="path-jumps" aria-label="Show a move">
           {movie.path.map((part, i) => (
@@ -557,6 +571,22 @@ function Choices({
             Enter the notes
           </button>
         </div>
+      )}
+      {screenGroups.Recording.includes(spec.screen) && modes && (
+        <label>
+          Show on {spec.screen}
+          <select
+            aria-label="Tape move"
+            value={spec.mode ?? modes[0]}
+            onChange={(e) => choose({ ...spec, mode: e.target.value })}
+          >
+            {modes.map((mode) => (
+              <option key={mode} value={mode}>
+                {mode[0].toUpperCase() + mode.slice(1)}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
       {['MIDI controller', 'MIDI channel'].includes(spec.screen) && (
         <div className="row wrap">
@@ -935,10 +965,15 @@ function Inspector({
         />
       </Sheet>
     )
-  if (rehearsal && movie.path)
+  if (rehearsal && (movie.path || movie.deck))
     return (
-      <Sheet wide title="Find it yourself" close={() => rehearse(false)}>
+      <Sheet
+        wide
+        title={movie.deck ? 'Practice ' + movie.title : 'Find it yourself'}
+        close={() => rehearse(false)}
+      >
         <PathPracticeBoard
+          deck={!!movie.deck}
           spec={spec}
           back={() => rehearse(false)}
           result={() => {
@@ -1096,7 +1131,10 @@ function Inspector({
           <Camera />
           Compare my screen
         </button>
-        {(movie.path || (canEditSteps(spec.screen) && !movie.entryIssue) || canRehearseDial(movie)) && (
+        {(movie.path ||
+          movie.deck ||
+          (canEditSteps(spec.screen) && !movie.entryIssue) ||
+          canRehearseDial(movie)) && (
           <button
             className="chip"
             onClick={() => {

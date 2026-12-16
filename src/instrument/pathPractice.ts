@@ -1,7 +1,7 @@
 import { clamp, type Voice } from '../lib/music'
 import { movieActor } from './movieActor'
 import type { PracticeInput } from './entryPractice'
-import type { Movie, ScreenSpec } from './movie'
+import { screenMovie, type Movie, type ScreenSpec } from './movie'
 import type { DisplayState } from './machine'
 import { pathFrame, screenPath, type PathPart } from './screenPath'
 
@@ -18,9 +18,12 @@ export class PathPractice {
   position = 0
   notice = ''
   hints = true
-  constructor(readonly spec: ScreenSpec) {
-    this.movie = screenPath(spec)
-    this.path = this.movie.path!
+  constructor(
+    readonly spec: ScreenSpec,
+    readonly deck = false,
+  ) {
+    this.movie = deck ? screenMovie(spec) : screenPath(spec)
+    this.path = deck ? deckPractice(this.movie) : this.movie.path!
     this.voice = this.movie.sample(this.movie.duration).state.kind
     this.reset()
   }
@@ -85,8 +88,16 @@ export class PathPractice {
       this.warn(
         modifier === 'shift'
           ? 'Hold Shift first. You can tap it once to latch.'
-          : 'Keep Help down while you play that key.',
+          : modifier === 'rec'
+            ? 'Hold Record while you tap Play.'
+            : modifier === 'stop'
+              ? 'Keep Stop down while you press the arrow.'
+              : 'Keep Help down while you play that key.',
       )
+      return
+    }
+    if (this.deck && ['stop', 'rec'].some((k) => this.pressed.has(k) && !keys.includes(k))) {
+      this.warn('Let go of the previous buttons first.')
       return
     }
     if (!keys.includes('shift') && this.pressed.has('shift')) {
@@ -94,6 +105,14 @@ export class PathPractice {
       return
     }
     if (step.change) {
+      if (this.deck) {
+        if (!delta || Math.sign(delta) !== step.grip.direction) {
+          this.warn(step.hint)
+          return
+        }
+        this.advance()
+        return
+      }
       if (!delta) {
         this.warn('Drag the dial, or use the + and − buttons.')
         return
@@ -161,4 +180,27 @@ export class PathPractice {
     }
     return pose
   }
+}
+/** A button-order rehearsal has no clock. Show the moment just before
+ * contact, then the result of that move. A correct turn stands in for
+ * the full dial travel. The sounding example teaches duration. */
+function deckPractice(movie: Movie): PathPart[] {
+  const moves = movie.deck
+  if (!moves?.length) throw new Error('No tape gestures in this example.')
+  return moves.map((step, i) => {
+    const { grip, at, lift, label, hint } = step
+    const before = Math.max(0, at - 0.16)
+    const after =
+      i === moves.length - 1 ? movie.duration - 0.001 : Math.min(moves[i + 1].at - 0.05, lift + 0.1)
+    const state = (position: number) => movie.sample(position === 0 ? before : after).state
+    return {
+      grip,
+      label,
+      hint,
+      from: at,
+      until: lift,
+      state,
+      ...(grip.direction ? { change: { start: 0, end: 1 } } : {}),
+    }
+  })
 }

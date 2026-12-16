@@ -47,7 +47,15 @@ export function screenPath(spec: ScreenSpec): Movie {
     fingerPlayers: [],
     tapeArmed: false,
     albumRecording: false,
-    tape: { ...m.tape, playing: false, recording: false },
+    tape: {
+      ...m.tape,
+      track: spec.screen === 'Tape' ? (spec.track ?? 2) - 1 : m.tape.track,
+      playing: false,
+      recording: false,
+      reverse: false,
+      break: false,
+      stutter: false,
+    },
     seq: { ...m.seq, balls: [], hold: false },
   }
   const home = blankScreen(kind)

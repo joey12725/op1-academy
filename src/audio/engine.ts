@@ -1,4 +1,5 @@
 import { clamp, type Voice } from '../lib/music'
+import { clearsQueue, queueLoop } from './loopQueue'
 import { MasterBus } from './master'
 import { HeldLine } from './heldLine'
 import { mediaStore } from '../lib/storage'
@@ -265,7 +266,13 @@ export class Engine {
   }
   send(message: TapeMessage) {
     this.start()
-    if (message.set) this.tape = { ...this.tape, ...message.set }
+    if (message.set)
+      this.tape = {
+        ...this.tape,
+        ...(clearsQueue(message.set) ? { queued: undefined } : {}),
+        ...message.set,
+      }
+    if (message.loopMove) this.tape = { ...this.tape, ...queueLoop(this.tape, message.loopMove) }
     if (!this.tapeNode) this.queue.push(message)
     else this.tapeNode.port.postMessage(message)
   }
