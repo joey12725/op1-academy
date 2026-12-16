@@ -14,14 +14,16 @@ export function returnScreen(mix: ReturnMix, s: LoopSource) {
   const screen: DisplayState = { ...base, page: multi ? 'mixer' : 'tape', tab: 0, tempo: 60 / mix.unit }
   const tape = screen.tape
   tape.loop = true
-  tape.outPoint = 8 * mix.unit
+  const span = mix.beats / 3
+  tape.outPoint = span * mix.unit
   return (beat: number, held: boolean, live: boolean) => {
     tape.playing = live && beat >= 0 && beat < mix.beats
     tape.break = held && !multi && tape.playing
-    tape.position = Math.max(0, beat % 8) * mix.unit
+    tape.position = Math.max(0, beat % span) * mix.unit
     tape.peaks.fill(0)
     for (let track = 0; track < 4; track++) {
-      const down = held && track !== (grouped ? 0 : mix.track)
+      const selected = track === (grouped ? 0 : mix.track)
+      const down = held && (mix.remove ? selected : !selected)
       tape.volumes[track] = track >= (grouped ? 2 : mix.parts) || down ? 0 : 80
     }
     if (tape.playing)

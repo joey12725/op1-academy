@@ -105,3 +105,49 @@ test('a performance keeps its actual band and section order in a ZIP even withou
   expect(band).toEqual(recordedBand(original))
   expect(band?.voices[1].hits.at(-1)).toMatchObject({ note: 45, beat: 32 })
 })
+import { hookFrames, recordedDrums, hookRate } from '../src/audio/hookStem'
+import { wave } from '../src/audio/files'
+test('a custom kit is preserved as the audible four bars alone and checked independently from the melody', async () => {
+  const hook: TakeMeta = {
+    ...take,
+    guide: 'Three notes',
+    band: { home: 45, genre: 0, backing: 'drums' },
+    downbeat: 0.2,
+    drumStem: true,
+  }
+  const data = new Float32Array(hookFrames(hook.bpm))
+  data[92] = 0.75
+  const render = wave([data], hookRate)
+  const get = async (id: string) => (id === 'drums:' + hook.id ? render : audio())
+  const zip = await packageTakes([hook], undefined, get)
+  const checked = await inspectBackup(zip)
+  expect(checked.book.recordings[0].meta.drumStem).toBe(true)
+  expect(checked.book.recordings[0].drums?.file).toBe('drums/00001.wav')
+  const samples = await recordedDrums({ meta: hook, audio: await audio() }, async (id) =>
+    checked.audio.get(id),
+  )
+  expect(new DataView(samples!).getInt16(44 + 92 * 2, true)).toBe(24575)
+  const files = unzipSync(new Uint8Array(await zip.arrayBuffer()))
+  const edit = () => new Blob([new Uint8Array(zipSync(files, { level: 0 }))])
+  files['drums/00001.wav'][182]++
+  await expect(inspectBackup(edit())).rejects.toThrow('complete')
+  delete files['drums/00001.wav']
+  await expect(inspectBackup(edit())).rejects.toThrow('complete')
+  await expect(packageTakes([{ ...hook, bpm: 112 }], undefined, get)).rejects.toThrow('drum part')
+  await expect(recordedDrums({ meta: hook, audio: await audio() }, async () => undefined)).rejects.toThrow(
+    'missing',
+  )
+})
+test('live performances retain their exact sketch and recorded backing when restored', async () => {
+  const meta = {
+    ...take,
+    guide: 'Live arrangement',
+    arrangement: 'hook:' + crypto.randomUUID() + ':50',
+    includesBacking: true,
+  }
+  const checked = await inspectBackup(await packageTakes([meta], undefined, audio))
+  expect(checked.book.recordings[0].meta).toMatchObject({
+    arrangement: meta.arrangement,
+    includesBacking: true,
+  })
+})

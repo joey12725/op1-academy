@@ -4,6 +4,7 @@ export type Stem = { name: string; mono: Float32Array; rate: number; offset?: nu
 export type LoopSource = {
   id: string
   origin?: string
+  hook?: { low: number; recordedDrums: boolean }
   name: string
   stems: Stem[]
   bars: number
@@ -28,6 +29,7 @@ export type Section = {
   move: keyof typeof moves
   amount: number
   mute: number[]
+  liveEnding?: true
   energy?: number
   tension?: number
   note?: string

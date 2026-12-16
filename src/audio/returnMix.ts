@@ -2,13 +2,14 @@ import { arrange, makeSection, renderRate, tempoOf, type LoopSource } from './ar
 import { foleySignal } from './crate'
 import { clamp } from '../lib/music'
 
-// Rehearse six bars without borrowing the user's four tape buffers or changing M1.
+// Rehearse the return without borrowing the user's four tape buffers or changing M1.
 export type ButtonEdge = { beat: number; down: boolean }
 export type ReturnMix = {
   fixed: Float32Array
   movable: Float32Array
   ending: Float32Array
   section: string
+  remove: boolean
   track: number
   parts: number
   unit: number
@@ -31,11 +32,21 @@ export function prepareReturn(s: LoopSource, keep: number, tag: number, rate = r
   const track = layered ? clamp(keep, 0, parts - 1) : -1
   const section = layered ? s.stems[track].name : 'A gap'
   const unit = 60 / bpm
-  const bars = Array.from({ length: 3 }, () => makeSection('Practice', 2))
+  // A hook's identity includes its held fourth-bar ending. Keep the
+  // shorter exercise for generic loops and the mixed Break lesson.
+  const remove = layered && !!s.hook
+  const span = remove ? clamp(s.bars, 1, 4) * 4 : 8
+  const beats = span * 3
+  const bars = Array.from({ length: 3 }, () => makeSection('Practice', span / 4))
   // Use one common scale for both buses. Pulling a fader must not raise the remaining signal.
   const full = arrange(s, bars, rate, false)
   const fixed = layered
-    ? arrange({ ...s, stems: [s.stems[track]] }, bars, rate, false)
+    ? arrange(
+        { ...s, stems: remove ? s.stems.filter((_, i) => i !== track) : [s.stems[track]] },
+        bars,
+        rate,
+        false,
+      )
     : new Float32Array(full.length)
   let peak = 0.68
   for (let i = 0; i < full.length; i++) peak = Math.max(peak, Math.abs(full[i]), Math.abs(fixed[i]))
@@ -45,7 +56,7 @@ export function prepareReturn(s: LoopSource, keep: number, tag: number, rate = r
     fixed[i] *= gain
   }
   const ending = tag >= 0 ? foleySignal(tag, rate) : new Float32Array(0)
-  const tailAt = Math.round(25 * unit * rate)
+  const tailAt = Math.round((beats + 1) * unit * rate)
   return {
     fixed,
     movable: full,
@@ -54,11 +65,12 @@ export function prepareReturn(s: LoopSource, keep: number, tag: number, rate = r
     parts,
     section,
     unit,
-    start: layered ? 8 : 14,
-    back: 16,
+    remove,
+    start: layered ? span : span * 2 - 2,
+    back: span * 2,
     key: layered ? 's7' : 's4',
     tailAt,
-    beats: 24,
+    beats,
     rate,
   }
 }
@@ -86,18 +98,28 @@ export function returnAudio(m: ReturnMix, edges: ButtonEdge[]) {
 }
 
 export function returnAdvice(m: ReturnMix, edges: ButtonEdge[]) {
+  const back = m.back / 4 + 1
   const n = edges.findIndex((e) => e.down)
-  if (n < 0) return 'The whole loop kept playing. Try holding ' + mixLabel(m) + ' until the start of bar 5.'
+  if (n < 0)
+    return (
+      'The whole loop kept playing. Try holding ' + mixLabel(m) + ' until the start of bar ' + back + '.'
+    )
   const press = edges[n].beat
   const release = edges.slice(n + 1).find((e) => !e.down)?.beat
   if (release === undefined || release >= m.beats)
-    return 'You held the change through the ending. Let go on the first beat of bar 5 to bring the groove back.'
+    return (
+      'You held the change through the ending. Let go on the first beat of bar ' +
+      back +
+      ' to bring the groove back.'
+    )
   const delta = release - m.back,
     amount = Math.abs(delta)
   if (amount < 0.16)
     return Math.abs(press - m.start) < 0.25
-      ? 'The return landed close to the first beat of bar 5. Try the same move without watching.'
-      : 'You brought it back near the start of bar 5. Keep that return and try changing how long the break lasts.'
+      ? 'The return landed close to the first beat of bar ' + back + '. Try the same move without watching.'
+      : 'You brought it back near the start of bar ' +
+          back +
+          '. Keep that return and try changing how long the break lasts.'
   const when =
     amount < 0.37
       ? 'a quarter beat'
@@ -111,6 +133,8 @@ export function returnAdvice(m: ReturnMix, edges: ButtonEdge[]) {
     when +
     ' ' +
     (delta < 0 ? 'before' : 'after') +
-    ' bar 5. Listen again. Do you like the surprise, or would you try it right on one?'
+    ' bar ' +
+    back +
+    '. Listen again. Do you like the surprise, or would you try it right on one?'
   )
 }

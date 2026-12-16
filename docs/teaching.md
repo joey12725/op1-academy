@@ -31,6 +31,17 @@ With MIDI or virtual key presses, **Build on a grid → Use my first bar** place
 
 **A drop.** Make two versions of the return, one after half a beat of silence, one after a longer gap. Keep the entry and listening level fixed. Try a low note that ends before the kick returns. If a silence feels too long, play a tiny pickup leading back in.
 
+## Give your hook a return
+
+1. Try a sound from your kitchen in **Jam → Sample → Drum**. In **Beats**, turn on **Use my drum slot**. Make a beat with a little room between hits.
+2. In **Scales → Make a hook**, record four bars. The melody stays separate from the beat. Academy saves the sound of your beat so you can replace the kit later and still hear what you played over.
+3. Hear the same melody over A and D. Which one sounds settled? Which one do you like? Those can be different. Choose **Shape with low A** or **Shape with low D**. Arrange saves your previous sketch first.
+4. Hear all the parts, then choose one to leave out for bars 5–8. **Play the return** lets you rehearse this on the model. Hold 7 as bar 5 begins and let go on bar 9. Try it once with timing cues off. Can you still hear the return coming?
+5. Want a different ending? **Make room for my ending** leaves the recorded melody out of bars 13–16. In **Perform**, play your hook again with one new note at the end. Use **Only in this sketch** to hear all the parts directly or [move to Tape](hardware.md#perform-a-hook-on-tape).
+6. Listen back to your performance. Name the take and choose **Log my attempt** to save both together. Change only one decision in the second take. Which version would you play for someone?
+
+The sketch has no recording of your live ending until you perform it. Keep the performance in **My takes**. **Arrange** on the original hook opens its layers with the low note you recorded over. Use **Make a hook** to try the other low note.
+
 ## Trade two bars
 
 Record a short phrase in **Make it yours** or **Jam**. Open **Trade two bars**. Pick a bar with a recognizable rhythm and leave room at its end. Choose a local variation or deliberately share the bar with Astra. The first bar is yours. In the second, listen for the one thing that changed. Use the two open bars to invent an ending. The accompaniment continues and the key lights stay out of the way.

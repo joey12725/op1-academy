@@ -7,8 +7,9 @@ import { midi } from '../lib/midi'
 import { getBook, commitTakes, progress, type TakeMeta } from '../lib/progress'
 import { packClip, readClip } from '../lib/storage'
 
-export type Take = { meta: TakeMeta; audio: Blob; video?: Blob }
+export type Take = { meta: TakeMeta; audio: Blob; video?: Blob; drums?: Blob }
 export type CaptureOpts = {
+  drums?: Blob
   performance?: TakeMeta['performance']
   practice?: TakeMeta['practice']
   lesson: string
@@ -22,6 +23,7 @@ export type CaptureOpts = {
   source?: string
   solo?: boolean
   includeBacking?: boolean
+  mixTape?: boolean
   band?: TakeMeta['band']
   downbeat?: number
   tempo?: number
@@ -177,7 +179,7 @@ export class Capture {
         ? await openInput(input)
         : options.solo
           ? engine.soloStream
-          : options.includeBacking
+          : options.includeBacking && !options.mixTape
             ? engine.mixStream
             : engine.stream
       if (id !== this.openId) {
@@ -189,16 +191,19 @@ export class Capture {
       if (input) source.getAudioTracks()[0].onended = () => this.lostInput(id)
       this.inputName = input
         ? source.getAudioTracks()[0].label || 'Audio input'
-        : options.includeBacking
-          ? 'Virtual OP-1 + backing'
-          : 'Virtual OP-1'
-      this.backing = input && options.includeBacking ? engine.withBacking(source) : undefined
+        : options.mixTape
+          ? 'Virtual OP-1 + Tape'
+          : options.includeBacking
+            ? 'Virtual OP-1 + backing'
+            : 'Virtual OP-1'
+      this.backing =
+        input && options.includeBacking ? engine.withBacking(source, options.mixTape) : undefined
       const sound = this.backing?.stream ?? source
-      if (this.backing) this.inputName += ' + backing'
+      if (this.backing) this.inputName += options.mixTape ? ' + virtual Tape' : ' + backing'
       if ((prefs.lossless || !window.MediaRecorder) && c.audioWorklet) {
         const nodes = input
-          ? [c.createMediaStreamSource(sound)]
-          : engine.recordingNodes(options.solo, options.includeBacking)
+          ? (this.backing?.nodes ?? [c.createMediaStreamSource(sound)])
+          : engine.recordingNodes(options.solo, options.includeBacking && !options.mixTape)
         const recorder = await pcmRecorder(c, nodes)
         if (id !== this.openId) {
           void recorder.stop().catch(() => {})
@@ -340,6 +345,7 @@ export class Capture {
         bpm: o.tempo ?? o.practice?.bpm ?? machine.tempo,
         includesBacking: !!o.includeBacking,
         band: o.band,
+        drumStem: o.drums ? true : undefined,
         performance: o.performance,
         latencyMs: midi.prefs.latency,
         downbeat: o.downbeat ?? o.practice?.zero,
@@ -359,7 +365,7 @@ export class Capture {
         kit: [...midi.prefs.drumMap],
         patch: this.ownsSource ? 'Hardware sound unconfirmed' : machine.patch.name,
       }
-      this.preview = { meta, audio, video }
+      this.preview = { meta, audio, video, drums: o.drums }
       return this.preview
     } catch (e) {
       this.error = captureError(e)
@@ -402,8 +408,10 @@ export class Capture {
     const meta = { ...t.meta, name: name?.trim() || t.meta.name, keeper }
     try {
       const encoded = await packClip(t.audio)
+      const drums = t.drums && (await packClip(t.drums))
       await commitTakes((items, store) => {
         store.put(encoded, 'take:' + meta.id)
+        if (drums) store.put(drums, 'take:drums:' + meta.id)
         return [
           meta,
           ...items
@@ -432,6 +440,7 @@ export const getTake = readClip
 export async function removeTake(id: string) {
   await commitTakes((items, store) => {
     store.delete('take:' + id)
+    store.delete('take:drums:' + id)
     return items.filter((v) => v.id !== id)
   })
 }

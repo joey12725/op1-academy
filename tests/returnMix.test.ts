@@ -79,3 +79,25 @@ describe('perform a breakdown', () => {
     expect(() => prepareReturn({ ...s, seconds: 0 }, 0, 0)).toThrow(/bars/)
   })
 })
+it('removes only the chosen part for the full four bars of a recorded hook', () => {
+  const source = example(3)
+  Object.assign(source, { hook: { low: 50, recordedDrums: true }, bars: 4, seconds: 8 })
+  for (const [i, stem] of source.stems.entries()) {
+    stem.mono = new Float32Array(8 * rate).fill(0.1 + 0.05 * i)
+    if (i === 0) stem.mono.fill(0.22, 6 * rate)
+  }
+  const m = prepareReturn(source, 2, -1, rate)
+  expect(m).toMatchObject({ remove: true, start: 16, back: 32, beats: 48 })
+  const edges = referenceEdges(m)
+  const result = returnAudio(m, edges)
+  expect(result.length).toBe(rate * 24)
+  const at = (s: number) => result[Math.round(s * rate)]
+  expect(at(7)).toBeGreaterThan(at(1))
+  expect(at(7)).toBeCloseTo(at(23))
+  expect(at(15) / at(7)).toBeCloseTo(0.37 / 0.57)
+  const screen = returnScreen(m, source)
+  expect(screen(29, true, true).tape.volumes).toEqual([80, 80, 0, 0])
+  expect(screen(29, true, true).tape.position).toBeCloseTo(6.5)
+  expect(returnAdvice(m, edges)).toContain('bar 9')
+  expect(returnAdvice(m, [])).toContain('bar 9')
+})

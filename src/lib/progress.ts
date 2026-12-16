@@ -29,6 +29,7 @@ export type Evidence = {
   reflection?: string
 }
 export type Accompaniment = {
+  ownKit?: boolean
   home?: number
   song?: import('../lessons/band').BandSettings
   backing: 'off' | 'drums' | 'bass' | 'both' | 'chords'
@@ -37,6 +38,8 @@ export type Accompaniment = {
   grid?: import('../course/patterns').BeatGrid
 }
 export type TakeMeta = {
+  /** An isolated, four-bar rendering of the learner's drum kit is stored alongside the dry take. */
+  drumStem?: true
   performance?: import('../lessons/runBand').SavedRun
   studyOctave?: number
   includesBacking?: boolean

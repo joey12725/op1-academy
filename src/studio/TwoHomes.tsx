@@ -20,7 +20,9 @@ import { machine } from '../instrument/machine'
 import { useBook, type Accompaniment, type TakeMeta } from '../lib/progress'
 import { stopSpeech, tutor } from '../lib/teacher'
 import { transport, useTransport } from '../lib/transport'
-import { ui, useUI } from '../lib/ui'
+import { captureError } from '../audio/record'
+import { protectWorking, workingName } from './resume'
+import { navigate, notify, stopEverything, ui, useUI } from '../lib/ui'
 import { audibleGrid, jumpTo, useDesk } from './state'
 import { compareHook, playHook, recordHook } from './hookPlay'
 
@@ -33,6 +35,8 @@ function Roots({ set }: { set: HomeSet }) {
   const [loading, load] = useState(false)
   const [listened, heard] = useState('')
   const [answer, reflect] = useState('')
+  const [problem, warn] = useState('')
+  const [other] = useState(workingName)
   const alive = useRef(false)
   const t = useTransport()
   const cap = useCapture()
@@ -46,7 +50,8 @@ function Roots({ set }: { set: HomeSet }) {
   const meta = saved.find((m) => m.id === selected) ?? saved[0]
   const { take, error } = useSavedTake(meta)
   const grid = useMemo(() => audibleGrid(useDesk.getState()), [])
-  const band: Accompaniment = { home: low, grid, genre: 0, backing: 'drums' }
+  const ownKit = useDesk((s) => !!s.ownKit) && grid.rows.some((row) => row.some(Boolean))
+  const band: Accompaniment = { home: low, grid, genre: 0, backing: 'drums', ownKit }
   const first = homeName(set.keys[0]),
     last = homeName(set.keys[2])
   const comparing = !!t.options?.through && !!t.options.clips?.length
@@ -76,7 +81,7 @@ function Roots({ set }: { set: HomeSet }) {
       tutor({ band: undefined })
       if (useUI.getState().jamHook) ui({ jamContext: undefined })
     }
-  }, [checking, set, low, editor, show, fresh, answer])
+  }, [checking, set, low, editor, show, fresh, answer, ownKit])
   useEffect(() => {
     alive.current = true
     if (transport.mode === 'jam' && transport.options?.loop && transport.options.grid && !capture.busy) {
@@ -86,7 +91,8 @@ function Roots({ set }: { set: HomeSet }) {
       alive.current = false
       if (transport.options?.home || transport.options?.through || transport.mode === 'watch')
         transport.stop()
-      if (capture.options?.guide === 'Three notes' && capture.mode === 'opening') capture.cancel()
+      if (capture.options?.guide === 'Three notes' && ['opening', 'armed'].includes(capture.mode))
+        capture.cancel()
       if (useUI.getState().jamHook) ui({ jamNotes: undefined, jamHidden: false, jamPhrase: undefined })
     }
   }, [])
@@ -116,6 +122,36 @@ function Roots({ set }: { set: HomeSet }) {
     reveal(false)
     load(true)
     void recordHook(band, remember, () => load(false))
+  }
+  async function shape(pitch: number) {
+    if (!take || busy || cap.preview) return
+    load(true)
+    warn('')
+    stopEverything()
+    stopSpeech()
+    try {
+      const player = engine.start()
+      const { hookLayers } = await import('./hookLayers')
+      const loop = await hookLayers(take, pitch, player)
+      if (!alive.current) return
+      const saved = await protectWorking()
+      if (!alive.current || capture.busy) return
+      navigate('jam', {
+        jam: 'arrange',
+        arrangeMission: 1,
+        arrangeSource: undefined,
+        arrangeImport: loop,
+        workshop: useUI.getState().workshop,
+        arrangeLesson: useUI.getState().workshop?.id,
+        independent: useUI.getState().independent,
+        showArrangerKeys: false,
+      })
+      if (saved) notify('Your last sketch is saved. Find it in Arrange.')
+    } catch (e) {
+      if (alive.current) warn(captureError(e))
+    } finally {
+      if (alive.current) load(false)
+    }
   }
   function compare() {
     if (!take) return
@@ -170,7 +206,7 @@ function Roots({ set }: { set: HomeSet }) {
           : comparing
             ? 'Same playing, different bass. Listen to the last note of each pass.'
             : fresh && !show
-              ? 'You played the same notes over two different bass notes. Which ending would you keep?'
+              ? 'You played the same notes over two different bass notes. Listen for the one that sounds finished. You can keep either.'
               : show
                 ? 'Try a rhythm on ' +
                   first +
@@ -277,8 +313,15 @@ function Roots({ set }: { set: HomeSet }) {
       {!recording && !comparing && (
         <span className="small">
           {input ? 'Use headphones so the mic only hears your OP-1. ' : ''}Four clicks, then play without
-          lights over {show || fresh ? 'low ' + homeName(low) : 'a low note'}. Only your part is saved to My
-          takes. You can add the backing on playback.
+          lights over {show || fresh ? 'low ' + homeName(low) : 'a low note'}.{' '}
+          {ownKit ? (
+            <>
+              Your melody and the beat from <strong>{machine.drumPatch.name}</strong> will be saved
+              separately in My takes.
+            </>
+          ) : (
+            'Only your part is saved to My takes. You can add the backing on playback.'
+          )}
         </span>
       )}
       {meta && !recording && !comparing && (
@@ -344,6 +387,34 @@ function Roots({ set }: { set: HomeSet }) {
                 ? 'Before you listen, predict which ending will sound settled. Which key did you land on?'
                 : 'One performance. Two different low notes. Listen for the one that sounds like home.'}
             </span>
+          )}
+          {take && (
+            <div className="stack hook-shape">
+              <b>Which bass would you keep for your track?</b>
+              <div className="row wrap">
+                {set.bass.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className="chip"
+                    disabled={busy || !!cap.preview}
+                    onClick={() => void shape(n)}
+                  >
+                    Shape with low {homeName(n)}
+                  </button>
+                ))}
+              </div>
+              <span className="small">
+                Take your hook, the bass
+                {meta.drumStem
+                  ? ' and your saved beat'
+                  : meta.band?.grid?.rows.some((row) => row.some(Boolean))
+                    ? ' and the reference beat'
+                    : ''}{' '}
+                into Arrange as separate parts. {other && '“' + other + '” will be saved first.'}
+              </span>
+              {problem && <small role="alert">{problem}</small>}
+            </div>
           )}
         </div>
       )}

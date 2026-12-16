@@ -1,6 +1,8 @@
+import { HookTape } from './HookTape'
+import { encoderColors } from '../instrument/displayProtocol.mjs'
 import { SendToTape, TapeSections } from './TapeSections'
 import { pieceTakeTarget } from '../lib/pieceSession'
-import { addAnswer, withoutLayer } from './workshop'
+import { addAnswer, withoutLayer, withLiveEnding, endingStart } from './workshop'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowLeft,
@@ -77,7 +79,7 @@ import {
   sourceKey,
   type Sketch,
 } from './workshop'
-import { loadWorking, saveWorking } from './resume'
+import { loadWorking, saveWorking, protectWorking } from './resume'
 import { lessonById } from '../course/course'
 type Entry = { id: string; name: string; date: number }
 
@@ -127,6 +129,20 @@ async function openSource(id: string): Promise<Sketch> {
   }
   const take = getBook().takes.find((t) => t.id === id)
   if (!take || take.performance) throw new Error('Choose a loop or a different recording.')
+  if (
+    take.band?.home &&
+    take.downbeat !== undefined &&
+    !take.includesBacking &&
+    take.seconds >= take.downbeat + (16 * 60) / take.bpm - 0.12
+  ) {
+    const blob = await getTake(take.id)
+    if (!blob) throw Error('The recording is unavailable in this browser.')
+    const { hookLayers } = await import('./hookLayers')
+    return changeMission(
+      blank(await hookLayers({ meta: take, audio: blob }, take.band.home, engine.start())),
+      1,
+    )
+  }
   const stem = await takeStem(take)
   return blank({ ...fromStems([stem], take.name, take.bpm), id })
 }
@@ -352,6 +368,7 @@ export function Arrangement() {
     section = p.sections[chosen] ?? p.sections[0],
     total = barCount(p.sections),
     multi = tracks > 1
+  const ending = s.hook ? endingStart(p.sections) : undefined
   const location = p.location ?? (s.id === 'tape' ? 'tape' : 'sketch')
   const instrumentBpm = useSyncExternalStore(machine.subscribe, () => machine.tempo)
   useEffect(() => {
@@ -449,7 +466,9 @@ export function Arrangement() {
     } else setPending(!!target.plan.waiting)
     stop()
     const songLayers =
-      opening && arrangeLesson && arrangeImport?.id === target.source.id && target.source.stems.length > 1
+      ((target.source.hook && target.plan.mission === 1 && !fromSave) ||
+        (opening && arrangeLesson && arrangeImport?.id === target.source.id)) &&
+      target.source.stems.length > 1
     setStage(target.plan.mission === 5 ? 2 : songLayers ? 1 : 0)
     choose(
       target.plan.mission === 4
@@ -492,6 +511,15 @@ export function Arrangement() {
     warn('')
     try {
       const data = await openSource(id)
+      if (
+        data.source.hook &&
+        !data.source.id.startsWith('project:') &&
+        active.current &&
+        n === loadNumber.current
+      ) {
+        await protectWorking()
+        if (active.current && n === loadNumber.current) setProjects(readList())
+      }
       if (active.current && n === loadNumber.current) commit(data, opening)
     } catch (e) {
       if (n === loadNumber.current) warn(captureError(e))
@@ -768,7 +796,9 @@ export function Arrangement() {
     })
   }
   const isLive = cap.options?.guide === 'Live arrangement'
-  const link = p.coldSource ?? sourceKey(s)
+  const link = p.coldSource ?? (s.hook ? sourceKey(s) + ':' + s.hook.low : sourceKey(s))
+  const pendingName = useRef<{ id: string; name: string } | undefined>(undefined)
+  const [logging, setLogging] = useState(false)
   const importPass = async (file?: File) => {
     if (!file || busy || cap.busy || cap.preview) return
     stop()
@@ -795,7 +825,15 @@ export function Arrangement() {
     }
   }
   const wasLive = useRef(false)
-  const liveBar = Math.max(1, Math.floor(t.beat / 4) + 1)
+  // A queued loop, rewind or speed change moves Tape independently of
+  // the count-in clock. Use its actual head, relative to the print.
+  const reel = machine.tape
+  const tapeStart = reel.form?.parts[0]?.start ?? (reel.loop ? reel.inPoint : 0)
+  const liveBeat =
+    location === 'tape' && t.beat >= 0 && isLive
+      ? Math.max(0, ((reel.position - tapeStart) * (reel.form?.bpm ?? liveBpm)) / 60)
+      : t.beat
+  const liveBar = Math.max(1, Math.floor(liveBeat / 4) + 1)
   const nextCue = plannedCue(p, liveBar)
   const endLive = () => {
     stop()
@@ -867,8 +905,10 @@ export function Arrangement() {
       guide: 'Live arrangement',
       arrangement: link,
       maxSeconds: 120,
-      source: onTape ? '' : b.preferences.audioId,
-      includeBacking: sketch,
+      source: b.preferences.audioId,
+      includeBacking: sketch || onTape,
+      mixTape: onTape,
+      tempo: bpm,
       name: (hardwareLoop ? 'My OP-1' : s.name) + ' · performance',
     })
     if (!ok) return
@@ -877,7 +917,19 @@ export function Arrangement() {
       return
     }
     if (!p.hidden) update({ peeked: true })
-    const beats = Math.min((120 * bpm) / 60, sketch ? total * 4 : (120 * bpm) / 60)
+    const printed =
+      onTape &&
+      reel.loop &&
+      reel.form &&
+      Math.abs(reel.inPoint - tapeStart) < 0.001 &&
+      Math.abs(reel.outPoint - reel.form.parts.at(-1)!.end) < 0.001 &&
+      reel.speed === 1 &&
+      !reel.reverse &&
+      !reel.manual
+    const beats = Math.min(
+      (120 * bpm) / 60,
+      sketch ? total * 4 : printed ? ((reel.outPoint - tapeStart) * bpm) / 60 : Infinity,
+    )
     transport.start({
       mode: 'jam',
       phrase: { kind: machine.kind, hits: [], beats },
@@ -917,12 +969,10 @@ export function Arrangement() {
       )
     wasLive.current = isLive
   }, [isLive])
-  const audition = b.takes.find(
-    (v) =>
-      (v.guide === 'Live arrangement' || v.guide === 'OP-1 Album') &&
-      v.arrangement === link &&
-      (!p.lastPerformance || v.id === p.lastPerformance),
+  const performances = b.takes.filter(
+    (v) => (v.guide === 'Live arrangement' || v.guide === 'OP-1 Album') && v.arrangement === link,
   )
+  const audition = performances.find((v) => v.id === p.lastPerformance) ?? performances[0]
   const { take: recent } = useSavedTake(audition)
   const recording =
     cap.preview &&
@@ -932,10 +982,19 @@ export function Arrangement() {
       : recent
   const cold = p.mission === 5
   const changedBar = barCount(p.sections.slice(0, 1)) + 1
+  const removed = s.hook
+    ? p.sections[1]?.mute.find((i) => !p.sections[0].mute.includes(i) && !p.sections[2]?.mute.includes(i))
+    : undefined
+  const rehearse = () => {
+    stop()
+    rehearseReturn(s, arrangeLesson, removed)
+  }
   const dropLayer = (i: number) => {
+    const absent = p.sections[0].mute.filter((n) => p.sections[1].mute.includes(n))
+    const color = encoderColors[i]
     const list = p.sections.map((v, j) =>
       j === 1
-        ? { ...v, mute: [i], move: 'full' as const }
+        ? { ...v, mute: [...new Set([...absent, i])], move: 'full' as const }
         : j === 2
           ? { ...v, mute: v.mute.filter((n) => n !== i) }
           : v,
@@ -944,9 +1003,19 @@ export function Arrangement() {
     update({
       cues: p.cues.map((c, j) =>
         j === 1
-          ? { ...c, text: 'Leave out ' + s.stems[i].name }
+          ? {
+              ...c,
+              text: s.hook
+                ? 'Mixer T1 · ' + color + ' down · ' + s.stems[i].name
+                : 'Leave out ' + s.stems[i].name,
+            }
           : j === 2
-            ? { ...c, text: 'Return with ' + s.stems[i].name }
+            ? {
+                ...c,
+                text: s.hook
+                  ? 'Mixer T1 · restore ' + color + ' · ' + s.stems[i].name
+                  : 'Return with ' + s.stems[i].name,
+              }
             : c,
       ),
     })
@@ -972,7 +1041,24 @@ export function Arrangement() {
     setTaps(tapped)
     if (bars) setDraft((d) => setBars(d, bars))
   }
-  const log = () => {
+  const log = async () => {
+    if (logging || cap.busy) return
+    let savedNow = false
+    if (recording && recording === cap.preview) {
+      setLogging(true)
+      const target = pieceTakeTarget()
+      const saved = await cap.keep(
+        pendingName.current?.id === recording.meta.id ? pendingName.current.name : undefined,
+      )
+      if (saved) target?.(saved.id)
+      if (!active.current) return
+      setLogging(false)
+      if (!saved) {
+        warn(cap.error || 'Your recording could not be saved. Save it before logging this attempt.')
+        return
+      }
+      savedNow = true
+    }
     const prior = read<string[]>('arrangementSources', [])
     const fresh = !!p.coldSource && !prior.includes(link)
     const attempts = [
@@ -988,6 +1074,7 @@ export function Arrangement() {
         takeId: recording?.meta.id,
       },
     ]
+    const plan = { ...p, attempts }
     update({ attempts })
     write('arrangementSources', [...new Set([...prior, link])])
     write('arrangementNext', p.next)
@@ -1006,13 +1093,27 @@ export function Arrangement() {
     ) {
       progress('p6-9', { transfer: Date.now() })
       notify('Saved a performance on a new loop without cues.')
+    } else
+      notify(
+        savedNow
+          ? 'Performance saved in My takes and linked to your attempt.'
+          : 'Reflection logged. You can return to this sketch in Jam.',
+      )
+    return plan
+  }
+  const finishLesson = async () => {
+    if (!arrangeLesson) return
+    const plan = await log()
+    if (!plan || !active.current) return
+    // Leaving the tool can unmount it before its autosave effect runs.
+    try {
+      working = { ...draft, plan }
+      await saveWorking(working)
+    } catch {
+      warn('Could not save this sketch. Free some browser storage before leaving.')
       return
     }
-    notify('Reflection logged. You can return to this sketch in Jam.')
-  }
-  const finishLesson = () => {
-    if (!arrangeLesson) return
-    log()
+    if (!active.current) return
     progress(arrangeLesson, { finished: Date.now(), reflection: p.reflection })
     setBook((b) => ({
       practices: b.practices + 1,
@@ -1070,6 +1171,10 @@ export function Arrangement() {
   const firstBar = barCount(p.sections.slice(0, chosen))
   const go = (n: number) => {
     stop()
+    if (n === 2 && ending) {
+      allCues(true)
+      ui({ showArrangerKeys: location !== 'hardware' })
+    }
     if (p.mission === 5 && n < 2) update({ peeked: true })
     moveTo(n)
   }
@@ -1369,14 +1474,7 @@ export function Arrangement() {
           <div className="row wrap">
             {listenButton('Original loop', originalLoop, 'Loop the original')}
             {!cold && (
-              <button
-                className="chip"
-                disabled={busy || !loaded || cap.busy}
-                onClick={() => {
-                  stop()
-                  rehearseReturn(s, arrangeLesson)
-                }}
-              >
+              <button className="chip" disabled={busy || !loaded || cap.busy} onClick={rehearse}>
                 <Play />
                 Play the return
               </button>
@@ -1512,7 +1610,17 @@ export function Arrangement() {
         <>
           <div className="studio-hint">
             <Lightbulb />
-            <p>{multi ? mission.tryIt : mission.mixed}</p>
+            <p>
+              {s.hook && p.mission === 1 && p.sections.length >= 3
+                ? 'Hear all the parts once. Take one away at bar ' +
+                  changedBar +
+                  ' and bring it back at bar ' +
+                  (changedBar + p.sections[1].bars) +
+                  '. Which sound do you miss most?'
+                : multi
+                  ? mission.tryIt
+                  : mission.mixed}
+            </p>
           </div>
           {p.mission === 0 && !multi ? (
             <div className="row wrap">
@@ -1531,6 +1639,16 @@ export function Arrangement() {
             </div>
           ) : p.mission < 2 && p.sections.length >= 3 ? (
             <div className="stack">
+              {s.hook && (
+                <div className="row wrap">
+                  {listenButton(
+                    'All parts',
+                    () => play('All parts', [makeSection('Together', s.bars)]),
+                    'Hear all parts',
+                  )}
+                  <span className="small">Your four bars · {tracks} separate layers</span>
+                </div>
+              )}
               <b>
                 {multi
                   ? 'Which part leaves at bar ' + changedBar + '?'
@@ -1560,6 +1678,44 @@ export function Arrangement() {
                       </button>
                     ))}
               </div>
+              {removed !== undefined && p.mission === 1 && (
+                <div className="row wrap">
+                  <button className="chip" disabled={busy || !loaded || cap.busy} onClick={rehearse}>
+                    <Play />
+                    Play the return
+                  </button>
+                  <span className="small">Rehearse without {s.stems[removed]?.name} in the middle.</span>
+                </div>
+              )}
+              {s.hook &&
+                p.mission === 1 &&
+                p.sections.length === 3 &&
+                p.sections[1].mute.length > 0 &&
+                !p.sections.some((v) => v.liveEnding) && (
+                  <div className="stack tool-inset">
+                    <b>Want to play a different ending?</b>
+                    <p className="small">
+                      Keep the return. Add {s.bars} more bars with the recorded hook out. Play it once more
+                      yourself and change just the last note.
+                    </p>
+                    <button
+                      className="chip"
+                      onClick={() => {
+                        const next = withLiveEnding(p, s.bars)
+                        sections(next.sections, next.sections.length - 1)
+                        update({ cues: next.cues })
+                        allCues(true)
+                      }}
+                    >
+                      Make room for my ending
+                    </button>
+                  </div>
+                )}
+              {ending && (
+                <p className="small">
+                  From bar {ending}, the recorded hook leaves space for your ending. Play it in Perform.
+                </p>
+              )}
             </div>
           ) : p.mission === 3 ? (
             <div className="row wrap">
@@ -1936,7 +2092,15 @@ export function Arrangement() {
               {p.hidden ? 'Show four cues' : 'Hide cues'}
             </button>
           </div>
-          <p>{mission.make}</p>
+          <p>
+            {!p.hidden && ending
+              ? 'Listen for the return. At bar ' +
+                ending +
+                ', play the hook again and let your last note land or hang.'
+              : !p.hidden && s.hook && p.mission === 1
+                ? 'Let one part leave, then bring it back on beat one. Listen for the difference at the return.'
+                : mission.make}
+          </p>
           <label className="row wrap small">
             Where is your loop?
             <select
@@ -1975,6 +2139,9 @@ export function Arrangement() {
               }}
             />
           )}
+          {!isLive && location === 'hardware' && !p.hidden && s.hook && (
+            <HookTape loop={s} sections={p.sections} />
+          )}
           {!isLive && location === 'tape' && !p.hidden && <TapeSections inArranger />}
           {isLive ? (
             <div className="live-cue" role="status">
@@ -1987,7 +2154,7 @@ export function Arrangement() {
                       ? 'Count in'
                       : p.hidden
                         ? 'Playing'
-                        : 'Bar ' + liveBar + ' · beat ' + (Math.floor(t.beat % 4) + 1)}
+                        : 'Bar ' + liveBar + ' · beat ' + (Math.floor(liveBeat % 4) + 1)}
               </span>
               <b>
                 {cap.mode === 'opening'
@@ -2007,15 +2174,17 @@ export function Arrangement() {
                 (location === 'tape' && machine.tape.form ? (
                   <TapeSections live inArranger />
                 ) : (
-                  <Monitor sections={p.sections} at={Math.max(0, t.beat / 4)} />
+                  <Monitor sections={p.sections} at={Math.max(0, liveBeat / 4)} />
                 ))}
             </div>
           ) : location === 'sketch' ? (
             <div className="studio-hint">
               <Music2 />
               <p>
-                The sketch plays after four clicks. Play two notes as the familiar part returns. Try a
-                different answer on the next pass.
+                The sketch plays after four clicks.{' '}
+                {ending && !p.hidden
+                  ? 'Only the other layers play under your live ending.'
+                  : 'Play two notes as the familiar part returns. Try a different answer on the next pass.'}
               </p>
             </div>
           ) : null}
@@ -2160,7 +2329,13 @@ export function Arrangement() {
             ) : (
               <>
                 <button className="chip" onClick={() => panel('connect')}>
-                  {b.preferences.audioId ? 'Audio input' : 'Virtual OP-1'}
+                  {b.preferences.audioId
+                    ? location === 'tape'
+                      ? 'Audio input + Tape'
+                      : 'Audio input'
+                    : location === 'hardware'
+                      ? 'Choose audio input'
+                      : 'Virtual OP-1'}
                   <ChevronDown />
                 </button>
                 <input
@@ -2191,7 +2366,10 @@ export function Arrangement() {
                 gridShort(liveBpm) +
                 ' BPM. Match the tempo at the top to your OP-1, then start it yourself on one. Record USB or line audio here, or import a pass you performed on the OP-1 from Album.'
               : location === 'tape'
-                ? 'Virtual Tape starts at its loop or at zero after the count. Record a pass up to two minutes.'
+                ? (b.preferences.audioId
+                    ? 'Your selected audio input and virtual Tape will be recorded together. Use headphones to avoid recording the backing twice. '
+                    : 'The recording includes virtual Tape and the on-screen keys. ') +
+                  'Tape starts after four clicks. A whole sketch plays once, up to two minutes.'
                 : 'The recording includes the sketch and your playing, up to two minutes. Use headphones with a mic.'}
           </p>
           <button className="text-link" disabled={cap.busy} onClick={() => go(3)}>
@@ -2212,7 +2390,11 @@ export function Arrangement() {
             >
               {recording === cap.preview && <strong>Your performance</strong>}
               {recording === cap.preview ? (
-                <TakePreview />
+                <TakePreview
+                  onName={(name) => {
+                    pendingName.current = { id: recording.meta.id, name }
+                  }}
+                />
               ) : (
                 <>
                   <h3>Your performance</h3>
@@ -2334,12 +2516,18 @@ export function Arrangement() {
             <input value={p.next} maxLength={260} onChange={(e) => update({ next: e.target.value })} />
           </label>
           <div className="row wrap">
-            <button className="btn ink small" onClick={log}>
+            {recording && recording === cap.preview && (
+              <p className="small">
+                Logging this attempt{arrangeLesson ? ' or finishing the session' : ''} also saves your
+                performance in My takes.
+              </p>
+            )}
+            <button className="btn ink small" disabled={logging || cap.busy} onClick={log}>
               <Check />
               Log my attempt
             </button>
             {arrangeLesson ? (
-              <button className="chip" onClick={finishLesson}>
+              <button className="chip" disabled={logging || cap.busy} onClick={finishLesson}>
                 Finish session
                 <ArrowRight />
               </button>

@@ -30,7 +30,7 @@ export function SendToTape({ source, sections, stop, ready, shape, disabled }: S
   const fold = useRef<HTMLDetailsElement>(null)
   const playing = useSyncExternalStore(machine.subscribe, () => machine.tape.playing)
   const sameOpening = canQueue && sections.slice(0, 2).every((s) => s.move === 'full' && !s.mute.length)
-  const [one, first] = useState(true)
+  const [one, first] = useState(!source.hook)
   const [error, warn] = useState('')
   const [busy, setBusy] = useState(false)
   const worker = useRef<Worker | undefined>(undefined)

@@ -314,13 +314,27 @@ function ReviewForm({
     </div>
   )
 }
-export function TakePreview({ review = false }: { review?: boolean }) {
+export function TakePreview({
+  review = false,
+  onName,
+}: {
+  review?: boolean
+  onName?: (name: string) => void
+}) {
   const cap = useCapture(),
     take = cap.preview
   if (!take) return null
-  return <PreviewContents key={take.meta.id} take={take} review={review} />
+  return <PreviewContents key={take.meta.id} take={take} review={review} onName={onName} />
 }
-function PreviewContents({ take, review }: { take: Take; review: boolean }) {
+function PreviewContents({
+  take,
+  review,
+  onName,
+}: {
+  take: Take
+  review: boolean
+  onName?: (name: string) => void
+}) {
   const [mix, choose] = useState<Blob>()
   const [name, setName] = useState(take.meta.name)
   const replay = useRef<HTMLVideoElement>(null)
@@ -362,7 +376,10 @@ function PreviewContents({ take, review }: { take: Take; review: boolean }) {
           aria-label="Name this take"
           value={name}
           maxLength={90}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value)
+            onName?.(e.target.value)
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') void keep()
           }}

@@ -33,8 +33,17 @@ export function recordedPass(
   if (!Number.isInteger(pass) || pass < 0 || pass >= fullPasses(s, t))
     throw Error('Choose a complete pass with the backing left out.')
   const seconds = (60 * s.target.beats) / t.bpm
+  return recordingLayer(audio, t.downbeat! + pass * seconds, seconds, 'You')
+}
+
+export function recordingLayer(
+  audio: Pick<Stem, 'rate' | 'mono'>,
+  offset: number,
+  seconds: number,
+  name: string,
+): Stem {
   const count = Math.ceil(seconds * renderRate)
-  const start = (t.downbeat! + pass * seconds) * audio.rate
+  const start = offset * audio.rate
   if (audio.mono.length < start + (seconds - 0.12) * audio.rate)
     throw Error('This take ends too soon. Record through the last bar.')
   const mono = new Float32Array(count)
@@ -49,7 +58,7 @@ export function recordedPass(
       Math.min(1, i / fade, (count - 1 - i) / fade)
   }
   if (activeLevel(mono) < 0.001) throw Error('That pass is silent. Check the input or try another take.')
-  return { mono, rate: renderRate, name: 'You' }
+  return { mono, rate: renderRate, name }
 }
 // Preserve dynamics inside the phrase. Put the artist's part above the
 // remaining tracks and use one peak limit across *all* combinations of mutes.

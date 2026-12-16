@@ -509,7 +509,7 @@ export function Jam() {
             <Active />
           </section>
         </div>
-        {c.preview && (
+        {c.preview && !(jam === 'arrange' && c.preview.meta.arrangement) && (
           <div className="jam-preview">
             <TakePreview />
           </div>

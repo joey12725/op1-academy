@@ -1,3 +1,4 @@
+import { recordedDrums } from '../audio/hookStem'
 import { renderOffline, offlineContext } from '../audio/offline'
 import { engine } from '../audio/engine'
 import type { Take } from '../audio/record'
@@ -101,6 +102,16 @@ export async function mixSongTake(t: Take, band: SongBand) {
     t.meta.downbeat,
     !!t.meta.performance,
   )
+  const drumFile = await recordedDrums(t)
+  if (drumFile) {
+    // Decode at the dry take's rate. The drum recording already covers all
+    // four bars, including tails across bar lines. Place it just once.
+    const context = new OfflineAudioContext(1, 1, clip.sampleRate)
+    const drums = (await context.decodeAudioData(drumFile)).getChannelData(0)
+    const start = Math.round(t.meta.downbeat * clip.sampleRate)
+    for (let j = Math.max(0, -start); j < Math.min(drums.length, backing.length - start); j++)
+      backing[j + start] += drums[j]
+  }
   const tracks = Array.from({ length: clip.numberOfChannels }, (_, i) => clip.getChannelData(i))
   return wave(addBand(tracks, backing), clip.sampleRate)
 }

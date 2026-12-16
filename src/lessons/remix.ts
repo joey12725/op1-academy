@@ -10,7 +10,7 @@ export function recordedBand(t: TakeMeta, lesson?: PersonalStudy): SongBand | un
   if (t.performance)
     return t.downbeat !== undefined && !t.includesBacking && t.bpm ? runBand(t.performance) : undefined
   if (t.band?.home && t.downbeat !== undefined && !t.includesBacking && t.bpm)
-    return homeBand([t.band.home], t.band.grid)
+    return homeBand([t.band.home], t.drumStem ? undefined : t.band.grid)
   const settings = t.band?.song
   const tracks = lesson?.source.companions
   if (

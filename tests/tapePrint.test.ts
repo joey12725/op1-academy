@@ -108,3 +108,47 @@ describe('making an arrangement playable on a spare area of Tape', () => {
     expect(t.state.regions[1]).toEqual([])
   })
 })
+it('prints an on-beat hook, a missing beat layer and one open pass for a live ending', async () => {
+  const { recordingLayer } = await import('../src/lessons/layers')
+  const { initialPlan, renderRate, tempoOf } = await import('../src/audio/arrange')
+  const { endingStart, withLiveEnding } = await import('../src/studio/workshop')
+  const duration = 8,
+    pre = 0.21
+  const transient = (pad: number) => {
+    const mono = new Float32Array((duration + pad) * renderRate)
+    mono.fill(0.27, Math.round((pad + 0.005) * renderRate), Math.round((pad + 0.1) * renderRate))
+    return { mono, rate: renderRate }
+  }
+  const hook = recordingLayer(transient(pre), pre, duration, 'My hook')
+  const beat = { name: 'My beat', ...transient(0) }
+  const bass = { ...beat, name: 'Low D' }
+  const loop: LoopSource = {
+    id: 'hook',
+    name: 'Noisy keys',
+    bars: 4,
+    start: 0,
+    seconds: duration,
+    stems: [hook, bass, beat],
+    hook: { low: 50, recordedDrums: true },
+  }
+  expect(tempoOf(loop)).toBe(120)
+  expect(hook.mono.findIndex((x) => x > 0.1)).toBe(beat.mono.findIndex((x) => x > 0.1))
+  const p = initialPlan(4)
+  p.sections[1].mute = [2]
+  const next = withLiveEnding(p, 4)
+  expect(p.sections).toHaveLength(3)
+  expect(endingStart(next.sections)).toBe(13)
+  expect(next.cues[3]).toEqual({ bar: 13, text: 'Play the hook with a new ending' })
+  const t = new Tape(rate)
+  const print = printSections(loop, next.sections, layout(t), 'all')
+  t.control({ print })
+  expect(t.state.form?.parts.map((v) => v.tracks)).toEqual([
+    [0, 1, 2],
+    [0, 1],
+    [0, 1, 2],
+    [1, 2],
+  ])
+  expect(t.state.outPoint - t.state.inPoint).toBeCloseTo(32)
+  expect(t.state.regions.map((r) => r.length)).toEqual([3, 4, 3, 0])
+  expect(withLiveEnding(next, 4)).toBe(next)
+})

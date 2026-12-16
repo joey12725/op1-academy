@@ -1,4 +1,4 @@
-import { patchFor } from '../instrument/patches'
+import { patchFor, type Patch } from '../instrument/patches'
 import { gridPhrase, type BeatGrid } from './patterns'
 import type { SongBand, BandVoice } from '../lessons/band'
 import type { TakeMeta } from '../lib/progress'
@@ -22,7 +22,7 @@ export const homeQuestion = (set: HomeSet): Phrase => ({
 
 // One pulse and the same drums per bar. Keep the notes in browser audio
 // so that matching a note can't switch the physical OP-1 out of synth mode.
-export function homeBand(lows: number[], grid?: BeatGrid): SongBand {
+export function homeBand(lows: number[], grid?: BeatGrid, kit?: Patch): SongBand {
   const patch = patchFor('synth', 3)
   patch.adsr = [1, 24, 60, 12]
   patch.fxOn = false
@@ -39,7 +39,7 @@ export function homeBand(lows: number[], grid?: BeatGrid): SongBand {
     voices.push({
       name: 'Drums',
       role: 'Drums',
-      patch: patchFor('drum', 0),
+      patch: kit ?? patchFor('drum', 0),
       hits: lows.flatMap((_, i) =>
         drums.hits.map((h) => ({
           note: h.note,
@@ -50,6 +50,13 @@ export function homeBand(lows: number[], grid?: BeatGrid): SongBand {
       ),
     })
   return { voices, beats: lows.length * 4, level: 0.53 * Math.sqrt(voices.length) }
+}
+
+// A single part should keep exactly the same level as in the full group.
+export function hookDrums(grid?: BeatGrid, kit?: Patch): SongBand | undefined {
+  const band = homeBand([45, 45, 45, 45], grid, kit)
+  const drums = band.voices.find((v) => v.role === 'Drums')
+  return drums ? { ...band, voices: [drums], level: band.level / Math.sqrt(band.voices.length) } : undefined
 }
 
 export function homeComparison(take: TakeMeta, set: HomeSet) {
@@ -68,7 +75,7 @@ export function homeComparison(take: TakeMeta, set: HomeSet) {
     lows: set.bass.flatMap((n) => [n, n, n, n]),
     clips: [0, 16].map((beat) => ({ beat, from, to: from + seconds })),
     bpm: take.bpm,
-    grid: take.band.grid,
+    grid: take.drumStem ? undefined : take.band.grid,
   }
 }
 export function lastEnding(take: TakeMeta) {

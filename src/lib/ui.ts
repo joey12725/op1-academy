@@ -46,7 +46,7 @@ type UI = {
   page: Page
   modal?: Dialog
   chapter?: string
-  rehearsal?: { source?: import('../audio/arrange').LoopSource; lesson?: string }
+  rehearsal?: { source?: import('../audio/arrange').LoopSource; lesson?: string; remove?: number }
   clip: ClipId | 'personal'
   videoOverride?: { video: Video; markedTime?: number }
   recipe?: RecipeId
@@ -113,13 +113,17 @@ export const useUI = create<UI>(() => ({
 }))
 export const ui = useUI.setState
 export const panel = (modal?: Dialog) => ui({ modal, clipSource: undefined, rehearsal: undefined })
-export function rehearseReturn(source?: import('../audio/arrange').LoopSource, lesson?: string) {
+export function rehearseReturn(
+  source?: import('../audio/arrange').LoopSource,
+  lesson?: string,
+  remove?: number,
+) {
   if (capture.busy) {
     notify('Finish the current recording first.')
     return
   }
   stopEverything()
-  ui({ modal: 'return-practice', rehearsal: { source, lesson } })
+  ui({ modal: 'return-practice', rehearsal: { source, lesson, remove } })
 }
 let noticeTimer: ReturnType<typeof setTimeout>
 export function notify(message: string) {

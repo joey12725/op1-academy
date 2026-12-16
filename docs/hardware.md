@@ -92,6 +92,13 @@ The virtual Tempo page follows the [original Tempo guide](https://teenage.engine
 
 For an external sync cable, open the enlarged display and select **Tempo**. Choose **PO** for two pulses per beat, or hold Shift and turn green for **1/16** and four pulses per beat. Green LINK uses the master clock. Orange LINK follows a MIDI clock. Enable split output only when connected to the external device. It routes clock pulses to the left output and mono music to the right. The switch starts off, resets when the page is hidden and does not change recorded audio. Press **Restore stereo output** before reconnecting headphones. Browser output levels, device thresholds and latency vary. This connection is experimental.
 
+## Perform a hook on Tape
+
+The three layers of a hook start in the browser. You can use them in either of these ways.
+
+- **On virtual Tape** open **Perform → Play these sections on virtual Tape**. The whole sketch is selected for a hook. Add it to empty tape, check your levels, then choose **Record performance**. The four clicks lead into one pass. The recording includes Tape and virtual keys. If you select a USB or line input under **Music and sampling**, the recording includes it too. Use headphones so a microphone cannot pick up the same part twice. To repeat a section, use a single loop and switch sections by hand. The bar count follows the tape head.
+- **On your original OP-1** back up first. Match the tempo, put the hook on T1, the low note on T2 and the beat on T3. If your sampled kit only lives in Academy, resample it or record the beat as audio. Loop the four bars. In [Mixer → T1](https://teenage.engineering/guides/op-1/original/mixer) each track has its own level. For example, remember the white dial's value. Turn it down as bar 5 starts to remove the beat, and back up on bar 9. For a live ending, lower blue before playing the new hook. Capture the pass on Album or record the USB or line output in Academy.
+
 ## Three different backups
 
 | Material           | How to protect it                                                                                                                                                                                                           |

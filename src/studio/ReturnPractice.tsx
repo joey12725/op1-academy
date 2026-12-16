@@ -43,11 +43,13 @@ export const listeningExamples = [
 export function ReturnPractice() {
   const options = useUI((s) => s.rehearsal)
   const source = useMemo(() => options?.source ?? demoSource(), [options?.source])
-  const [part, pick] = useState(() =>
-    Math.max(
-      0,
-      source.stems.findIndex((s) => /bass|low notes/i.test(s.name)),
-    ),
+  const [part, pick] = useState(
+    () =>
+      (source.hook ? options?.remove : undefined) ??
+      Math.max(
+        0,
+        source.stems.findIndex((s) => /bass|low (?:notes?|[a-g]\b)/i.test(s.name)),
+      ),
   )
   const [tag, choose] = useState(1)
   const result = useMemo(() => {
@@ -58,7 +60,11 @@ export function ReturnPractice() {
     }
   }, [source, part, tag])
   return (
-    <DialogBox title="Play the return" sub="Six bars · Live arrangement" large>
+    <DialogBox
+      title="Play the return"
+      sub={typeof result === 'string' ? 'Live arrangement' : result.beats / 4 + ' bars · Live arrangement'}
+      large
+    >
       {typeof result === 'string' ? (
         <p>{result}</p>
       ) : (
@@ -102,6 +108,9 @@ function RoundPlayer({
   const cap = useCapture()
   const screen = useMemo(() => returnScreen(mix, source), [mix, source])
   const single = mix.key === 's4'
+  const startBar = Math.floor(mix.start / 4) + 1
+  const backBar = mix.back / 4 + 1
+  const bars = mix.beats / 4
   const shortcut = single ? '4' : '7'
   const keyName = single ? 'Break' : 'M1'
   const held = !!round.current?.held() && at < mix.beats
@@ -204,7 +213,9 @@ function RoundPlayer({
           patch: tag < 0 ? 'Clean stop' : objects[tag],
           device: 'Virtual OP-1 rehearsal',
           intent:
-            'Perform a break and bring the groove back on bar 5. ' +
+            'Perform a break and bring the groove back on bar ' +
+            backBar +
+            '. ' +
             (attempt.guided ? 'With a guide.' : 'Without timing cues.') +
             (tag < 0 ? '' : ' End on a ' + objects[tag].toLowerCase() + '.'),
         })
@@ -217,7 +228,7 @@ function RoundPlayer({
     }
   }
   const action =
-    at >= 24
+    at >= mix.beats
       ? tag < 0
         ? 'Stop'
         : 'Listen for the tail'
@@ -232,9 +243,9 @@ function RoundPlayer({
             : at < mix.start
               ? single
                 ? 'Hold 4 at bar 4, beat 3'
-                : 'Hold 7 at bar 3'
+                : 'Hold 7 at bar ' + startBar
               : inGap
-                ? 'Hold ' + shortcut + ' · let go on bar 5'
+                ? 'Hold ' + shortcut + ' · let go on bar ' + backBar
                 : 'Release · let it play'
   const lead = prompted && (mode ? at >= mix.start - 2 && at < mix.back + 0.2 : true)
   return (
@@ -260,14 +271,23 @@ function RoundPlayer({
         </p>
       ) : (
         <p className="small">
-          Hold <b>7</b> at the start of bar 3. Only <b>{mix.section}</b> stays. Let go on the first beat of
-          bar 5. Notice how the whole groove feels when it comes back.
+          Hold <b>7</b> at the start of bar {startBar}.{' '}
+          {mix.remove ? (
+            <>
+              <b>{mix.section}</b> drops out.
+            </>
+          ) : (
+            <>
+              Only <b>{mix.section}</b> stays.
+            </>
+          )}{' '}
+          Let go on the first beat of bar {backBar}. Notice how the whole groove feels when it comes back.
         </p>
       )}
       <div className="return-band">
         {!single && (
           <label className="field small">
-            Keep playing
+            {mix.remove ? 'Take away' : 'Keep playing'}
             <select
               disabled={!!mode || saving}
               value={mix.track}
@@ -314,9 +334,9 @@ function RoundPlayer({
       />
       <div className="return-clock stack">
         <div className="between wrap">
-          <strong>{mode ? action : 'Hold ' + mixLabel(mix) + ' · release on bar 5'}</strong>
+          <strong>{mode ? action : 'Hold ' + mixLabel(mix) + ' · release on bar ' + backBar}</strong>
           <span className="mono">
-            {mode && at >= 0 && at < 24 && (mode !== 'perform' || hints)
+            {mode && at >= 0 && at < mix.beats && (mode !== 'perform' || hints)
               ? 'Bar ' + (Math.floor(at / 4) + 1) + ' · ' + (Math.floor(at % 4) + 1)
               : mode === 'demo'
                 ? 'Example'
@@ -324,14 +344,18 @@ function RoundPlayer({
                   ? 'Replay'
                   : mode === 'perform'
                     ? 'Your turn'
-                    : '6 bars'}
+                    : bars + ' bars'}
           </span>
         </div>
         {mode === 'perform' && !hints ? (
           <div className="empty-pulse">Keep the pulse. No guide until you finish.</div>
         ) : (
-          <div className="return-beats" aria-hidden="true">
-            {Array.from({ length: 24 }, (_, i) => (
+          <div
+            className="return-beats"
+            style={{ gridTemplateColumns: 'repeat(' + mix.beats + ', minmax(0, 1fr))' }}
+            aria-hidden="true"
+          >
+            {Array.from({ length: mix.beats }, (_, i) => (
               <i
                 key={i}
                 className={
@@ -343,7 +367,7 @@ function RoundPlayer({
                 {i % 4 === 0 ? i / 4 + 1 : ''}
               </i>
             ))}
-            {mode && at >= 0 && <b style={{ left: clamp(at / 24) * 100 + '%' }} />}
+            {mode && at >= 0 && <b style={{ left: clamp(at / mix.beats) * 100 + '%' }} />}
           </div>
         )}
         <div className="row wrap">
@@ -417,8 +441,8 @@ function RoundPlayer({
         </div>
       ) : (
         <p className="micro">
-          Four clicks, then three repeats of the first two bars. Hold the control on the model, the number
-          on your computer keyboard or the large button.{' '}
+          Four clicks, then three passes of {bars / 3} bars. Hold the control on the model, the number on
+          your computer keyboard or the large button.{' '}
           {tag >= 0 ? 'The last sound comes one beat after the stop. ' : ''}Your Tape and Memo settings stay
           in place.
         </p>
@@ -439,6 +463,11 @@ function RoundPlayer({
             : 'Start with separate tracks. In Mixer, press T1. Hold M1 (7) and lower the tracks you want to remove using their matching encoders. Release 7 to restore the full mix. Play your loop, hold 7 for the thinner section and release it for the return. This replaces your previous M1 setting.'}
         </p>
         <p className="small">
+          {mix.remove && (
+            <>
+              For this version, lower only T{mix.track + 1} ({mix.section}).{' '}
+            </>
+          )}
           Use a short sample after the stop, or let the silence stand. Record on Album and import your
           performance. MIDI alone can’t tell Academy when you held {keyName}.
         </p>

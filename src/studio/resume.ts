@@ -51,6 +51,9 @@ function pendingSketch() {
   const plan = prev.plan
   const untouched =
     prev.source.id === 'demo' &&
+    prev.source.name === 'Pocket study' &&
+    prev.source.start === 0 &&
+    prev.source.bars === 4 &&
     !prev.version &&
     !plan.aim &&
     !plan.prediction &&

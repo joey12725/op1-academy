@@ -361,19 +361,23 @@ export class Engine {
     this.masterFx = m.fxOn ? effect(c, this.playback, m.effect, m.fx) : undefined
     this.insert.connect(this.masterFx?.input ?? this.playback)
   }
-  withBacking(stream: MediaStream) {
+  withBacking(stream: MediaStream, tape = false) {
     const c = this.start(),
       sensor = c.createMediaStreamSource(stream),
       mix = c.createMediaStreamDestination()
     const balance = gain(c, mix, 0.85)
     sensor.connect(balance)
-    this.backing.connect(mix)
+    // Tape and the player's virtual keys arrive on the master bus.
+    // Browser-only accompaniments use a separate output.
+    const bus = tape ? this.masterBus.output : this.backing
+    bus.connect(mix)
     return {
       stream: mix.stream,
+      nodes: [balance, bus],
       dispose: () => {
         sensor.disconnect()
         balance.disconnect()
-        this.backing.disconnect(mix)
+        bus.disconnect(mix)
         mix.stream.getTracks().forEach((t) => t.stop())
       },
     }

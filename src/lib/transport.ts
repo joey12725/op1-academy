@@ -179,7 +179,7 @@ export class Transport {
       const record = o.song ? personalPath.find((p) => p.id === o.song!.lesson)?.personal : undefined
       const band =
         o.through ??
-        (o.home ? homeBand([o.home], o.grid) : undefined) ??
+        (o.home ? homeBand([o.home], o.grid, o.ownKit ? machine.drumPatch : undefined) : undefined) ??
         (record?.source.companions && songBand(record.target, record.source.companions, o.song))
       if (band) {
         for (const voice of band.voices) void engine.preparePatch(voice.patch)

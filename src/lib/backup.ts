@@ -1,3 +1,4 @@
+import { validHookStem } from '../audio/hookStem'
 import { Zip, ZipPassThrough, Unzip } from 'fflate'
 import { z } from './schema'
 import { runSchema } from '../lessons/runBand'
@@ -44,6 +45,8 @@ const note = z.object({
 })
 const bpm = z.number().min(35).max(260)
 const meta = z.object({
+  drumStem: z.literal(true).optional(),
+  arrangement: z.string().max(200).optional(),
   includesBacking: z.boolean().optional(),
   performance: runSchema.optional(),
   latencyMs: z.number().min(-5000).max(5000).optional(),
@@ -115,6 +118,7 @@ const meta = z.object({
 })
 const digest = z.string().regex(/^[\da-f]{64}$/)
 const audioPath = /^takes\/\d{5}\.(?:wav|m4a|webm)$/
+const drumPath = /^drums\/\d{5}\.wav$/
 const plan = z.object({
   id: z.uuid(),
   started: date,
@@ -151,7 +155,18 @@ const schema = z.object({
     activity: z.number().nonnegative(),
     ear: z.object({ asked: count, right: count }),
   }),
-  recordings: z.array(z.object({ meta, file: z.string().regex(audioPath), sha256: digest })).max(20000),
+  recordings: z
+    .array(
+      z
+        .object({
+          meta,
+          file: z.string().regex(audioPath),
+          sha256: digest,
+          drums: z.object({ file: z.string().regex(drumPath), sha256: digest }).optional(),
+        })
+        .refine((item) => !!item.meta.drumStem === !!item.drums && (!item.drums || !!item.meta.band?.home)),
+    )
+    .max(20000),
 })
 type Manifest = z.infer<typeof schema>
 export type Backup = { book: Manifest; audio: Map<string, Blob> }
@@ -215,7 +230,21 @@ export async function packageTakes(takes: TakeMeta[], report: Report = () => {},
     const bytes = await blob.arrayBuffer()
     if (bytes.byteLength > 165 * MB || i >= 20000) throw tooLarge()
     add(file, bytes)
-    manifest.recordings.push({ meta: meta.parse(record), file, sha256: await hash(bytes) })
+    let drums
+    if (record.drumStem) {
+      const stem = await read('drums:' + record.id)
+      const data = await stem?.arrayBuffer()
+      if (!data || !validHookStem(data, record.bpm))
+        throw Error(
+          'The drum part for “' +
+            record.name +
+            '” is missing or damaged. Download the melody, or exclude this take.',
+        )
+      const name = 'drums/' + number(i) + '.wav'
+      add(name, data)
+      drums = { file: name, sha256: await hash(data) }
+    }
+    manifest.recordings.push({ meta: meta.parse(record), file, sha256: await hash(bytes), drums })
   }
   const json = new TextEncoder().encode(JSON.stringify(schema.parse(manifest))).buffer
   if (json.byteLength > 40 * MB) throw tooLarge()
@@ -236,12 +265,22 @@ async function extract(blob: Blob) {
     if (
       file.compression !== 0 ||
       names.has(name) ||
-      names.size >= 20002 ||
-      (!audioPath.test(name) && name !== 'academy.json' && name !== 'academy.sha256')
+      names.size >= 40002 ||
+      (!audioPath.test(name) &&
+        !drumPath.test(name) &&
+        name !== 'academy.json' &&
+        name !== 'academy.sha256')
     )
       throw invalid()
     names.add(name)
-    const limit = name === 'academy.json' ? 40 * MB : name === 'academy.sha256' ? 64 : 165 * MB
+    const limit =
+      name === 'academy.json'
+        ? 40 * MB
+        : name === 'academy.sha256'
+          ? 64
+          : drumPath.test(name)
+            ? 2 * MB
+            : 165 * MB
     const chunks: Blob[] = []
     let size = 0
     file.ondata = (error, data, final) => {
@@ -275,6 +314,19 @@ export async function inspectBackup(blob: Blob, report: Report = () => {}): Prom
         throw invalid()
       audio.set(item.meta.id, clip.slice(0, clip.size, item.meta.type))
       files.delete(item.file)
+      if (item.drums) {
+        const file = files.get(item.drums.file)
+        const data = await file?.arrayBuffer()
+        if (
+          !file ||
+          !data ||
+          !validHookStem(data, item.meta.bpm) ||
+          (await hash(data)) !== item.drums.sha256
+        )
+          throw invalid()
+        audio.set('drums:' + item.meta.id, file.slice(0, file.size, 'audio/wav'))
+        files.delete(item.drums.file)
+      }
     }
     if (files.size !== 2) throw invalid()
     return { book, audio }
@@ -297,6 +349,11 @@ export async function restoreBackup({ book, audio }: Backup) {
       const sound = encoded.get(meta.id)
       if (!sound) throw invalid()
       store.put(sound, 'take:' + meta.id)
+      if (meta.drumStem) {
+        const drums = encoded.get('drums:' + meta.id)
+        if (!drums) throw invalid()
+        store.put(drums, 'take:drums:' + meta.id)
+      }
       const keeper = !!meta.keeper && !keepers.has(meta.lesson)
       if (keeper) keepers.add(meta.lesson)
       combined.push({ ...meta, keeper, device: 'Restored recording' })

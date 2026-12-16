@@ -1,19 +1,49 @@
-import { barCount, initialPlan, type LoopSource, type Plan, type Section } from '../audio/arrange'
+import {
+  barCount,
+  makeSection,
+  initialPlan,
+  type LoopSource,
+  type Plan,
+  type Section,
+} from '../audio/arrange'
 import { clamp } from '../lib/music'
 
 export type Sketch = { source: LoopSource; plan: Plan; version?: Section[] }
 export const blank = (source: LoopSource): Sketch => ({ source, plan: initialPlan(source.bars) })
+// The final cue moves from the stop to the start of the live answer.
+// The bass and beat play the same four bars, without the recorded hook.
+export function withLiveEnding(plan: Plan, bars: number): Plan {
+  if (plan.sections.some((s) => s.liveEnding)) return plan
+  const ending: Section = { ...makeSection('Ending', bars), mute: [0], liveEnding: true }
+  const sections = [...plan.sections, ending]
+  const cues = alignCues(plan, sections)
+  if (!cues[3].text.trim()) {
+    cues[3] = { bar: barCount(plan.sections) + 1, text: 'Play the hook with a new ending' }
+  }
+  return { ...plan, sections, cues }
+}
+export function endingStart(sections: Section[]) {
+  const index = sections.findIndex((s) => s.liveEnding && s.mute.includes(0) && s.move !== 'rest')
+  return index < 0 ? undefined : barCount(sections.slice(0, index)) + 1
+}
 export function cueBars(sections: Section[]) {
   const count = barCount(sections),
     leave = sections[0].bars + 1
-  return [1, Math.min(leave, count), Math.min(leave + (sections[1]?.bars ?? 0), count), count + 1]
+  return [
+    1,
+    Math.min(leave, count),
+    Math.min(leave + (sections[1]?.bars ?? 0), count),
+    endingStart(sections) ?? count + 1,
+  ]
 }
 export function alignCues(plan: Plan, sections: Section[]) {
   const old = cueBars(plan.sections),
     next = cueBars(sections)
   return plan.cues.map((cue, i) => ({
     ...cue,
-    bar: cue.bar === old[i] ? next[i] : clamp(cue.bar, 1, next.at(-1)!),
+    bar: cue.bar === old[i] ? next[i] : clamp(cue.bar, 1, barCount(sections) + 1),
+    text:
+      i === 3 && cue.text === 'Play the hook with a new ending' && !endingStart(sections) ? '' : cue.text,
   }))
 }
 export function tappedBars(taps: number[], length: number) {
