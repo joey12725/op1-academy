@@ -5,9 +5,9 @@ import type { ScreenSpec } from './movie'
 export const clipLength = 8
 export const displayHz = 16
 export const limitPairs = 6
-export type ScreenStill = { at: number; url: string }
+export type ScreenStill = { at: number; url: string; motion?: import('./moveFilm').Movement }
 export type ScreenFilm = {
-  origin: 'camera' | 'file' | 'guest'
+  origin: 'camera' | 'file' | 'guest' | 'virtual'
   frames: ScreenStill[]
   duration: number
 }

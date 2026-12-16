@@ -467,7 +467,7 @@ export function createModel(
       const screen = state.preview ?? machine
       jackEnabled = !state.panel && screen.page === 'input'
       const plugged = screen.lineIn ?? screen.settings.input[0] === 1
-      lead.visible = !state.panel && (plugged || state.plug !== undefined)
+      lead.visible = state.panel ? state.plug === 1 : plugged || state.plug !== undefined
       lead.position.x = body.x + body.w + (1 - (state.plug ?? 1)) * 1.15
       project(state, dt)
       if (t - displayAt > 54 || lastRev !== machine.revision || !displayAt) {

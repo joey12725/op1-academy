@@ -20,17 +20,19 @@ export function ScreenInstrument({
   movie,
   head,
   interaction,
+  replay,
 }: {
   movie: Movie
   head: { fraction: number; playing: boolean; audioRate?: number }
   interaction?: PanelInteraction
+  replay?: PanelInteraction['pose']
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [hands, show] = useState(true),
     [notes, label] = useState(useVisual.getState().notes)
   const [flat, top] = useState(false)
-  const settings = useRef({ movie, head, hands, notes, interaction })
-  settings.current = { movie, head, hands, notes, interaction }
+  const settings = useRef({ movie, head, hands, notes, interaction, replay })
+  settings.current = { movie, head, hands, notes, interaction, replay }
   useEffect(() => {
     const surface = canvas.current!
     let fresh = true
@@ -60,7 +62,7 @@ export function ScreenInstrument({
       if (stopped || !model) return
       raf = requestAnimationFrame(render)
       if (!visible || document.hidden || t - last < 26) return
-      const { movie, head, hands, notes, interaction } = settings.current
+      const { movie, head, hands, notes, interaction, replay } = settings.current
       if (fresh || previous !== settings.current || lastFraction !== head.fraction) {
         fresh = false
         settleUntil = t + 770
@@ -68,9 +70,11 @@ export function ScreenInstrument({
         previous = settings.current
       }
       if (!interaction?.live && t > settleUntil) return
-      const pose = interaction
-        ? interaction.pose(hands, notes)
-        : movieActor(movie, head.fraction * movie.duration, hands, notes, head.audioRate)
+      const pose = replay
+        ? replay(hands, notes)
+        : interaction
+          ? interaction.pose(hands, notes)
+          : movieActor(movie, head.fraction * movie.duration, hands, notes, head.audioRate)
       model.update(pose, t, clamp((t - last) / 1000, 0.001, 0.1), head.playing)
       last = t
     }

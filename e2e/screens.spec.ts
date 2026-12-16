@@ -1076,3 +1076,75 @@ test('@portable send only the marked sound, hear a revision locally and keep my 
   expect(strength(330)).toBeGreaterThan(0.05)
   expect(strength(1700)).toBeLessThan(0.001)
 })
+test('@portable my OP-1 moves replay Finger keys and send just the moments chosen', async ({
+  ready: p,
+}) => {
+  const sent: Record<string, unknown>[] = []
+  await p.route('**/api/status', (r) =>
+    r.fulfill({ json: { teacher: true, audio: false, mode: 'plan', model: 'test' } }),
+  )
+  await p.route('**/api/teacher', (r) => {
+    sent.push(r.request().postDataJSON())
+    return r.fulfill({
+      json: {
+        reply: 'Join plays both. Hold Shift and turn orange to Fill in.',
+        visual: { screen: 'Finger', voice: 'drum', mode: 'join' },
+        nextScreens: [{ screen: 'Finger', voice: 'drum', mode: 'fill in' }],
+      },
+    })
+  })
+  await p.reload()
+  await tab(p, 'Jam')
+  await btn(p, 'Drum').first().click()
+  await tool(p, 'Sequencer')
+  await btn(p, 'Finger').click()
+  const draft = p.getByLabel('Ask Astra', { exact: true })
+  await draft.fill('private unsent draft')
+  await btn(p, 'Record virtual OP-1 moves').click()
+  await p.waitForTimeout(280)
+  await p.keyboard.down('z')
+  await p.waitForTimeout(450)
+  await p.keyboard.down('x')
+  await p.waitForTimeout(700)
+  await p.keyboard.up('x')
+  await p.waitForTimeout(450)
+  await p.keyboard.up('z')
+  await p.waitForTimeout(280)
+  await btn(p, 'Stop and review my moves').click()
+  const d = p.getByRole('dialog', { name: 'My OP-1 moves' })
+  const both = d.locator('.move-rail button[title*="F3 + G3"]')
+  await expect(both).toHaveCount(1)
+  await both.click()
+  await expect(d.locator('.move-readout')).toContainText('Finger · F3 + G3')
+  await expect(d.locator('.screen-instrument canvas')).toBeVisible()
+  await noOverflow(p, 'moves preview')
+  await d.getByRole('button', { name: 'Add private loop to chat' }).click()
+  const chat = p.getByRole('group', { name: 'My display recording' })
+  await expect(chat).toContainText('Private loop')
+  await chat.getByRole('button', { name: 'Replay moves' }).click()
+  await both.click()
+  await d.getByRole('button', { name: 'Clear marks' }).click()
+  await d.getByRole('button', { name: 'Mark moment' }).click()
+  await d.getByRole('button', { name: 'Review moments (1)' }).click()
+  const img = d.getByRole('img', { name: /Virtual display/ })
+  const url = await img.getAttribute('src')
+  const at = +(await d.locator('.marked-moves span').innerText()).split(' ')[0]
+  await d.getByLabel('Ask about my moves').fill('Why both?')
+  expect(sent).toHaveLength(0)
+  await d.getByRole('button', { name: 'Send selected moments to Astra' }).click()
+  await expect(p.getByText(/Join plays both\. Hold Shift/)).toBeVisible()
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toEqual({
+    question: 'Why both?',
+    context: {},
+    history: [],
+    displayCheck: { moves: [{ at: expect.closeTo(at, 2), frame: url, caption: 'Finger · F3 + G3' }] },
+  })
+  await expect(draft).toHaveValue('private unsent draft')
+  await expect(p.getByRole('group', { name: /Finger · Join animation/ })).toBeVisible()
+  expect(
+    await p.evaluate(() => Object.entries(localStorage).some(([, v]) => v.includes('data:image/jpeg'))),
+  ).toBe(false)
+  await p.reload()
+  await expect(chat).toHaveCount(0)
+})

@@ -436,3 +436,41 @@ describe('two stills for one OP-1 screen check', () => {
     }
   })
 })
+it('limits virtual panel reviews to selected ordered moments and treats them as simulator evidence', () => {
+  const jpeg = 'data:image/jpeg;base64,/9j/' + 'A'.repeat(100)
+  const a = { at: 0.72, caption: 'Sequencer list · Shift + Seq', frame: jpeg }
+  const b = { at: 1.1, caption: 'Finger · F3 + G3', frame: jpeg + 'b' }
+  const input = (moves) => ({ question: 'Why both patterns?', displayCheck: { moves } })
+  const req = validateMedia(input([a, b]))
+  const body = prompt(req)
+  const fields = body.input[0].content
+  expect(fields.map((i) => i.type)).toEqual([
+    'input_text',
+    'input_text',
+    'input_image',
+    'input_text',
+    'input_image',
+  ])
+  expect(fields[1].text).toContain('0.720 seconds · Sequencer list · Shift + Seq')
+  expect(fields[3].text).toContain('Finger · F3 + G3')
+  expect(fields[4].image_url).toBe(b.frame)
+  expect(body.instructions).toContain('virtual OP-1, in order')
+  expect(body.instructions).not.toContain('two still images')
+  expect(cleanResponse('{"reply":"Try holding Shift."}', req).grounding).toBe('Virtual OP-1 · 2 moments')
+  for (const moves of [
+    [],
+    [b, a],
+    [b, b],
+    [{ ...b, at: 9 }],
+    [{ ...b, frame: 'https://example.org/1.jpg' }],
+    [{ ...a, eventLog: [] }],
+    Array.from({ length: 7 }, (_, i) => ({ ...a, at: i })),
+  ])
+    expect(() => validateMedia(input(moves))).toThrow()
+  for (const extra of [
+    { history: [{ role: 'teacher', text: 'old message' }] },
+    { context: { patch: 'example' } },
+    { frames: [] },
+  ])
+    expect(() => validateMedia({ ...input([a]), ...extra })).toThrow()
+})

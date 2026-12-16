@@ -349,6 +349,7 @@ export function resetConversation() {
   tutor({ error: '', draft: '', busy: false, inspecting: undefined })
 }
 export type DisplayCheck =
+  | { moves: import('../instrument/moveFilm').MoveMark[] }
   | { visual: ScreenSpec; seconds: number; target: string; crop: string }
   | { visual: ScreenSpec; pairs: import('../instrument/screenFilm').Pair[] }
 export async function ask(
@@ -416,12 +417,14 @@ export async function ask(
     source: sampler
       ? 'Sampler · ' + sampler.scope
       : displayCheck
-        ? 'pairs' in displayCheck
-          ? displayCheck.pairs.length +
-            (displayCheck.pairs.length === 1
-              ? ' selected pair · screen only'
-              : ' selected pairs · screen only')
-          : 'Cropped display + example'
+        ? 'moves' in displayCheck
+          ? 'Virtual OP-1 · ' + displayCheck.moves.length + ' moments'
+          : 'pairs' in displayCheck
+            ? displayCheck.pairs.length +
+              (displayCheck.pairs.length === 1
+                ? ' selected pair · screen only'
+                : ' selected pairs · screen only')
+            : 'Cropped display + example'
         : comparison
           ? 'Audio comparison · A then B'
           : take

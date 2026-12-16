@@ -1,0 +1,38 @@
+.moving-tools {
+  pointer-events: auto;
+  display: flex;
+  gap: 4px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 4px #fce6dd;
+}
+.moving-tools .frost:first-child {
+  background: #fff8ef;
+  color: #bb3c10;
+  font-variant-numeric: tabular-nums;
+}
+.moving-tools svg {
+  width: 14px;
+  height: 14px;
+}
+@container (max-width:560px) {
+  .tools-right:has(.moving-tools) > .frost {
+    display: none;
+  }
+  .moving-tools span {
+    display: none;
+  }
+}
+@container (max-width:390px) {
+  .tools-right:has(.move-button) > button[aria-label='Reset view'] {
+    display: none;
+  }
+}
+@container (max-width:345px) {
+  .tools-right:has(.moving-tools) .moving-tools {
+    position: absolute;
+    right: 7px;
+  }
+  .instrument-tools:has(.moving-tools) .notes-btn {
+    display: none;
+  }
+}

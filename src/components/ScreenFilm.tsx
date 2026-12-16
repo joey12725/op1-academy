@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { screenMovie, type ScreenSpec } from '../instrument/movie'
+import { moveCaption } from '../instrument/moveFilm'
 import { screenPath } from '../instrument/screenPath'
 import { drawDisplay } from '../instrument/display'
 import { renderTarget } from '../instrument/panelPhoto'
@@ -41,11 +42,16 @@ export const makePanelLoop = (film: ScreenFilm, spec: ScreenSpec): PanelLoop => 
   start: 0,
   end: film.duration,
 })
-const origin = { file: 'Video crop', camera: 'Camera crop', guest: 'Original OS lab' }
+const origin = {
+  file: 'Video crop',
+  camera: 'Camera crop',
+  guest: 'Original OS lab',
+  virtual: 'Virtual OP-1',
+}
 const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches
 /** One clock for the two displays. The film can have variable frame
  * times. Scrubbing and selecting always refer to captured instants. */
-function useFilm(loop: PanelLoop) {
+export function useFilm(loop: PanelLoop) {
   const { film, start, end } = loop
   const [seconds, seek] = useState(start)
   const [playing, play] = useState(motion)
@@ -96,7 +102,7 @@ function useFilm(loop: PanelLoop) {
   return { box, at, still, playing, play, rate, speed, jump, move, start, end }
 }
 
-function Controls({ clock }: { clock: ReturnType<typeof useFilm> }) {
+export function Controls({ clock }: { clock: ReturnType<typeof useFilm> }) {
   const { playing, play, jump, rate, speed, start, end, at } = clock
   return (
     <div className="screen-transport">
@@ -143,14 +149,18 @@ export function InlineFilm({ loop, inspect }: { loop: PanelLoop; inspect: () => 
         </b>
         <button
           className="find-screen"
-          title="Compare recording with the example"
+          title={
+            loop.film.origin === 'virtual'
+              ? 'Replay controls on the instrument'
+              : 'Compare recording with the example'
+          }
           onClick={() => {
             clock.play(false)
             inspect()
           }}
         >
           <Maximize2 />
-          Compare
+          {loop.film.origin === 'virtual' ? 'Replay moves' : 'Compare'}
         </button>
         <button
           title="Remove session clip"
@@ -165,6 +175,7 @@ export function InlineFilm({ loop, inspect }: { loop: PanelLoop; inspect: () => 
         <img src={clock.still.url} alt="My cropped recording" width={400} height={200} />
         <Controls clock={clock} />
       </div>
+      {clock.still.motion && <div className="move-readout">{moveCaption(clock.still)}</div>}
       <div className="setting-hint">Private loop · clears on reload</div>
     </div>
   )

@@ -14,6 +14,7 @@ import {
   BookOpen,
   EyeOff,
 } from 'lucide-react'
+import { MoveButton } from '../components/MoveButton'
 import { engine } from '../audio/engine'
 import { machine as m } from './machine'
 import {
@@ -629,6 +630,7 @@ export function Instrument({
           </div>
         </div>
         <div className="tools-right">
+          {!guide.move && !rehearsal && <MoveButton />}
           {full && (
             <>
               <button className="frost icon" aria-label="Zoom out" onClick={() => zoom(-0.08)}>

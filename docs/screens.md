@@ -124,6 +124,16 @@ Choose **Value** and switch on **See what it moves**. You can watch the routing 
 
 The browser uses virtual tilt and test control changes for examples. Jam accepts a live controller. The MIDI page has one target per colored knob and up to four incoming CCs. Controls in Jam also let you choose CC numbers and try a simulated input. In the example, the instrument's factory patch and audio are represented by a practice sound. The sounds, display positions, modulation depth, clock and menu increments are approximate.
 
+## Replay your own moves
+
+Click the small monitor with a dot on the playable instrument, or choose **Record my moves** in the chat screen picker. Perform the move on the simulator. Tap the red timer to stop, or play through its eight seconds. The recorder reads the virtual display and its controls only. It has no access to your desktop, microphone or webcam.
+
+Try this in **Jam**. Choose **Drum → Sequencer → Finger → Join**. Start recording, hold Z, add X, release X, then release Z. Play your recording at half speed. Turn **Hands** off to see the buttons clearly. The replay uses the actual virtual display, presses and turns. Hands show a possible grip based on the active controls. They cannot establish how you held the real instrument.
+
+Select a thumbnail to jump to a moment. Use the arrows and **Mark moment** to replace any suggestions. **Add private loop to chat** keeps the replay until reload. It does not send anything. **Review moments** shows the exact images and captions for a question, with a separate send button. You can share one to six moments, even with a teacher set up for still images only.
+
+Try asking *“Why did I hear both patterns? Show me the mode that brings the first one back as soon as I let go of the second key.”* Look at the mode arrow and try the suggested move again before starting another recording.
+
 ## Get a picture into a question
 
 - **Start with a screen.** Choose any screen or hardware walkthrough. An enlarged example can show one setting, one encoder move or one step in a procedure. **Adjust the example** sets a target for each available encoder. Drag a slider to freeze the result, then restart the loop to see how to get there.

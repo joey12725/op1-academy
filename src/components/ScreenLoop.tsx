@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Sheet } from './Sheet'
 import {
   Camera,
   Cpu,
@@ -14,7 +14,7 @@ import {
   RotateCcw,
   Volume2,
   VolumeX,
-  X,
+  MonitorDot,
 } from 'lucide-react'
 import { playScreen, type ScreenPlayback } from '../audio/screenPlayer'
 import { engine } from '../audio/engine'
@@ -46,6 +46,8 @@ import { PathPracticeBoard } from './PathPracticeBoard'
 import { DialPracticeBoard } from './DialPracticeBoard'
 import { canRehearseDial } from '../instrument/dialPractice'
 import { OriginalLab } from './OriginalLab'
+import { MovePopup } from './MoveReview'
+import { recordMoves } from './MoveButton'
 import { FilmSource } from './FilmSource'
 import { FilmReview, InlineFilm, makePanelLoop } from './ScreenFilm'
 import type { ScreenFilm, PanelLoop } from '../instrument/screenFilm'
@@ -60,57 +62,6 @@ import { canEditSteps } from '../instrument/exampleDraft'
 import { WalkNav, WalkDraft, useWalk, type WalkControls } from './WalkControls'
 import type { Walkthrough } from '../instrument/walkthrough'
 import './screen-loop.css'
-
-function Sheet({
-  title,
-  children,
-  close,
-  wide,
-}: {
-  title: string
-  children: ReactNode
-  close: () => void
-  wide?: boolean
-}) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    if (ref.current) ref.current.scrollTop = 0
-  }, [title])
-  useEffect(() => {
-    const el = ref.current!
-    el.showModal()
-    return () => el.close()
-  }, [])
-  return createPortal(
-    <dialog
-      ref={ref}
-      className={'display-sheet' + (wide ? ' with-instrument' : '')}
-      aria-label={title}
-      onCancel={(e) => {
-        e.preventDefault()
-        close()
-      }}
-      onKeyDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close()
-      }}
-    >
-      <div>
-        <header className="between">
-          <h3>
-            <MonitorPlay />
-            {title}
-          </h3>
-          <button className="icon" aria-label="Close screen viewer" onClick={close}>
-            <X />
-          </button>
-        </header>
-        {children}
-      </div>
-    </dialog>,
-    document.body,
-  )
-}
 
 const reduced = () =>
   getBook().preferences.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1122,6 +1073,20 @@ function Inspector({
               Use virtual settings
             </button>
           )}
+          {document.querySelector('.instrument [data-move-button]') && (
+            <button
+              type="button"
+              className="chip"
+              onClick={() => {
+                close()
+                recordMoves()
+              }}
+              title="Capture the simulator for eight seconds, without audio"
+            >
+              <MonitorDot />
+              Record my moves
+            </button>
+          )}
           {recent && (
             <button className="chip" aria-pressed={onRecent} onClick={() => change(recent.spec)}>
               Replay last turn
@@ -1343,6 +1308,7 @@ export function ScreenLoop({
 export function ChatFilm({ loop }: { loop: PanelLoop }) {
   const [open, show] = useState(false)
   const close = () => show(false)
+  if (open && loop.film.origin === 'virtual') return <MovePopup loop={loop} close={close} posted />
   return open ? (
     <Sheet title={'Compare motion · ' + loop.spec.screen} wide close={close}>
       <FilmReview initial={loop} back={close} finish={close} posted />
@@ -1396,6 +1362,15 @@ export function DisplayActions({ sampler = false }: { sampler?: boolean } = {}) 
             <button className="chip" onClick={() => open(current.spec)}>
               <MonitorPlay />
               {sampler ? 'Animate this sample' : 'Animate this screen'}
+            </button>
+          )}
+          {!sampler && (
+            <button
+              className="chip"
+              onClick={recordMoves}
+              title="8 seconds of virtual display and controls · no camera or audio"
+            >
+              Record my moves
             </button>
           )}
           {last && !sampler && (

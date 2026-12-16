@@ -58,3 +58,29 @@ describe('short display recordings', () => {
     expect(list.map((p) => p.at)).toEqual([0, 1, 3, 4, 5])
   })
 })
+import { moveHands } from '../src/instrument/moveHands'
+import type { ScreenFilm } from '../src/instrument/screenFilm'
+it('holds one finger on the first white key when the second Finger pattern joins and leaves', () => {
+  const film: ScreenFilm = {
+    origin: 'virtual',
+    duration: 3,
+    frames: [[], ['n0'], ['n0', 'n2'], ['n0'], [], ['shift', 'k3']].map((down, i) => ({
+      at: i * 0.5,
+      url: '',
+      motion: { page: 'Finger', voice: 'drum', down, glow: [], angles: [], lineIn: false, octave: 0 },
+    })),
+  }
+  const touched = (t: number) =>
+    moveHands(film, t, [0, 0, 0, 0])
+      .filter((g) => g.touch > 0.9)
+      .map((g) => [g.key, g.hand, g.finger])
+  const [first] = touched(0.8)
+  expect(first[0]).toBe('n0')
+  expect(touched(1.35)).toContainEqual(first)
+  expect(touched(1.35)).toHaveLength(2)
+  expect(touched(1.7)).toEqual([first])
+  expect(touched(2.6)).toEqual([
+    ['shift', 'L', 5],
+    ['k3', 'R', 2],
+  ])
+})
