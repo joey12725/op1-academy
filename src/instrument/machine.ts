@@ -170,6 +170,24 @@ const tricks = ['Loop in', 'Loop out', 'Loop', 'Break', 'Reverse', 'Chop', 'Memo
 
 const inputs = ['Mic', 'Line', 'USB', 'Radio', 'Resample']
 const clamp99 = (n: number) => clamp(n, 0, 99)
+
+// Use the same module defaults for listening in the browser and for loading.
+// In particular, a T1 change leaves the envelope, effect and LFO alone.
+function engineValues(kind: Voice, engine: Engine): Pick<Patch, 'engine' | 'params' | 'alt'> {
+  const p = patches[kind].find((p) => p.engine === engine) ?? patches[kind][0]
+  return { engine, params: [...p.params], alt: [...p.alt] }
+}
+function effectValues(effect: Fx): Pick<Patch, 'effect' | 'fx' | 'fxOn'> {
+  return { effect, fx: [...fxDefaults[effect]], fxOn: true }
+}
+function lfoValues(lfo: Lfo): Partial<Patch> {
+  return {
+    lfo,
+    mod: [...lfoDefaults[lfo]],
+    modOn: true,
+    ...(lfo === 'MIDI' ? { extraCC: defaultMidiRoutes().slice(1) } : {}),
+  }
+}
 /** Pattern transposes from a performance page. A key in the editor
  * starts its stored pitches, including the original drum mapping. */
 export function sequenceKeys(name: SeqName, page: string, notes: number[]) {
@@ -313,6 +331,7 @@ class Machine {
     return !!this.priorSequences[this.kind + this.seq.name]
   }
   private noteHeldForSeq = new Set<string>()
+  private auditionKeys = new Set<string>()
   // Finger's unshifted keys select physical pattern slots. Its arrows affect
   // the pitch of the next Shift entry, never that bank mapping.
   private fingerInputs = new Map<string, number>()
@@ -321,7 +340,7 @@ class Machine {
   }
   private sequenceTriggers() {
     return [...this.keys]
-      .filter(([key]) => !this.noteHeldForSeq.has(key))
+      .filter(([key]) => !this.noteHeldForSeq.has(key) && !this.auditionKeys.has(key))
       .map(([key, n]) => this.fingerInputs.get(key) ?? n)
   }
   private clockOffset = 0
@@ -361,7 +380,7 @@ class Machine {
     }
     this.remoteKeys.add(id)
     this.press(id)
-    if (id === 'k1' && this.page === 'input' && this.settings.input[0] === 3) this.seek()
+    if (!this.browser && id === 'k1' && this.page === 'input' && this.settings.input[0] === 3) this.seek()
   }
   private switchCC(id: string, down: boolean) {
     const cc = panelCC[id]
@@ -504,6 +523,7 @@ class Machine {
       this.page,
       ...this.held,
       ...(this.shift ? ['shift'] : []),
+      ...(this.browser ? [this.browser.button] : []),
       ...(this.seq.on ? ['seq'] : []),
       ...(this.tape.playing ? ['play'] : []),
       ...(this.tape.recording || this.tapeArmed ? ['rec'] : []),
@@ -563,6 +583,7 @@ class Machine {
     }, ms)
   }
   mode(kind: Voice, clean = false) {
+    this.cancelMenu()
     if (this.kind !== kind || clean) this.endSeq()
     if (this.kind !== kind) {
       // Discard any MIDI events already queued for the old sound.
@@ -574,7 +595,6 @@ class Machine {
     midi.kind = kind
     this.page = kind
     this.tab = 0
-    this.browser = undefined
     if (clean) {
       this.seq.on = false
       this.seq.hold = false
@@ -585,12 +605,14 @@ class Machine {
     this.emit()
   }
   chooseSound(index: number) {
+    this.cancelMenu()
     this.lessonSound = undefined
     this.settings.slot[this.kind] = clamp(index, 0, 7)
     engine.setPatch(this.patch)
     this.changed()
   }
   replacePatch(p: Patch) {
+    this.cancelMenu()
     this.lessonSound = undefined
     const stored = structuredClone(p)
     delete stored.studyOctave
@@ -657,12 +679,12 @@ class Machine {
     }
   }
   pickSeq(name: SeqName) {
+    this.cancelMenu()
     this.endSeq()
     this.settings.seqName[this.kind] = name
     this.seq.on = true
     this.seq.hold = false
     this.page = 'seq'
-    this.browser = undefined
     this.changed()
   }
   putPhrase(phrase: Phrase) {
@@ -702,33 +724,51 @@ class Machine {
     this.changed()
   }
   chooseEngine(e: Engine) {
-    const source = this.patch.source
-    const next = patches[this.kind].find((p) => p.engine === e) ?? patchFor(this.kind, 0)
-    Object.assign(this.patch, { engine: e, params: [...next.params], alt: [...next.alt], source })
+    this.cancelMenu()
+    Object.assign(this.patch, engineValues(this.kind, e))
     engine.setPatch(this.patch)
     this.changed()
   }
   setEffect(type: Fx) {
+    this.cancelMenu()
     const p = this.page === 'mixer' ? this.settings.mix : this.patch
-    p.effect = type
-    p.fx = [...fxDefaults[type]]
-    p.fxOn = true
+    Object.assign(p, effectValues(type))
     this.syncSound()
   }
   setLfo(type: Lfo) {
-    this.patch.lfo = type
-    this.patch.mod = [...lfoDefaults[type]]
-    if (type === 'MIDI') this.patch.extraCC = defaultMidiRoutes().slice(1)
-    this.patch.modOn = true
+    this.cancelMenu()
+    Object.assign(this.patch, lfoValues(type))
     this.syncSound()
   }
   syncSound() {
-    engine.setPatch(this.patch)
-    engine.setMix(this.settings.mix)
+    let patch = this.patch
+    let mix = this.settings.mix
+    const menu = this.browser
+    if (menu) {
+      // The audio engine can follow a highlighted sound while the sequencer
+      // plays. Never put a preview (or its lazily created drum voices) in a slot.
+      const value = menu.items[menu.index]
+      if (menu.type === 'preset')
+        patch = structuredClone(panelBank(this.kind, menu.factory)[menu.index] ?? patch)
+      if (menu.type === 'engine' && value !== patch.engine)
+        patch = { ...structuredClone(patch), ...engineValues(this.kind, value as Engine) }
+      if (menu.type === 'fx') {
+        if (this.page === 'mixer') mix = { ...mix, ...effectValues(value as Fx) }
+        else patch = { ...structuredClone(patch), ...effectValues(value as Fx) }
+      }
+      if (menu.type === 'lfo') patch = { ...structuredClone(patch), ...lfoValues(value as Lfo) }
+    }
+    engine.setPatch(patch)
+    engine.setMix(mix)
     this.changed()
   }
   private open(type: BrowserType, items: readonly string[], value: string, button: string) {
     this.browser = { type, items, index: Math.max(0, items.indexOf(value)), button }
+  }
+  cancelMenu() {
+    if (!this.browser) return
+    this.browser = undefined
+    this.syncSound()
   }
   confirmMenu() {
     const menu = this.browser
@@ -738,7 +778,8 @@ class Machine {
     if (!this.held.has('shift')) this.shift = false
     switch (menu.type) {
       case 'engine':
-        this.chooseEngine(value as Engine)
+        if (value === this.patch.engine) this.syncSound()
+        else this.chooseEngine(value as Engine)
         break
       case 'fx':
         this.setEffect(value as Fx)
@@ -854,6 +895,8 @@ class Machine {
   }
   private number(index: number) {
     if (!this.isTape) {
+      this.page = this.kind
+      this.tab = 0
       this.chooseSound(index)
       if (this.shift) {
         const factory = useLibrary.getState()[this.kind].length > 0
@@ -861,10 +904,15 @@ class Machine {
         this.open(
           'preset',
           library.map((p) => p.name),
-          this.patch.factoryName ?? this.patch.name,
+          library.find(
+            (p) => p.name === (this.patch.factoryName ?? this.patch.name) && p.engine === this.patch.engine,
+          )?.name ??
+            library.find((p) => p.engine === this.patch.engine)?.name ??
+            '',
           's' + (index + 1),
         )
         if (factory && this.browser) this.browser.factory = true
+        this.syncSound()
       } else {
         clearTimeout(this.snapshotTimer)
         const kind = this.kind
@@ -1058,6 +1106,9 @@ class Machine {
       return
     }
     if (this.shift) this.shiftUsed = true
+    // Capturing an encoder starts a drag. The actual turn arrives later, so
+    // don't treat pointer-down as a button that exits the current chooser.
+    if (id.startsWith('k') || id === 'volume') return
     if (this.browser) {
       if (id === this.browser.button || id === 'play') {
         this.confirmMenu()
@@ -1067,14 +1118,13 @@ class Machine {
         this.turn(0, id === 'left' ? -1 : 1)
         return
       }
-      this.browser = undefined
+      this.cancelMenu()
     }
     if (this.helpHeld && id !== 'help') {
       this.tip = this.describe(id)
       this.emit()
       return
     }
-    if (id.startsWith('k') || id === 'volume') return
     if (/^t[1-4]$/.test(id)) this.panel(Number(id[1]) - 1)
     else if (/^s[1-8]$/.test(id)) this.number(Number(id[1]) - 1)
     else
@@ -1295,6 +1345,7 @@ class Machine {
       m.volume = clamp(m.volume + d * 2, 0, 100)
       this.flash('Volume ' + m.volume, 750)
     } else if (this.browser) {
+      const prior = this.browser.index
       if (this.browser.type === 'preset')
         this.browser.index = movePreset(
           this.kind,
@@ -1304,6 +1355,10 @@ class Machine {
           panelBank(this.kind, this.browser.factory),
         )
       else if (i === 0) this.browser.index = clamp(this.browser.index + d, 0, this.browser.items.length - 1)
+      if (prior === this.browser.index) {
+        this.emit()
+        return
+      }
     } else if (this.page === 'tempo') {
       if (i === 0 && !externalClock(s.clock)) this.setBpm(s.tempo + d * (shift ? 0.1 : 1))
       if (i === 1) this.setClock(turnClock(s.clock, d, shift))
@@ -1449,6 +1504,12 @@ class Machine {
     if (!down) {
       this.fingerInputs.delete(id)
       midi.releaseLiveKey(id)
+      if (this.auditionKeys.delete(id)) {
+        this.keys.delete(id)
+        engine.release(id)
+        this.emit()
+        return
+      }
       if (this.virtualKeys.delete(id)) {
         this.keys.delete(id)
         this.emit()
@@ -1481,6 +1542,14 @@ class Machine {
         this.emit()
         return
       }
+      if (this.browser) {
+        // A preview key must not arm Tape, enter a step, or disturb the
+        // trigger keys of a running sequence, even if the menu closes first.
+        this.auditionKeys.add(id)
+        if (!isMidi || midi.monitor) engine.pressKey(id, actual, velocity)
+        this.emit()
+        return
+      }
       if (this.helpHeld) this.tip = noteName(actual, true)
       if (this.tapeArmed && !this.tape.playing) this.playTape(true)
       if (this.shift && seq.on && this.page === 'seq') {
@@ -1495,7 +1564,7 @@ class Machine {
         this.changed()
         return
       }
-      if (seq.on && !this.browser) {
+      if (seq.on) {
         this.fromInput = isMidi || [...this.keys.keys()].some((k) => k.startsWith('midi:'))
         if (seq.name === 'Tombola') {
           if (seq.balls.length < 28)
@@ -1647,6 +1716,7 @@ class Machine {
     this.emit()
   }
   panic() {
+    this.cancelMenu()
     this.releaseAll()
     this.endSeq()
     if (this.tape.playing) this.stopTape()

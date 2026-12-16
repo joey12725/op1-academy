@@ -13,10 +13,12 @@ import {
   Keyboard,
   BookOpen,
   EyeOff,
+  Check,
+  X,
 } from 'lucide-react'
 import { MoveButton } from '../components/MoveButton'
 import { engine } from '../audio/engine'
-import { machine as m } from './machine'
+import { controls, machine as m } from './machine'
 import { whites, clamp, keyIndex, colorFor, shortcutKeys, LOW, type Hit, type Phrase } from '../lib/music'
 import { currentNames, useNoteNames } from './noteNames'
 import { panel, useUI, ui } from '../lib/ui'
@@ -253,6 +255,9 @@ export function Instrument({
       m.page,
       m.tab,
       m.shift,
+      m.browser?.type,
+      m.browser?.button,
+      m.browser?.index,
       m.kind,
       m.patch.engine,
       m.patch.effect,
@@ -446,7 +451,7 @@ export function Instrument({
     const r = ref.current!.getBoundingClientRect()
     return renderer.current?.pick((x - r.left) / r.width, (y - r.top) / r.height) ?? ''
   }
-  function press(id: string, pointerId: number, down: boolean) {
+  function press(id: string, pointerId: number, down: boolean, latch = true) {
     if (id === 'line') {
       if (down && !example && !rehearsal) m.press('line')
       return
@@ -463,10 +468,11 @@ export function Instrument({
     }
     if (part.key !== undefined) m.key(LOW + part.key, 'ptr:' + pointerId, down)
     else if (down) m.press(id)
-    else m.release(id, true)
+    else m.release(id, latch)
     refresh()
   }
   function start(e: PointerEvent<HTMLCanvasElement>) {
+    if (e.button !== 0) return
     const id = pick(e.clientX, e.clientY)
     e.preventDefault()
     e.currentTarget.focus({ preventScroll: true })
@@ -500,11 +506,14 @@ export function Instrument({
         dy = e.clientY - p.y
       if (knob(p.id) && !rehearsal) {
         const index = p.id === 'volume' ? 4 : +p.id[1],
-          n = Math.trunc((dx - dy) / 4)
+          step = m.browser && index < 4 ? 12 : 4,
+          n = Math.trunc((dx - dy) / step)
+        if (Math.hypot(dx, dy) >= 4) p.moving = true
         if (n) {
           m.turn(index, n)
-          p.moving = true
-          p.x = e.clientX
+          // Retain the fractional motion across events. A slow drag and
+          // one fast drag through the same distance must land on the same row.
+          p.x = e.clientX - (dx - dy - n * step)
           p.y = e.clientY
           setTip(
             index === 4
@@ -533,6 +542,7 @@ export function Instrument({
     if (p) {
       if (
         !rehearsal &&
+        !m.browser &&
         p.id === 'k1' &&
         m.page === 'input' &&
         m.settings.input[0] === 3 &&
@@ -542,7 +552,7 @@ export function Instrument({
         m.seek()
       else if (!rehearsal && knob(p.id) && !p.moving && e.type === 'pointerup')
         m.clickKnob(p.id === 'volume' ? 4 : +p.id[1])
-      press(p.id, e.pointerId, false)
+      press(p.id, e.pointerId, false, e.type === 'pointerup')
       pointers.current.delete(e.pointerId)
       setTip('')
     }
@@ -714,8 +724,8 @@ export function Instrument({
                     aria-label={'Instrument ' + name}
                     tabIndex={focusKey === i ? 0 : -1}
                     onClick={() => {
-                      if (m.ctrl && /^k[0-3]$/.test(p.id)) {
-                        m.clickKnob(+p.id[1])
+                      if (knob(p.id) && !rehearsal) {
+                        m.clickKnob(p.id === 'volume' ? 4 : +p.id[1])
                         return
                       }
                       press(p.id, 99, true)
@@ -750,13 +760,13 @@ export function Instrument({
           </div>
         </div>
         <div className="scene-info">
-          {onHelp && (
+          {onHelp && !m.browser && (
             <button className="mini-link" onClick={onHelp}>
               <BookOpen />
               Controls
             </button>
           )}
-          {!m.ctrl && !guide.move && !rehearsal && m.page === 'input' && (
+          {!m.ctrl && !m.browser && !guide.move && !rehearsal && m.page === 'input' && (
             <button
               className="mini-link"
               title="Simulate the red input jack. Audio routing is set in Connect."
@@ -766,7 +776,27 @@ export function Instrument({
               {m.lineIn ? 'Unplug line cable' : 'Plug in line cable'}
             </button>
           )}
-          {m.ctrl ? (
+          {m.browser && !rehearsal && !example ? (
+            <div className="device-chooser">
+              <span className="browse-controls">
+                <b>{m.browser.type === 'preset' ? 'Engine' : 'Choose'}</b>
+                {m.browser.type === 'preset' && <b>Sound</b>}
+              </span>
+              {m.browser.type !== 'sequence' && <span className="audition-hint">Play keys to listen</span>}
+              <button
+                className="apply-choice"
+                onClick={() => m.confirmMenu()}
+                title={'Press ' + controls[m.browser.button] + ' again to select'}
+              >
+                <Check />
+                <strong aria-live="polite">{m.browser.items[m.browser.index]}</strong>
+                <kbd>{controls[m.browser.button]}</kbd>
+              </button>
+              <button aria-label="Cancel selection" onClick={() => m.cancelMenu()}>
+                <X />
+              </button>
+            </div>
+          ) : m.ctrl ? (
             <button className="mini-link" onClick={() => m.leaveController()}>
               CTRL · Shift + COM to leave
             </button>
@@ -799,7 +829,7 @@ export function Instrument({
                 (guide.hide ? 'Playing by ear' : flat ? 'Top view' : 'Drag background to rotate')}
             </span>
           )}
-          {flat && !guide.move && (
+          {flat && !guide.move && !m.browser && (
             <span className="mini-link">
               <EyeOff />
               WebGL off

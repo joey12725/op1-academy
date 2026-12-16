@@ -248,8 +248,13 @@ function Help() {
           enlarge it.
         </li>
         <li>
-          Choose Synth or Drum, then 1–8 for a sound. Shift + a numbered key opens the sound list. Turn blue
-          and press the same button again to choose.
+          Choose Synth or Drum, then Shift + a sound key (1–8). Drag blue to switch engines and green to
+          change sounds. Play a few keys to listen. Press the same sound key again to load it or Escape to
+          cancel.
+        </li>
+        <li>
+          To change just the engine, use Shift + T1 under the screen. Use Shift + T3 for effects, Shift + T4
+          for LFOs, or Shift + Sequencer. Turn blue, then press the same button to choose.
         </li>
         <li>
           Drag the background to rotate. Use the wheel to zoom or switch to the top view. Reset restores the

@@ -263,10 +263,8 @@ export function setupGlobalKeys() {
     const { page, modal } = useUI.getState()
     if (e.key === 'Escape') {
       if (modal) panel()
-      else if (machine.browser) {
-        machine.browser = undefined
-        machine.emit()
-      } else stopEverything()
+      else if (machine.browser) machine.cancelMenu()
+      else stopEverything()
       return
     }
     const target = e.target as HTMLElement | null
@@ -304,6 +302,23 @@ export function setupGlobalKeys() {
         : e.code === 'Semicolon'
           ? ';'
           : e.key.toUpperCase()
+    if (machine.browser && e.code === 'Enter' && !target?.closest('a,button,summary')) {
+      e.preventDefault()
+      machine.confirmMenu()
+      return
+    }
+    // Numbers 2–4 are also musical keys. Preserve shifted note entry on
+    // the sequencer and never turn these shortcuts into Tape commands.
+    if (
+      /^Digit[1-8]$/.test(e.code) &&
+      machine.page === machine.kind &&
+      (machine.shift || machine.browser?.button === 's' + name)
+    ) {
+      e.preventDefault()
+      machine.press('s' + name)
+      down.set(e.code, 's' + name)
+      return
+    }
     const i = shortcutKeys.indexOf(name)
     if (i >= 0) {
       e.preventDefault()

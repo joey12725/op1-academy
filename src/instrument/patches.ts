@@ -240,7 +240,10 @@ export function movePreset(
   )
   const bank = groups[index].indices
   const bound = (i: number, n: number) => Math.max(0, Math.min(n - 1, i))
-  if (encoder === 0) return groups[bound(index + delta, groups.length)].indices[0]
+  if (encoder === 0) {
+    const next = bound(index + delta, groups.length)
+    return next === index ? current : groups[next].indices[0]
+  }
   if (encoder === 1) return bank[bound(bank.indexOf(current) + delta, bank.length)]
   return current
 }

@@ -138,7 +138,7 @@ export function SoundLab() {
   const pickTab = (i: number) => {
     if (!active) m.mode(kind)
     m.tab = i
-    m.browser = undefined
+    m.cancelMenu()
     m.emit()
   }
   const bank = useLibrary((state) => state[kind])

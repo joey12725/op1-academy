@@ -1032,3 +1032,89 @@
     overflow: auto;
   }
 }
+/* Use the instrument's existing caption space. A held Shift and a
+   second touch must still land on the same keys when a menu opens. */
+.scene-info:has(.device-chooser) {
+  justify-content: center;
+  padding-inline: 8px;
+  padding-bottom: 5px;
+}
+.device-chooser,
+.device-chooser button,
+.device-chooser .browse-controls,
+.device-chooser b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.device-chooser {
+  gap: 10px;
+  color: #30495f;
+  padding-left: 10px;
+  border-radius: 10px;
+  background: #f7fbfff2;
+  box-shadow: 0 1px 4px #2947661a;
+}
+.device-chooser .browse-controls {
+  flex-shrink: 0;
+  gap: 10px;
+}
+.device-chooser b::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  background: #008bcc;
+  border-radius: 50%;
+}
+.device-chooser b + b::before {
+  background: #069958;
+}
+.device-chooser button {
+  flex-shrink: 0;
+  padding: 5px 7px;
+  border-radius: 8px;
+}
+.device-chooser .apply-choice {
+  flex-shrink: 1;
+  background: #26465e;
+  color: white;
+}
+.device-chooser button:hover {
+  background: #d2e5f3;
+}
+.device-chooser .apply-choice:hover {
+  background: #143349;
+}
+.device-chooser kbd {
+  background: #ffffff24;
+  color: white;
+  padding: 1px 4px;
+  min-height: 16px;
+  font: inherit;
+  white-space: nowrap;
+}
+.device-chooser strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.device-chooser svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+@container (max-width: 570px) {
+  .device-chooser .audition-hint {
+    display: none;
+  }
+  .device-chooser,
+  .device-chooser .browse-controls {
+    gap: 6px;
+  }
+}
+@container (max-width: 400px) {
+  .device-chooser kbd {
+    display: none;
+  }
+}

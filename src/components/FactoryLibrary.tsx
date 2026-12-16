@@ -7,7 +7,7 @@ import { engine } from '../audio/engine'
 import { machine } from '../instrument/machine'
 
 function changed(removing = false) {
-  if (machine.browser?.factory) machine.browser = undefined
+  if (machine.browser?.factory) machine.cancelMenu()
   if (removing) engine.removeFactorySamples()
   else if (machine.patch.source?.startsWith('factory246:')) engine.setPatch(machine.patch)
   machine.emit()
