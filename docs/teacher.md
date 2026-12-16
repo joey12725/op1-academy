@@ -41,6 +41,10 @@ Try *“I like the first four bars. Where could I take something out so the next
 
 Audio reviews send a mono 24 kHz WAV of up to two minutes. The original stays local. A comparison includes one second of silence between the two excerpts. Camera review sends the selected time-stamped JPEGs with the sound, up to ten frames. Slow down the local video and use **Focus on this movement** for a short burst around a finger change. Uncheck frames to share only the audio and note context. The video stays in the browser. A hand can obscure a key, so treat posture suggestions as tentative.
 
+### Watch Astra play the instrument
+
+Ask **“Let me watch you do it on the OP-1”** after a playable example. For a longer demonstration, describe the setup and the layers you want to hear. [Watch the whole sequence](screens.md#watch-the-whole-sequence) plays from a validated list of up to 48 actions or musical passages. A passage can cover up to 32 beats, with up to 512 beats and 1,024 notes across the score. The browser draws and plays the example locally. No generated code runs. A follow-up can refer to the previous example in this conversation.
+
 ### Show a setting in chat
 
 Open the **monitor** beside the composer to see a loop, change a setting and add that example to the conversation. Astra can also answer with a screen demonstration. The browser draws these from a limited set of named screens, controls and notes. **Show on instrument** adds a synchronized view of the keys, knobs and hands. [Try the Finger exercise](screens.md) to hear how Join, Replace and Fill in differ.

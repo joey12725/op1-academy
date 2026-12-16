@@ -1,3 +1,4 @@
+import { byId } from './layout'
 import { recipes } from '../course/recipes'
 import { clamp, keyIndex } from '../lib/music'
 import { traceAt } from './dialTrace'
@@ -131,7 +132,16 @@ function contactsFor(movie: Movie): Contact[] {
             at + 0.56,
             at + 1.22,
           )
-        } else tap(key(m.current), at, at + gate)
+        } else {
+          // Stick with the free hand for every audition, including the
+          // final note just after the turn. Otherwise the dial hand darts
+          // back across the keys for the very note already under a finger.
+          const knob = events.find((e) => e.turn)
+          const id = key(m.current)
+          const hand =
+            knob && !m.shift ? ((byId.get(id)?.x ?? 7) <= byId.get(knob.key)!.x ? 'L' : 'R') : undefined
+          events.push({ key: id, from: at, until: at + gate, hand, finger: hand ? 2 : undefined })
+        }
       }
     }
   }

@@ -27,7 +27,7 @@ export function HandMenu({ close }: { close: () => void }) {
             className="small-icon"
             title="Reset appearance"
             aria-label="Reset appearance"
-            onClick={() => visual(initialVisuals)}
+            onClick={() => visual({ ...initialVisuals, place: p.place })}
           >
             <RotateCcw />
           </button>

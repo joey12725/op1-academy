@@ -40,6 +40,20 @@ To build a comparison locally, choose **Finger**, leave the mode on **Join** and
 
 The next ordinary question can include the selected step in the latest walkthrough and a description of neighboring screens. Asking *“What changes here when I release the first key?”* shares the demonstrated settings. To discuss what happened on your instrument, attach a take or use Compare my screen.
 
+## Watch the whole sequence
+
+Try asking *“Show me with the hands on the OP-1. Choose String, shorten the pluck, play our melody, enter it into Endless and record two bars to T3. Loop it and add simple Pattern drums to T4.”*
+
+When the instrument is free, the demonstration opens in a single player. Watch the result first, then the hands on the controls. During the recording pass, the right hand holds the sequencer trigger while the left operates the transport. The example uses the beginning of empty Tape. On a real OP-1, back up your work and check for empty tape first. See the original [Tape guide](https://teenage.engineering/guides/op-1/original/tape-mode) and [sequencer guide](https://teenage.engineering/guides/op-1/original/sequencers).
+
+- Drag to change the camera angle, including while paused. The landscape icon changes the [environment](environments.md) without restarting the demonstration.
+- Choose **Jump to step** to hear the recording again, or slow the player to half speed. **Repeat step** keeps the current action in view.
+- **Hands** hides or reveals the suggested grip. **Notes** labels the keys. **Hand appearance** changes the model, size and transparency.
+- For a single setting or an older example, use **Watch hands**, **Watch setup & play** or **Watch the whole sequence** under Astra’s reply. A previous answer can only supply the notes that were saved with the conversation.
+- Use **Try … yourself** to practise finding a page. Find it again on your physical OP-1 without looking at the animated hands.
+
+The demonstration uses its own instrument state. Its simulated Tape plays the notes and patches from the demonstrated takes. Your live patch, sequencer, MIDI output and saved tracks stay untouched. Audio and hand positions are teaching approximations. Academy cannot check the state of a connected OP-1 through its panel controls.
+
 ## Try the two drummers
 
 1. Choose **Drum** and **Fill in**. Press the speaker to hear the example from the beginning. Watch the white box and the miniature keyboard. When does the right drummer take over?

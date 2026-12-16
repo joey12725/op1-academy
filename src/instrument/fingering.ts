@@ -2,7 +2,14 @@ import { clamp, keyIndex, type Hand, type Hit } from '../lib/music'
 import { byId } from './layout'
 import { assignGrips, type Contact, type Placement } from './gripPlan'
 
-type Anchor = { key: string; finger: number; weight: number; pinch?: boolean }
+type Anchor = {
+  key: string
+  finger: number
+  weight: number
+  influence?: number
+  slot?: number
+  pinch?: boolean
+}
 export type Motion = {
   anchors: Anchor[]
   tuck: number
@@ -18,6 +25,8 @@ export type Gesture = {
   touch: number
   error?: boolean
   rest?: boolean
+  // Continuous coupling to neighbouring fingers. The rest flag is only a label hint.
+  engage?: number
   motion?: Motion
   angle?: number
   // A relaxed finger can prepare its next key before the current one lifts.
@@ -99,7 +108,14 @@ function prepare(events: Placement[], mistake: boolean) {
       add(p)
       fingers[1].push({ ...p, finger: 2 })
     } else add(p)
-    if (prev && p.from > prev.from && !mistake && !prev.turn && !p.turn) {
+    if (
+      prev &&
+      p.from > prev.from &&
+      !mistake &&
+      prev.key.startsWith('n') &&
+      p.key.startsWith('n') &&
+      p.from - prev.until < 0.48
+    ) {
       const f = prev.swap ?? prev.finger
       const delta = (at(p).x - at(prev).x) * (p.hand === 'L' ? -1 : 1)
       if ((p.finger === 1 && f >= 2 && delta > 0) || (f === 1 && p.finger >= 2 && delta < 0)) {
@@ -121,7 +137,7 @@ function prepare(events: Placement[], mistake: boolean) {
       if (clearance > 0 && b.from - a.until < clearance) line[i - 1] = { ...a, until: b.from - clearance }
     }
   }
-  return { shapes, crosses, fingers }
+  return { shapes, crosses, fingers, side: events[0]?.hand }
 }
 type Preparation = ReturnType<typeof prepare>
 const arc = (v: number) => Math.sin(Math.PI * v)
@@ -144,27 +160,51 @@ function shapeAt(plan: Preparation, seconds: number, withdraw: boolean): Motion 
     b = shapes[index + 1]
   const before = a.until
   if (withdraw) {
-    // Rest just below the keys through long gaps. Withdraw only a free
-    // hand, so a held modifier never disappears during the next move.
+    // A rest, a change of grip, or an action with the other hand is
+    // part of the same job. Park over the instrument. Only a genuinely
+    // long break warrants leaving the scene, once, with a soft arrival.
     const distance =
       seconds < first.from
         ? first.from - seconds
-        : Math.min((b?.from ?? Infinity) - seconds, seconds - before)
-    away = ease((distance - 0.41) / 0.47)
+        : !b
+          ? seconds - before
+          : b.from - before > 8.8
+            ? Math.min(b.from - seconds, seconds - before) - 2.55
+            : 0
+    away = ease((distance - 0.43) / 1.19)
     if (away >= 1) return
   }
   let blend = 0,
     lift = 0
   if (b && index >= 0) {
     const distance = Math.hypot(b.x - a.x, (a.front + a.back - b.front - b.back) / 2)
-    const width = clamp(0.35 + distance * 0.046, 0.36, 0.82)
+    const width = clamp(0.39 + distance * 0.052, 0.4, 1.12)
     const gap = b.from - a.until
-    const middle = gap > width ? (a.until + b.from) / 2 : (a.until + b.from) / 2 - 0.038
+    // For a long pause wait until the approach, rather than shuttling
+    // towards the next key as soon as the previous finger comes up.
+    // Let go of an audition key and make room for the playing hand.
+    // Settle early beside the next modifier instead of hovering over
+    // the player's fingers until the end of their solo.
+    const clearKeys =
+      withdraw &&
+      gap > 1.8 &&
+      gap < 8.8 &&
+      plan.side === 'L' &&
+      a.anchors.every((v) => v.key.startsWith('n')) &&
+      b.anchors.every((v) => !v.key.startsWith('n'))
+    const middle =
+      gap > 8.8 && withdraw
+        ? (a.until + b.from) / 2
+        : clearKeys
+          ? a.until + width * 0.62
+          : gap > width
+            ? b.from - width * 0.53
+            : (a.until + b.from) / 2 - 0.038
     const from = Math.max(arrival(index), a.from, middle - width / 2)
     const until = Math.min(arrival(index + 1), middle + width / 2)
     blend = ease((seconds - from) / Math.max(0.001, until - from))
     lift = arc(blend) * clamp((distance - 0.8) * 0.17)
-    if (gap > 1.75 && withdraw) {
+    if (gap > 8.8 && withdraw) {
       // Don't cross back on screen during a long rest.
       blend = seconds < middle ? 0 : 1
       lift = 0
@@ -176,20 +216,26 @@ function shapeAt(plan: Preparation, seconds: number, withdraw: boolean): Motion 
     [b, blend],
   ] as const) {
     if (!shape || amount <= 0) continue
-    for (const anchor of shape.anchors) anchors.push({ ...anchor, weight: amount / shape.anchors.length })
+    for (const anchor of shape.anchors)
+      anchors.push({
+        ...anchor,
+        weight: amount / shape.anchors.length,
+        influence: amount,
+        slot: shape === a ? 0 : 1,
+      })
   }
   let tuck = 0,
     rotation = 0
+  let rotationWeight = 0
   for (const c of crosses) {
     if (seconds <= c.from || seconds >= c.until) continue
     const phase = (seconds - c.from) / (c.until - c.from)
     const amount = ease(phase / 0.44) * ease((1 - phase) / 0.46)
-    if (amount > tuck) {
-      tuck = amount
-      rotation = c.sign * tuck
-    }
+    tuck = Math.max(tuck, amount)
+    rotation += c.sign * amount
+    rotationWeight += amount
   }
-  return { anchors, tuck, rotation, arc: lift, away }
+  return { anchors, tuck, rotation: rotation / Math.max(1, rotationWeight), arc: lift, away }
 }
 
 function handAt(plan: Preparation, seconds: number, mistake = false, withdraw = false) {
@@ -214,13 +260,13 @@ function handAt(plan: Preparation, seconds: number, mistake = false, withdraw = 
       after = seconds - p.until
     const main = travel && travel.fraction >= 0.5 ? next : p
     const hover = Math.max(0, main.from - seconds, seconds - main.until)
-    const weight = travel ? 1 : 1 - ease((hover - 0.16) / 0.33)
-    if (weight <= 0) continue
+    const weight = travel ? 1 : 1 - ease((hover - 0.105) / (before > 0 ? 0.43 : 0.37))
+    if (weight <= 1e-8) continue
     // The pad lifts quickly even when there is a whole beat between two
     // hits by this finger. Its sideways travel can use the rest of the gap.
     const touch = travel
       ? 1 - ease(hover / Math.max(0.001, Math.min(0.097, gap * 0.44)))
-      : ease(1 - before / 0.102) * ease(1 - after / 0.109)
+      : ease(1 - before / 0.128) * ease(1 - after / 0.147)
     cues.push({
       hand: p.hand,
       key: p.key,
@@ -230,6 +276,7 @@ function handAt(plan: Preparation, seconds: number, mistake = false, withdraw = 
       motion,
       travel,
       error: mistake,
+      engage: (1 - ease((hover - 0.035) / 0.21)) * (1 - (travel?.arc ?? 0) * 0.65),
       rest: hover > 0.135 || (travel && travel.arc > 0.4),
       angle: p.turn?.(clamp(seconds, p.from, p.until)),
     })
@@ -241,7 +288,8 @@ function handAt(plan: Preparation, seconds: number, mistake = false, withdraw = 
       hand,
       finger: a.finger,
       key: a.key,
-      weight: 0.001,
+      weight: 0.000001,
+      engage: 0,
       touch: 0,
       rest: true,
       motion,

@@ -1,0 +1,167 @@
+.watch-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(186px, 22%, 252px);
+  gap: 20px;
+  align-items: center;
+}
+.watch-card {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  min-width: 0;
+  background: #f6f6f3;
+  border-radius: 16px;
+  padding: 15px;
+}
+.watch-card canvas {
+  display: block;
+  width: 100%;
+  border-radius: 9px;
+  background: #131417;
+  box-shadow: 0 1px 2px #0005;
+}
+.watch-card h4 {
+  font-size: clamp(16px, 2vw, 22px);
+  letter-spacing: -0.025em;
+  margin: 5px 0 8px;
+}
+.watch-card h4:first-letter {
+  text-transform: uppercase;
+}
+.watch-card p {
+  font-size: 14px;
+  line-height: 1.4;
+  margin: 0;
+}
+.watch-phase {
+  font-weight: 700;
+  color: #0967c1;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.watch-now {
+  font-size: 13px;
+  line-height: 1.35;
+  color: #4d555c;
+  min-height: 3.6em;
+  margin-top: 12px;
+}
+.watch-bar,
+.watch-steps {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 16px;
+}
+.watch-bar output {
+  font:
+    12px 'IBM Plex Mono',
+    monospace;
+  color: #505863;
+  min-width: 105px;
+  text-align: center;
+}
+.watch-bar input[type='range'] {
+  min-width: 80px;
+  flex: 1;
+  accent-color: #1c81eb;
+  margin: 0 8px;
+}
+.watch-steps select {
+  max-width: min(320px, 100%);
+}
+.watch-steps p {
+  flex: 1;
+}
+.watch-bar .watch-play,
+.watch-bar .chip {
+  border-radius: 50%;
+  height: 36px;
+  width: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.watch-bar .watch-play {
+  background: #1874d8;
+  color: white;
+  border: none;
+  width: 44px;
+  height: 44px;
+}
+.watch-play svg {
+  width: 22px;
+  height: 22px;
+}
+.hand-show .screen-instrument > canvas {
+  aspect-ratio: 1.94;
+  max-height: 56dvh;
+}
+@media (max-width: 800px) {
+  .watch-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .watch-stage > .screen-instrument {
+    width: 100%;
+  }
+  .watch-card {
+    display: grid;
+    grid-template-columns: 30% 1fr;
+    padding: 10px;
+    gap: 12px;
+    align-items: center;
+  }
+  .watch-card h4 {
+    font-size: 16px;
+    margin: 1px 0 3px;
+  }
+  .watch-now {
+    margin-top: 6px;
+    min-height: 1.25em;
+  }
+  .watch-card p {
+    font-size: 13px;
+  }
+  .watch-bar input[type='range'] {
+    order: -1;
+    min-width: 100%;
+    margin: 0;
+  }
+  .watch-steps p {
+    flex-basis: 100%;
+    order: 2;
+  }
+  .hand-show .watch-bar {
+    gap: 5px;
+  }
+  .hand-show .watch-bar .chip {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-width: 520px) {
+  .watch-card {
+    grid-template-columns: 28% 1fr;
+  }
+  .watch-bar output {
+    order: 2;
+  }
+  .watch-steps select {
+    width: 100%;
+  }
+  .watch-bar select {
+    padding: 6px;
+  }
+  .display-sheet:has(.hand-show) > div {
+    padding: 12px;
+  }
+  .watch-bar {
+    justify-content: space-between;
+  }
+}

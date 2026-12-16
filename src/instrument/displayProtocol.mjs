@@ -61,6 +61,7 @@ export function screenName(input) {
 }
 
 /** @typedef {{screen:string, voice?:'synth'|'drum', mode?:string, shift?:boolean,find?:boolean,
+ * bars?:number,
  * trace?:[number,number][],bypass?:boolean, hold?:boolean, enter?:boolean, turn?:string, from?:number, values?:[number,number,number,number],
  * otherRow?:[number,number,number,number], otherPair?:[number,number],engine?:string, cc?:[number,number][], free?:boolean, cycle?:number, shape?:number,
  * bpm?:number, swing?:number, length?:number, track?:number, key?:number,octave?:number,
@@ -163,6 +164,7 @@ export function readVisual(value, recipes = []) {
     ['swing', 50, 75],
     ['from', 0, screen === 'Tombola' ? 100 : 99],
     ['track', 1, 4],
+    ['bars', 1, 32],
     ['key', 53, 76],
     ['length', 1, screen === 'Endless' ? 128 : 32],
     ['start', 1, 16],
@@ -298,4 +300,41 @@ export function readNextScreens(value, recipes = []) {
     steps.push(spec)
   }
   return steps
+}
+
+/** Dedicated request for a panel demonstration. A question about connecting
+ * MIDI or a shoulder in a webcam image should not open the instrument. */
+export function screenOnly(question = '') {
+  return /\b(no (?:animated )?hands|without (?:the |your |any )?(?:animated )?hands|(?:screen|display|oled|text|audio) only|just (?:the )?(?:screen|oled|display)|do(?:n['’]?t| not) (?:show|play|animate|demonstrate)|no (?:animation|video))\b/i.test(
+    question,
+  )
+}
+export function requestsHands(question = '') {
+  if (screenOnly(question)) return false
+  const q = String(question).toLowerCase()
+  if (
+    /\b(you do it|(?:show|see) (?:me )?(?:it |that )?all together|watch you (?:do|play|build|make|set)|watch (?:the )?(?:entire|whole) (?:process|sequence|thing|build)|(?:hands?|hardware) (?:view|demo|demonstration|walkthrough))\b/.test(
+      q,
+    )
+  )
+    return true
+  // Seeing the learner on camera, a fingering question and a demonstration
+  // by the teacher are three different requests.
+  if (
+    /\b(?:my (?:left |right )?(?:hands?|fingers?)|(?:can|do) you see|am i|should i|how (?:can|do|would) i|watch me)\b/.test(
+      q,
+    ) &&
+    !/\b(?:show me|demonstrate|let me (?:see|watch)|watch you|with your hands)\b/.test(q)
+  )
+    return false
+  const direct =
+    /\b(?:show|see|watch|play|demonstrate|animate|walk me|perform|illustrate|again|video|live|use (?:the |your |both )?hands?|do (?:it|this|that)|can you (?:set|make|turn|press)|set (?:it |this |that )?up)\b/.test(
+      q,
+    )
+  return (
+    direct &&
+    /\b(hands?|fingers? (playing|moving|pressing)|on (?:the |my |your )?(?:actual |full |whole |3d |virtual |real |simulated )?(?:hardware|panel|device|instrument|op[ -]?1)|(?:whole|full|3d|virtual|simulated) op[ -]?1|turn(?:ing)? (?:the )?(?:knobs?|encoders?)|press(?:ing)? (?:the )?buttons?)\b/.test(
+      q,
+    )
+  )
 }

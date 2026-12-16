@@ -36,7 +36,12 @@ export function movieActor(
       ? demonstrate(recipes[movie.guide].moves[movie.step], seconds)
       : undefined)
   if (demo) {
-    if (demo.lit.includes('line')) pose.plug = demo.progress
+    if (demo.lit.includes('line')) {
+      pose.plug = demo.progress
+      // The moving plug illustrates the external connection. A resting
+      // hand from the input menu would cover it with an unrelated grip.
+      pose.gestures = []
+    }
     pose.dial = demo.dial
     pose.pressed = new Set(demo.pressed)
     pose.lit.push(...demo.lit)

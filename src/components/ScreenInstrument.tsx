@@ -1,6 +1,8 @@
+import { PlaceControl } from '../instrument/PlaceControl'
+import { backdrop } from '../instrument/places'
 import { useEffect, useRef, useState } from 'react'
 import { HandMenu } from '../instrument/HandMenu'
-import { Hand, Music2, SlidersHorizontal } from 'lucide-react'
+import { Hand, Music2, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { movieActor } from '../instrument/movieActor'
 import type { Movie } from '../instrument/movie'
 import { flatModel } from '../instrument/flat'
@@ -33,13 +35,18 @@ export function ScreenInstrument({
     [notes, label] = useState(useVisual.getState().notes)
   const [flat, top] = useState(false)
   const [appearance, configure] = useState(false)
+  const orbit = useRef<{ pitch: number; yaw: number } | undefined>(undefined)
+  const [turned, setTurned] = useState(false)
   // Rerender even when a paused example is being inspected.
-  useVisual()
+  const { place } = useVisual()
   const settings = useRef({ movie, head, hands, notes, interaction, replay })
   settings.current = { movie, head, hands, notes, interaction, replay }
   useEffect(() => {
     const surface = canvas.current!
-    let fresh = true
+    let fresh = true,
+      spatial = false
+    let turn: { pointer: number; x: number; y: number } | undefined
+    let original = { pitch: 0.25, yaw: 0 }
     let stopped = false,
       model: Model | undefined,
       raf = 0,
@@ -65,7 +72,7 @@ export function ScreenInstrument({
     const render = (t: number) => {
       if (stopped || !model) return
       raf = requestAnimationFrame(render)
-      if (!visible || document.hidden || t - last < 26) return
+      if (!visible || document.hidden || t - last < (settings.current.head.playing ? 8 : 24)) return
       const { movie, head, hands, notes, interaction, replay } = settings.current
       if (fresh || previous !== settings.current || lastFraction !== head.fraction) {
         fresh = false
@@ -79,7 +86,13 @@ export function ScreenInstrument({
         : interaction
           ? interaction.pose(hands, notes)
           : movieActor(movie, head.fraction * movie.duration, hands, notes, head.audioRate)
-      model.update(pose, t, clamp((t - last) / 1000, 0.001, 0.1), head.playing)
+      original = { pitch: pose.pitch, yaw: pose.yaw }
+      model.update(
+        orbit.current ? { ...pose, ...orbit.current } : pose,
+        t,
+        clamp((t - last) / 1000, 0.001, 0.1),
+        head.playing,
+      )
       last = t
     }
     const pick = (x: number, y: number) => {
@@ -95,13 +108,22 @@ export function ScreenInstrument({
     }
     const releaseAll = () => {
       drags.clear()
+      turn = undefined
       for (const id of held.keys()) release(id)
     }
     const down = (event: PointerEvent) => {
       const board = settings.current.interaction
-      if (!board || event.button !== 0) return
-      const key = pick(event.clientX, event.clientY)
-      if (!key) return
+      if (event.button !== 0) return
+      const key = board && pick(event.clientX, event.clientY)
+      if (!board || !key) {
+        if (spatial && !turn && !drags.size && !held.size) {
+          event.preventDefault()
+          surface.setPointerCapture(event.pointerId)
+          turn = { pointer: event.pointerId, x: event.clientX, y: event.clientY }
+          surface.style.cursor = 'grabbing'
+        }
+        return
+      }
       event.preventDefault()
       if (/^k[0-3]$/.test(key) || (board.volume && key === 'volume')) {
         surface.setPointerCapture(event.pointerId)
@@ -117,12 +139,24 @@ export function ScreenInstrument({
       } else board.tap(key)
     }
     const move = (event: PointerEvent) => {
+      if (turn?.pointer === event.pointerId) {
+        const camera = orbit.current ?? original
+        orbit.current = {
+          yaw: clamp(camera.yaw + (event.clientX - turn.x) * 0.005, -0.84, 0.84),
+          pitch: clamp(camera.pitch + (event.clientY - turn.y) * 0.009, 0, 1.18),
+        }
+        turn.x = event.clientX
+        turn.y = event.clientY
+        fresh = true
+        setTurned(true)
+        return
+      }
       const board = settings.current.interaction
       if (!board) return
       const grip = drags.get(event.pointerId)
       if (!grip) {
         const id = pick(event.clientX, event.clientY)
-        surface.style.cursor = id ? (id.startsWith('k') ? 'ns-resize' : 'pointer') : ''
+        surface.style.cursor = id ? (id.startsWith('k') ? 'ns-resize' : 'pointer') : spatial ? 'grab' : ''
         return
       }
       const steps = Math.trunc((event.clientX - event.clientY - grip.at) / 10)
@@ -133,6 +167,10 @@ export function ScreenInstrument({
       }
     }
     const up = (event: PointerEvent) => {
+      if (turn?.pointer === event.pointerId) {
+        turn = undefined
+        surface.style.cursor = 'grab'
+      }
       release(event.pointerId)
       const grip = drags.get(event.pointerId)
       if (grip && !grip.moved && grip.index < 4 && event.type === 'pointerup')
@@ -161,6 +199,8 @@ export function ScreenInstrument({
         powerPreference: 'low-power',
       })
       if (gl) {
+        spatial = true
+        surface.style.cursor = 'grab'
         const { createModel } = await import('../instrument/model')
         if (stopped) return
         model = createModel(surface, gl, () => {
@@ -191,8 +231,28 @@ export function ScreenInstrument({
     }
   }, [])
   return (
-    <section className="screen-instrument" aria-label="Instrument demonstration">
+    <section
+      className="screen-instrument"
+      data-place={place}
+      style={backdrop(place)}
+      aria-label="Instrument demonstration"
+    >
       <div className="row">
+        {turned && (
+          <button
+            type="button"
+            className="chip"
+            aria-label="Reset demonstration angle"
+            title="Reset demonstration angle"
+            onClick={() => {
+              orbit.current = undefined
+              setTurned(false)
+            }}
+          >
+            <RotateCcw />
+          </button>
+        )}
+        <PlaceControl demo />
         {!flat && (
           <button
             className="chip"
@@ -228,7 +288,10 @@ export function ScreenInstrument({
       <canvas
         ref={canvas}
         role="img"
-        style={interaction ? { touchAction: 'none' } : undefined}
+        style={{ touchAction: interaction ? 'none' : 'pan-y' }}
+        title={
+          flat ? undefined : interaction ? 'Drag the background to rotate' : 'Drag to rotate the instrument'
+        }
         aria-label={
           movie.title + (interaction ? ' · practice on a separate OP-1' : ' controls on a virtual OP-1')
         }

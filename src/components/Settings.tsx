@@ -1,3 +1,4 @@
+import { PlaceChoices } from '../instrument/PlaceControl'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
@@ -498,6 +499,8 @@ function SettingsBody({ c, tab }: { c: ProviderStatus; tab: number }) {
         </>
       ) : (
         <>
+          <strong>Instrument environment</strong>
+          <PlaceChoices />
           <FactoryLibrary />
           <Toggle
             title="Show hand hints by default"

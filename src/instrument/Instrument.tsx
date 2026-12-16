@@ -1,3 +1,5 @@
+import { PlaceControl } from './PlaceControl'
+import { backdrop } from './places'
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
 import {
   Box,
@@ -333,7 +335,7 @@ export function Instrument({
   useEffect(() => {
     if (full) document.body.classList.add('immersive')
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !document.querySelector('.place-popover:popover-open')) {
         setAppearance(false)
         setFull(false)
       }
@@ -607,6 +609,8 @@ export function Instrument({
         (latest.current.hands && !style.tips && !flat ? 'with-hands' : '')
       }
       ref={parent}
+      data-place={style.place}
+      style={backdrop(style.place)}
     >
       <div className="instrument-tools">
         <div className="tools-left">
@@ -656,6 +660,7 @@ export function Instrument({
           </div>
         </div>
         <div className="tools-right">
+          <PlaceControl />
           {!guide.move && !rehearsal && <MoveButton />}
           {full && (
             <>

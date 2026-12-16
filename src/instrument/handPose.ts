@@ -76,7 +76,7 @@ export function handPose(hand: Hand, cues: Gesture[], prefs: Size, spacing = 0) 
     mirror = hand === 'L' ? 1 : -1
   const motion = own[0].motion
   const weight = own.reduce((s, g) => s + g.weight, 0)
-  if (weight < 1e-8) return
+  if (!motion && weight < 1e-8) return
   const anchors: Reference[] = motion?.anchors.length
     ? motion.anchors
     : own.map((g) => ({
@@ -91,10 +91,16 @@ export function handPose(hand: Hand, cues: Gesture[], prefs: Size, spacing = 0) 
   const control = average(anchors, (a) => +!a.key.startsWith('n'))
   const pinch = average(anchors, (a) => +(a.pinch ?? false))
   const aimX = average(anchors, (a) => byId.get(a.key)!.x)
-  const turn = own.find((g) => g.angle !== undefined || g.travel?.angle !== undefined)
-  const angle = turn
-    ? mix(turn.angle ?? 0, turn.travel?.angle ?? turn.angle ?? 0, turn.travel?.fraction ?? 0) * turn.weight
-    : 0
+  // Releasing a pinch can free the thumb before the index finger.
+  // Never swap the wrist's reference abruptly from one to the other.
+  let angle = 0,
+    gripWeight = 0
+  for (const g of own) {
+    if (g.angle === undefined && g.travel?.angle === undefined) continue
+    angle += mix(g.angle ?? 0, g.travel?.angle ?? 0, g.travel?.fraction ?? 0) * g.weight
+    gripWeight += g.weight
+  }
+  angle /= Math.max(1, gripWeight)
   // The forearm comes in from the player's own side. Point across the
   // panel when reaching to T1 from the right. Opposing grips splay apart.
   const yaw =
@@ -125,27 +131,40 @@ export function handPose(hand: Hand, cues: Gesture[], prefs: Size, spacing = 0) 
     v(mirror * scale * (x * cos + z * sin), 0, scale * (x * sin - z * cos))
   const center = v(0, (error ? 3.1 : 2.14) + 0.91 * control + 1.41 * pinch + 0.1 * tuck, 0)
   const references = anchors.map((a) => {
-    const i = a.finger - 1,
-      p = byId.get(a.key)!
+    const i = a.finger - 1
     const goal = tipGoal(a.key, a.finger, mirror)
-    const offset = a.pinch
-      ? shift(0.045, 0.115)
-      : shift(
-          restingX[i] - (i === 0 ? 0.039 * tuck : 0),
-          naturalReach[i] + (i === 0 ? 0.001 : 0.012) * control,
-        )
-    center.x += (p.x - offset.x) * a.weight
-    center.z += (goal.z - offset.z) * a.weight
     return { a, i, goal }
   })
-  // For a group containing both rows keep the heel low enough that the
-  // thumb can rest on the lip while a longer finger reaches for black.
-  for (let pass = 0; pass < 3; pass++)
+  // Solve each grip at its own resting position before blending the two.
+  // Pulling a moving wrist into BOTH reach envelopes during a long
+  // crossover makes it spring toward an idle finger halfway through.
+  const pinchAndGrip = (slot: number, blend: number) => {
+    if (blend <= 0) return
+    const aim = v(0, center.y, 0)
     for (const { a, i, goal } of references) {
-      if (a.pinch) continue
-      const { root, reach } = envelope[i]
-      constrain(center, root, goal, reach, clamp(a.weight * references.length))
+      if ((a.slot ?? 0) !== slot) continue
+      const offset = a.pinch
+        ? shift(0.045, 0.115)
+        : shift(
+            restingX[i] - (i === 0 ? 0.039 * tuck : 0),
+            naturalReach[i] + (i === 0 ? 0.001 : 0.012) * control,
+          )
+      aim.x += ((goal.x - offset.x) * a.weight) / blend
+      aim.z += ((goal.z - offset.z) * a.weight) / blend
     }
+    for (let pass = 0; pass < 3; pass++)
+      for (const { a, i, goal } of references) {
+        if (a.pinch || (a.slot ?? 0) !== slot) continue
+        const { root, reach } = envelope[i]
+        constrain(aim, root, goal, reach, 1)
+      }
+    center.x += aim.x * blend
+    center.z += aim.z * blend
+  }
+  center.x = center.z = 0
+  const approach = references.find((r) => r.a.slot === 1)?.a.influence ?? 0
+  pinchAndGrip(0, 1 - approach)
+  pinchAndGrip(1, approach)
   const targets = own.map((g) => {
     const i = g.finger - 1
     const goal = tipGoal(g.key, g.finger, mirror, g.angle)
@@ -154,9 +173,13 @@ export function handPose(hand: Hand, cues: Gesture[], prefs: Size, spacing = 0) 
       for (const other of own) {
         if (other === g || other.key !== g.key || other.finger === g.finger || other.angle !== undefined)
           continue
-        const amount = clamp(other.weight) * 0.255
+        const amount =
+          clamp(other.weight) *
+          (1 - (other.travel?.fraction ?? 0)) *
+          (1 - (g.travel?.fraction ?? 0)) *
+          0.255
         goal.x += Math.sign(other.finger - g.finger) * amount * mirror
-        if (byId.get(g.key)?.type === 'white') goal.z += i === 0 ? 0.1 : -amount * 0.8
+        if (byId.get(g.key)?.type === 'white') goal.z += amount * (i === 0 ? 0.4 : -0.8)
       }
     return { g, i, goal }
   })
@@ -189,27 +212,35 @@ export function handPose(hand: Hand, cues: Gesture[], prefs: Size, spacing = 0) 
       tuck * [-0.18, 0.34, 0.28, 0.16, 0.12][i] +
       (motion?.arc ?? 0) * 0.81 +
       away * 0.5
-    let sum = 0,
+    let settleWeight = 0,
+      sum = 0,
       totalX = 0,
       totalZ = 0
     for (const a of references)
       if (a.i === i && !a.a.pinch) {
+        settleWeight += a.a.influence ?? a.a.weight * references.length
         sum += a.a.weight
         totalX += a.a.weight * a.goal.x
         totalZ += a.a.weight * a.goal.z
       }
     if (sum > 0) {
-      const settle = (0.75 * loose + 0.06 * control) * clamp(sum * anchors.length)
+      const settle = (0.75 * loose + 0.06 * control) * clamp(settleWeight)
       tip.x = mix(tip.x, totalX / sum, settle)
       tip.z = mix(tip.z, totalZ / sum, settle)
     }
     // Let nearby fingers follow the spread of the playing finger a little.
     if (i > 0)
       for (const t of targets) {
-        if (!t.i || t.i === i || t.g.rest || t.g.angle !== undefined) continue
+        if (!t.i || t.i === i) continue
+        const pinchWeight = mix(
+          Number(t.g.angle !== undefined),
+          Number(t.g.travel?.angle !== undefined),
+          t.g.travel?.fraction ?? 0,
+        )
+        const follow = (t.g.engage ?? (t.g.rest ? 0 : 1)) * (1 - pinchWeight)
         const bound = t.goal.x + (t.i - i) * mirror * scale * 0.018
         const delta = (bound - tip.x) * mirror * (t.i - i)
-        tip.x = mix(tip.x, bound, t.g.weight * (delta > 0 ? 0.94 : 0.25))
+        tip.x = mix(tip.x, bound, t.g.weight * follow * (delta > 0 ? 0.94 : 0.25))
       }
     if (target) {
       const { g, goal } = target

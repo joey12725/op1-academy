@@ -1,3 +1,5 @@
+import type { HardwareContent } from '../instrument/hardwareDemo'
+import { handRequest, previousShow } from './handShow'
 import { api } from './api'
 export { api }
 import { create } from 'zustand'
@@ -68,6 +70,9 @@ export type Suggestion = { label: string; band?: Accompaniment } & (
   | ({ type: 'groove'; offer?: BeatOffer } & GrooveRequest)
 )
 export type ChatMessage = {
+  hardware?: HardwareContent
+  showHands?: boolean
+  showIssue?: string
   studyId?: string
   panelLoop?: import('../instrument/screenFilm').PanelLoop
   references?: string[]
@@ -567,6 +572,7 @@ export async function ask(
       // URLs or local IDs cross this boundary. A blind comparison is separate.
       trade: trade ? tradeRequest(trade, !!media?.audio) : undefined,
       ...recentDisplays(history),
+      previousHardware: previousShow(history),
       previousExamples: history
         .slice(-8)
         .flatMap<unknown>(({ role, action, example }) => {
@@ -603,6 +609,9 @@ export async function ask(
       voice: book.preferences.voice,
     }
     type Answer = {
+      hardware?: HardwareContent
+      showHands?: boolean
+      showIssue?: string
       reply: string
       tone: string
       turn?: TradeReply
@@ -700,6 +709,9 @@ export async function ask(
     const message: ChatMessage = {
       role: 'coach',
       text: response.reply,
+      hardware: response.hardware,
+      showHands: response.showHands,
+      showIssue: response.showIssue,
       tone: response.tone,
       action: response.action,
       visual: response.visual ? validVisual(response.visual) : screenFor(response.action),
@@ -717,8 +729,9 @@ export async function ask(
       }
     }
     prepareReply(message)
+    if (!trade) handRequest(question, message, history, machine.tempo)
     setConversation(key, [...history, entry, message])
-    if (!trade && key === threadKey() && getBook().preferences.voice && canSpeak())
+    if (!trade && !message.showHands && key === threadKey() && getBook().preferences.voice && canSpeak())
       void say(message.text, message.tone, true)
     return message
   } catch (e) {

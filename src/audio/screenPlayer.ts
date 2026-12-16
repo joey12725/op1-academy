@@ -20,7 +20,12 @@ export type ScreenPlayback = {
 
 // The monitor bus is downstream of the recorder. A loop never goes to
 // virtual tape, MIDI, the student's selected patch or a take's audio.
-export function playScreen(movie: Movie, speed: number, fraction: number): ScreenPlayback | undefined {
+export function playScreen(
+  movie: Movie,
+  speed: number,
+  fraction: number,
+  once = false,
+): ScreenPlayback | undefined {
   if (hasDeckAudio(movie))
     return playScreenDeck(movie, engine.start(), engine.listeningBus, speed, fraction)
   let score = screenScore(movie)
@@ -31,10 +36,10 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
   safe.ratio.value = 8
   safe.connect(engine.listeningBus)
   const bus = gain(c, safe, 0.55)
-  const effects = new Map<Patch['effect'], ReturnType<typeof effect>>()
+  const effects = new Map<string, ReturnType<typeof effect>>()
   // Re-sample the demonstrated control on the audio clock. Give it a
   // private clock so the lookahead cannot move the player's OLED.
-  let sweep = movie.targets && movie.request ? screenMovie(movie.request) : undefined
+  let sweep = movie.targets && movie.request ? screenMovie(movie.request, movie.startingPatch) : undefined
   const modulator = modulationState()
   modulator.tempo = movie.request?.bpm ?? 88
   let previousFx = ''
@@ -42,7 +47,8 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
   let buffer = movie.sampleAudio
   if (
     !buffer &&
-    (movie.title === 'Drum' ||
+    (movie.startingPatch?.engine === 'Sampler' ||
+      movie.title === 'Drum' ||
       movie.title === 'Sampler' ||
       ['Drum', 'Sampler'].includes(movie.request?.engine ?? ''))
   ) {
@@ -50,11 +56,18 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
     buffer = c.createBuffer(1, signal.length, exampleRate)
     buffer.getChannelData(0).set(signal)
   }
-  const from = c.currentTime + 0.025
+  // The GPU may have to compile both hands and upload their skeletons on
+  // opening. Queue the first bar on the audio thread before that can
+  // interrupt the main thread. The small, editable OLED loop stays live.
+  const lookahead = !once ? 0.105 : movie.performance ? 1.25 : 0.47
+  const from = c.currentTime + (once ? 0.05 : 0.025)
   const offset = fraction * movie.duration
   modulator.rate = speed
   modulator.timeline = (t) => mod(offset + Math.max(0, t - from) * speed + 1e-8, movie.duration)
-  const position = () => modulator.timeline(c.currentTime) / movie.duration
+  const position = () =>
+    once
+      ? Math.min(1, (offset + Math.max(0, c.currentTime - from) * speed) / movie.duration)
+      : modulator.timeline(c.currentTime) / movie.duration
   let lap = 0,
     index = score.findIndex((hit) => hit.at >= offset - 0.00001)
   if (index === -1) {
@@ -99,9 +112,10 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
       }
     }
     for (;;) {
+      if (once && lap) return
       const hit = score[index]
       const when = from + (lap * movie.duration + hit.at - offset) / speed
-      if (when > now + 0.105) return
+      if (when > now + (once && movie.performance && elapsed - offset < 0.12 ? 3.25 : lookahead)) return
       const tied =
         hit.legato &&
         active.findLast(({ voice }) => voice.note === hit.fromNote && voice.ends > when && voice.at < when)
@@ -109,17 +123,20 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
         tied.voice.slide((hit.note - hit.fromNote) * 100, Math.max(when, now), hit.patch.glide * 0.006)
       } else if (when >= now - 0.032) {
         const p = sweep ? structuredClone(hit.patch) : hit.patch
-        if (p.fxOn && !effects.has(p.effect)) effects.set(p.effect, effect(c, bus, p.effect, p.fx))
-        if (active.length > 36) active.shift()?.voice.stop(now, true)
+        const unitId = movie.performance ? [hit.track ?? 'live', p.effect, ...p.fx].join('.') : p.effect
+        if (p.fxOn && !effects.has(unitId)) effects.set(unitId, effect(c, bus, p.effect, p.fx))
+        if (active.length > 36 && !once) active.shift()?.voice.stop(now, true)
+        // Do not steal an already sounding note for a future attack.
+        if (once && active.length > 144) active.shift()?.voice.stop(when, true)
         const at = Math.max(now, when)
         const voice = sound(
           c,
-          p.fxOn ? effects.get(p.effect)!.input : bus,
+          p.fxOn ? effects.get(unitId)!.input : bus,
           p,
           hit.note,
           hit.strength,
           at,
-          buffer,
+          hit.buffer ?? buffer,
           hit.fromNote,
           modulator,
         )
@@ -166,7 +183,7 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
     const notes = screenScore(next)
     if (notes.length !== score.length || notes.some((v, i) => v.at !== score[i].at)) return
     score = notes
-    sweep = screenMovie(next.request)
+    sweep = screenMovie(next.request, next.startingPatch)
   }
   return { position, stop, adjust }
 }

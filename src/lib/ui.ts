@@ -263,6 +263,7 @@ export function setupGlobalKeys() {
   const keyDown = (e: KeyboardEvent) => {
     const { page, modal } = useUI.getState()
     if (e.key === 'Escape') {
+      if (document.querySelector('.place-popover:popover-open')) return
       if (modal) panel()
       else if (machine.browser) machine.cancelMenu()
       else stopEverything()

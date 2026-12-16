@@ -1,0 +1,201 @@
+:is(.instrument, .screen-instrument)[data-place]:not([data-place='void']) {
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: 50% 30%;
+}
+.instrument[data-place]:not([data-place='void'], .fullscreen) .device-wrap {
+  aspect-ratio: 1.68;
+  max-height: min(62dvh, 740px);
+}
+.screen-instrument[data-place]:not([data-place='void']) > canvas {
+  aspect-ratio: 1.67;
+}
+.screen-instrument[data-place]:not([data-place='void']) > .row > button:not([aria-pressed='true']),
+.instrument[data-place]:not([data-place='void']) .scene-info :is(.mini-link, span),
+.instrument[data-place]:not([data-place='void']) .scene-label {
+  background: #ffffffeb;
+  color: #202531;
+}
+.instrument[data-place]:not([data-place='void'])
+  :is(.scene-info .mini-link, .scene-info span, .scene-label) {
+  padding: 4px 8px;
+  border-radius: 10px;
+}
+.place-popover {
+  --size: min(500px, 100vw - 20px);
+  pointer-events: auto;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: var(--size);
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  top: clamp(10px, var(--anchor-y), 100dvh - 473px);
+  left: clamp(10px, var(--anchor-x) - var(--size), 100vw - var(--size) - 10px);
+  padding: 13px;
+  color: #202531;
+  border: 1px solid #2a374921;
+  border-radius: 19px;
+  background: #fffffff7;
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 12px 44px #1222372b,
+    0 3px 9px #12223718;
+  font-size: 14px;
+}
+.place-popover strong {
+  display: block;
+  margin: 0 4px 11px;
+}
+.place-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.place-choices button {
+  color: #393d47;
+  background: transparent;
+  padding: 3px 3px 4px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  font-size: clamp(11px, 3vw, 12px);
+  font-weight: 600;
+  line-height: 1.22;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+}
+.place-choices button:hover {
+  background: #edf1f5;
+}
+.place-choices button[aria-pressed='true'] {
+  background: #fff;
+  border-color: #263346;
+  color: #181f2c;
+}
+.place-choices .place-view {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.82;
+  background:
+    radial-gradient(#42617a28 0.8px, transparent 0.9px) 50% 50%/9px 9px,
+    linear-gradient(160deg, #ebf4fc, #c8e1f7);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.place-choices .place-view[style] {
+  background-size: cover;
+  background-position: 50% 30%;
+}
+.place-choices button .place-view svg {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 3px;
+  width: 19px;
+  height: 19px;
+  stroke-width: 3px;
+  background: white;
+  color: #192737;
+  border-radius: 50%;
+}
+@container (max-width:475px) {
+  .instrument-tools:has(.place-trigger) {
+    padding-inline: 9px;
+    gap: 4px;
+  }
+  .instrument-tools .tools-left > .frost svg,
+  .instrument-tools .hand-control .frost:first-child svg {
+    display: none;
+  }
+  .instrument-tools .tools-left,
+  .instrument-tools .tools-right {
+    gap: 3px;
+  }
+}
+@container (max-width:380px) {
+  .instrument-tools:has(.place-trigger) {
+    flex-wrap: wrap;
+    row-gap: 5px;
+  }
+  .instrument-tools .tools-right {
+    margin-left: auto;
+  }
+}
+
+:is(.instrument, .screen-instrument)[data-place]:not([data-place='void'])
+  > :is(.instrument-tools, .row, .scene-info) {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 3;
+}
+.instrument[data-place]:not([data-place='void']) > .scene-info {
+  top: auto;
+  bottom: 0;
+}
+.instrument[data-place]:not([data-place='void']) .scene-stage .scene-info {
+  position: absolute;
+  inset: auto 0 0;
+}
+.screen-instrument[data-place]:not([data-place='void']) > .row {
+  pointer-events: none;
+}
+.screen-instrument > .row button {
+  pointer-events: auto;
+}
+@container (max-width:600px) {
+  .instrument[data-place]:not([data-place='void'], .fullscreen) .device-wrap {
+    aspect-ratio: 1.47;
+  }
+}
+@container (max-width:395px) {
+  .instrument[data-place]:not([data-place='void'], .fullscreen) .device-wrap {
+    aspect-ratio: 1.35;
+  }
+}
+@media (max-width: 480px) {
+  .place-choices {
+    gap: 5px;
+  }
+  .place-choices button {
+    padding: 2px 2px 4px;
+    letter-spacing: -0.01em;
+  }
+  .screen-instrument[data-place]:not([data-place='void']) > canvas {
+    aspect-ratio: 1.38;
+  }
+}
+
+/* Keep the aircraft window visible beside the seat back. */
+@container (min-width:710px) {
+  .instrument[data-place='flight'] .instrument-tools:not(:has(.moving-tools)) {
+    padding-left: 18%;
+  }
+}
+@container (max-width:480px) {
+  .instrument[data-place]:not([data-place='void']).fullscreen .instrument-tools {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+.screen-instrument[data-place]:not([data-place='void']) > .row {
+  flex-wrap: wrap;
+}
+.screen-instrument[data-place]:not([data-place='void']) > .row .chip {
+  box-shadow: 0 2px 6px #101f3533;
+}
+.screen-instrument[data-place]:not([data-place='void']) > .row .chip[aria-pressed='true'] {
+  border-color: #ffffffb8;
+}
+.instrument[data-place]:not([data-place='void']) .frost:not(.selected) {
+  background: #ffffffeb;
+  box-shadow: 0 2px 8px #091e3921;
+}
+.instrument[data-place]:not([data-place='void']) .frost:not(.selected):hover {
+  background: #ffffff;
+}

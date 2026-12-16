@@ -1,3 +1,5 @@
+import { placeCamera, places } from './places'
+import { useVisual } from './preferences'
 import { parts, body, drawCap, drawPlate, partAt, round, circle, canvas, byId } from './layout'
 import type { Model } from './model'
 import { drawDisplay } from './display'
@@ -9,12 +11,15 @@ export function flatModel(el: HTMLCanvasElement): Model {
   const ctx = el.getContext('2d')!,
     screen = canvas(640, 320),
     lcd = screen.getContext('2d')!
+  let background: HTMLImageElement | undefined
+  let frame: ReturnType<typeof placeCamera> | undefined
   let w = 1,
     h = 1,
     scale = 1,
     margin = 0
   return {
     resize(width, height) {
+      frame = undefined
       w = width
       h = height
       el.width = width * 2
@@ -23,11 +28,36 @@ export function flatModel(el: HTMLCanvasElement): Model {
     update(state, t) {
       const m = state.preview ?? machine
       margin = !state.panel && m.page === 'input' ? 1.14 : 0
-      scale = Math.min(w / (19.7 + 2 * margin), h / 7.52) * state.zoom
+      if (!frame || frame.place !== useVisual.getState().place) {
+        frame = placeCamera(el)
+        if (frame.place === 'void') background = undefined
+        else {
+          background = new Image()
+          background.src = '/places/' + frame.place + '.webp'
+        }
+      }
+      scale =
+        Math.min(w / ((frame.place === 'void' ? 19.7 : 20.96) + 2 * margin), (h * frame.room) / 7.52) *
+        state.zoom
       const c = ctx
       c.setTransform(2, 0, 0, 2, 0, 0)
       c.clearRect(0, 0, w, h)
-      c.translate(w / 2, h / 2)
+      if (background?.complete && background.naturalWidth) {
+        const split = places[frame.place].edge * background.height
+        c.drawImage(background, 0, 0, background.width, split, 0, 0, w, h * 0.31 + 1)
+        c.drawImage(
+          background,
+          0,
+          split,
+          background.width,
+          background.height - split,
+          0,
+          h * 0.31,
+          w,
+          h * 0.69,
+        )
+      }
+      c.translate(w / 2, h * (0.5 + frame.offset))
       c.scale(scale, scale)
       c.translate(-8.87 - margin, -3)
       c.save()
@@ -111,7 +141,7 @@ export function flatModel(el: HTMLCanvasElement): Model {
     },
     pick(x, y) {
       const sx = ((x - 0.5) * w) / scale + 8.87 + margin,
-        sy = ((y - 0.5) * h) / scale + 3
+        sy = ((y - 0.5 - (frame?.offset ?? 0)) * h) / scale + 3
       if (margin && sx >= body.x + body.w - 0.23 && Math.abs(sy - jackY) < 0.38) return 'line'
       return partAt(sx, sy)?.id
     },

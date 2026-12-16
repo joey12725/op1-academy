@@ -62,6 +62,8 @@ Choose [**Find this screen**](docs/screens.md#find-the-buttons-first) in chat wh
 
 Use **Show on instrument** to follow the keys and hands. For Finger, Pattern and Endless, choose **Enter the notes** to step through programming a phrase before you hear the finished loop. Change a hit with **Edit steps**, then **Try these moves** to enter it on a working practice copy. Turn the hints off and try from memory. Slow the loop down, scrub through it, adjust an encoder or choose **Use virtual settings**. **Add to chat** keeps a copy you can ask about. The [screen guide](docs/screens.md) includes a short listening exercise and explains what gets shared.
 
+To watch the setup and performance in a single pass, try **“Show me with the hands. Pick a pluck, enter the tune into Endless, loop it on T3 and add Pattern drums to T4.”** You can slow down or [jump to any step](docs/screens.md#watch-the-whole-sequence) without changing your own Tape.
+
 Try asking **“Show me Join, Replace and Fill in with the same beat.”** Follow one screen at a time or press **Play steps**. [Build your own comparison](docs/screens.md#walk-through-several-screens) with **Save step** and **Add to chat**.
 
 In **Jam → Sample**, [animate a sound of your own](docs/screens.md#animate-a-sound-of-your-own). Hear a trim or reverse move using your recording, or send one reviewed hit to Astra and try the reply on your virtual key.
@@ -94,6 +96,7 @@ There are 18 core sessions and 36 deeper lessons. **Make an independent piece** 
 ## Play and experiment
 
 - **Instrument** — Rotate, zoom or switch to the top view. Toggle **Notes** instantly. If a lesson calls G♯ “A flat,” choose **Use flats** to see A♭ on the same key, in the practice lane and in the sequencer. The arrow beside **Hands** opens model, size, skin tone, opacity, labels and fingertip options. Study a move at quarter speed, step through a crossing and compare mistakes. Fingering is a suggestion.
+- **[Environments](docs/environments.md)** — Choose the landscape icon for a desk, a plane at sunset or one of thirteen other places. Drag the scene to see it from a different angle. **Void** brings back the plain background.
 - **Studio** — Explore 11 synth engines, two drum engine types, seven effects, seven LFO types and six sequencers. Record to four virtual Tape tracks, mix, resample, export and compare takes.
 - **[Sampler and line in](docs/hardware.md#play-a-loop-into-the-red-jack)**. Load an MP3, a take or audio from a YouTube tab in **Settings → Sampler**. Pick a loop and use the OP-1's own Mic button, encoders and keys to sample it or send it to Tape.
 - **[World radio](docs/hardware.md#make-a-kit-from-the-radio)**. Pick a city or country in **Settings → Radio**. Press **Shift + Mic** on the instrument, turn blue to FM, then turn green to sweep or press it to seek. When you hear the station, hold a key to sample it.

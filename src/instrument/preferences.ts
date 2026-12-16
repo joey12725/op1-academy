@@ -1,6 +1,8 @@
+import { asPlace, type Place } from './places'
 import { create } from 'zustand'
 import { read, write } from '../lib/storage'
 export type Visuals = {
+  place: Place
   style: 'female' | 'male'
   skin: string
   opacity: number
@@ -15,6 +17,7 @@ export type Visuals = {
 }
 export const skinTones = ['#f5d3b7', '#e4ab80', '#ca8968', '#a6603d', '#824933', '#603626']
 export const initialVisuals: Visuals = {
+  place: 'void',
   style: 'female',
   skin: skinTones[1],
   opacity: 85,
@@ -33,6 +36,7 @@ const saved = read<Partial<Visuals> & { calibrated?: boolean }>('view', {})
 export const useVisual = create<Visuals>(() => ({
   ...initialVisuals,
   ...saved,
+  place: asPlace(saved?.place),
   handScale:
     saved?.handScale && (saved.calibrated || saved.handScale !== 90)
       ? saved.handScale

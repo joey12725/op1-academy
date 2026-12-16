@@ -1,3 +1,8 @@
+import { HardwarePlayer } from './HardwarePlayer'
+import { handContent } from '../lib/handShow'
+import type { HardwareContent } from '../instrument/hardwareDemo'
+import { requestsHands } from '../instrument/displayProtocol.mjs'
+import { engine } from '../audio/engine'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowRight,
@@ -22,6 +27,7 @@ import {
   Music2,
   Plus,
   FolderOpen,
+  Hand,
   Video,
 } from 'lucide-react'
 import { ScreenLoop, ScreenPicker, ChatFilm } from './ScreenLoop'
@@ -46,7 +52,7 @@ import { notify, panel, ui, useUI, showRecipe, startTrade } from '../lib/ui'
 import { machine, controls } from '../instrument/machine'
 import chapters from '../course/manual.json'
 import { transport } from '../lib/transport'
-import { useCapture } from '../audio/record'
+import { useCapture, capture } from '../audio/record'
 import { keyIndex, shortcutKeys } from '../lib/music'
 import { useNoteNames } from '../instrument/noteNames'
 import { stepMatched } from '../instrument/demonstration'
@@ -236,6 +242,17 @@ export function Coach({
     conversation = messages[key] ?? []
   const { voice } = useBook((s) => s.preferences)
   const { page, recipe: guide, step: guideStep } = useUI()
+  const [handPlayer, showPerformance] = useState<{ content: HardwareContent; thread: string }>()
+  const watch = (content?: HardwareContent) => {
+    if (!content || capture.busy || machine.tape.recording || machine.recordingSample) return
+    if (transport.live) transport.stop()
+    if (machine.tape.playing) {
+      notify('Stop virtual Tape before watching a demonstration.')
+      return
+    }
+    engine.start()
+    showPerformance({ content, thread: key })
+  }
   const [menu, setMenu] = useState(false)
   const [extras, setExtras] = useState(false)
   const [keys, chooseKeys] = useState<KeyClip>()
@@ -299,7 +316,19 @@ export function Coach({
       openWorkshop({ page: 'create', seed: lesson, fromChat: true })
       return
     }
-    await ask(q, undefined, { keys })
+    if (requestsHands(q)) engine.start()
+    const message = await ask(q, undefined, { keys })
+    if (
+      message?.showHands &&
+      message.hardware &&
+      key === threadKey() &&
+      !document.hidden &&
+      !document.querySelector('dialog[open]') &&
+      !transport.live &&
+      !machine.tape.playing &&
+      !machine.keys.size
+    )
+      watch(message.hardware)
     if (!useTutor.getState().error && config?.teacher) chooseKeys(undefined)
   }
   const attach = (id: 'record' | 'film' | 'import' | 'camera' | 'review' | 'connect') => {
@@ -330,6 +359,9 @@ export function Coach({
       className={'coach ' + (jam ? 'jam-coach' : '')}
       aria-label="Astra music teacher"
     >
+      {handPlayer?.thread === key && (
+        <HardwarePlayer content={handPlayer.content} autoplay close={() => showPerformance(undefined)} />
+      )}
       <header className="coach-head between">
         <div className="teacher-id">
           <Astra speaking={speaking || busy} />
@@ -436,7 +468,30 @@ export function Coach({
               </button>
             )}
             {v.panelLoop && <ChatFilm loop={v.panelLoop} />}
-            {v.visual && <ScreenLoop owner={v} spec={v.visual} add={busy ? undefined : postScreen} />}
+            {v.showIssue && <p className="setting-hint">{v.showIssue}</p>}
+            {v.role === 'coach' &&
+              (v.hardware ||
+                v.visual ||
+                v.example ||
+                (v.action && 'phrase' in v.action && v.action.phrase)) && (
+                <button
+                  type="button"
+                  className="chip action watch-hands"
+                  disabled={cap.busy || machine.tape.recording || machine.recordingSample}
+                  onClick={() => watch(handContent(v, machine.tempo, conversation.slice(0, i)))}
+                >
+                  <Hand />
+                  {v.nextScreens?.length ||
+                  v.hardware?.steps?.some((step) => 'screen' in step && step.screen === 'Tape')
+                    ? 'Watch the whole sequence'
+                    : v.visual && v.action && 'phrase' in v.action
+                      ? 'Watch setup & play'
+                      : 'Watch hands'}
+                </button>
+              )}
+            {v.visual && !v.hardware && (
+              <ScreenLoop owner={v} spec={v.visual} add={busy ? undefined : postScreen} />
+            )}
             {v.movement && cap.preview?.video && v.movement.take === cap.preview.meta.id && (
               <MovementReplay video={cap.preview.video} movement={v.movement} />
             )}
@@ -453,7 +508,7 @@ export function Coach({
                 </button>
               ) : null
             })}
-            {v.action && (
+            {v.action && !(v.hardware && v.action.type === 'demo') && (
               <button
                 className="chip action"
                 onClick={() => {

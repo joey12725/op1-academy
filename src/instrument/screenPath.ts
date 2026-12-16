@@ -5,7 +5,7 @@ import { blankScreen } from './exampleScreen'
 import { screenMovie, type ScreenSpec, type Movie } from './movie'
 import { controls, type BrowserMenu, type DisplayState } from './machine'
 import { drumEngines, engines, lfos, effects, patches } from './patches'
-import { seqNames, directions } from './sequencers'
+import { seqNames, directions, rateNames } from './sequencers'
 import { demonstrate, span } from './demonstration'
 
 export type PathPart = {
@@ -29,11 +29,14 @@ const titles: Record<BrowserMenu['type'], string> = {
  * the real press handlers here. They can arm Tape, open a mic or change a slot.
  * The opening patch and menu position are illustrative, so all instructions
  * refer to a displayed name, never a hardcoded number of clicks. */
-export function screenPath(spec: ScreenSpec): Movie {
+export function screenPath(
+  spec: ScreenSpec,
+  sequence?: { before?: DisplayState; ready: DisplayState },
+): Movie {
   const original = screenMovie({ ...spec, find: false, enter: false })
   if (spec.recipe) return original
   const screen = spec.screen
-  const m = original.sample(0).state
+  const m = sequence?.ready ?? original.sample(0).state
   const { kind } = m
   const modeLabel = kind === 'synth' ? 'Synth' : 'Drum'
   const destination: DisplayState = {
@@ -58,10 +61,13 @@ export function screenPath(spec: ScreenSpec): Movie {
     },
     seq: { ...m.seq, balls: [], hold: false },
   }
-  const home = blankScreen(kind)
+  const home =
+    sequence?.before?.kind === kind
+      ? blankScreen(kind, sequence.before.current, sequence.before.patch)
+      : blankScreen(kind)
   const path: PathPart[] = []
   let duration = 0,
-    prior: DisplayState = blankScreen(kind === 'synth' ? 'drum' : 'synth')
+    prior: DisplayState = sequence?.before ?? blankScreen(kind === 'synth' ? 'drum' : 'synth')
   const append = (
     grip: Grip,
     label: string,
@@ -108,7 +114,23 @@ export function screenPath(spec: ScreenSpec): Movie {
               : ['s1', patches[kind].map((p) => p.name)]
     const base = prior
     const target = value ? items.indexOf(value) : -1
-    const first = target === 0 ? Math.min(items.length - 1, 2) : Math.max(0, target - 3)
+    const visible =
+      type === 'engine'
+        ? base.patch.engine
+        : type === 'fx'
+          ? base.patch.effect
+          : type === 'lfo'
+            ? base.patch.lfo
+            : type === 'sequence'
+              ? base.seq.name
+              : ''
+    const current = items.indexOf(visible)
+    const first =
+      sequence?.before && current >= 0 && current !== target
+        ? current
+        : target === 0
+          ? Math.min(items.length - 1, 2)
+          : Math.max(0, target - 3)
     const menu = (index: number): DisplayState => ({ ...base, browser: { type, items, index, button } })
     const key = controls[button]
     tap(
@@ -134,7 +156,7 @@ export function screenPath(spec: ScreenSpec): Movie {
   const engine = ([...engines, ...drumEngines] as string[]).includes(screen)
   const input = inputNames.indexOf(screen)
   if (seq || m.browser || m.page === kind) {
-    mode()
+    if (!sequence?.before || prior.page !== kind || prior.browser) mode()
     if (m.browser) open(m.browser.type)
     else if (seq) {
       const changeMode =
@@ -142,9 +164,10 @@ export function screenPath(spec: ScreenSpec): Movie {
         ['Finger', 'Endless', 'Pattern'].includes(screen)
       const end = destination.seq.direction,
         start = end ? 0 : 1
-      const select = (direction: number): DisplayState => ({
+      const initial = screen === 'Endless' ? 4 : screen === 'Arpeggio' ? 2 : destination.seq.rate
+      const select = (direction: number, rate = initial): DisplayState => ({
         ...destination,
-        seq: { ...destination.seq, direction },
+        seq: { ...destination.seq, direction, rate },
       })
       open('sequence', screen, select(changeMode ? start : end))
       if (changeMode) {
@@ -156,6 +179,17 @@ export function screenPath(spec: ScreenSpec): Movie {
           start,
           end,
           (n) => ({ ...select(n), shift: true }),
+        )
+      }
+      if (initial !== destination.seq.rate) {
+        const rate = destination.seq.rate
+        turn(
+          'k0',
+          'Blue → ' + rateNames[rate],
+          'Release Shift. Turn blue to ' + rateNames[rate] + ' for the step length.',
+          initial,
+          rate,
+          (n) => select(end, n),
         )
       }
     } else if (engine) {
@@ -180,8 +214,10 @@ export function screenPath(spec: ScreenSpec): Movie {
       tap(key, controls[key], 'Start with the module on.', active)
       tap(key, controls[key] + ' again', 'Tap again to bypass the module.', destination)
     } else {
-      if (spec.engine) open('engine', spec.engine, { ...destination, tab: 0 })
-      if (m.tab === 3 && spec.effect) open('fx', spec.effect, { ...destination, tab: 2 })
+      if (spec.engine && prior.patch.engine !== spec.engine)
+        open('engine', spec.engine, { ...destination, tab: 0 })
+      if (m.tab === 3 && spec.effect && !(prior.patch.fxOn && prior.patch.effect === spec.effect))
+        open('fx', spec.effect, { ...destination, tab: 2 })
       open(m.tab === 3 ? 'lfo' : 'fx', screen)
       if (m.shift) holdShift('Hold Shift for the secondary settings.')
     }

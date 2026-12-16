@@ -29,6 +29,7 @@ import {
   defaultMidiRoutes,
   patches,
   patchFor,
+  type Patch,
   type Quad,
 } from './patches'
 import {
@@ -54,6 +55,10 @@ export type ScreenFrame = {
 }
 export type Movie = {
   contacts?: import('./gripPlan').Contact[]
+  // An isolated copy of the previous setup. The audio and graphics clocks
+  // each construct their own mutable scene from this same starting point.
+  startingPatch?: Patch
+  openingValues?: Quad
   performance?: import('./screenScore').ScreenNote[]
   sampleAudio?: AudioBuffer
   title: string
@@ -637,7 +642,7 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     p.lfo = lfo ?? 'Tremolo'
     p.modOn = !!lfo
     p.mod = [...lfoDefaults[p.lfo]]
-    if (v.effect && effects.some((x) => x === v.effect)) {
+    if (v.effect && effects.some((x) => x === v.effect) && !(p.fxOn && p.effect === v.effect)) {
       p.effect = effects.find((x) => x === v.effect)!
       p.fxOn = true
       p.fx = [...fxDefaults[p.effect]]
@@ -795,6 +800,7 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
 
     return value
   }
+  const openingValues: Quad = [target[0], target[1], target[2], target[3]]
   const readings =
     name === 'Drum' || name === 'Sampler'
       ? (strikes ?? [0, 1.6, 3.2].map((at) => ({ at, gate: 1.02 }))).map((hit) => {
@@ -807,6 +813,7 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     duration,
     guide,
     setup,
+    openingValues: adjust ? openingValues : undefined,
     targets: adjust ? (values as Quad) : undefined,
     startValue: adjust ? from : undefined,
     strikes,
@@ -917,7 +924,15 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
 
 /** Compile a clip once and animate a private display state. Scrubbing has
  * no dependency on the live machine, browser clock, capture or transport. */
-export function screenMovie(request: ScreenSpec): Movie {
+export function screenMovie(request: ScreenSpec, startingPatch?: Patch): Movie {
+  const scene = createMovie(request, startingPatch)
+  if (startingPatch) {
+    scene.startingPatch = startingPatch
+    if (scene.run) scene.run.startingPatch = startingPatch
+  }
+  return scene
+}
+function createMovie(request: ScreenSpec, startingPatch?: Patch): Movie {
   const v = validVisual(request) ?? { screen: 'Finger' }
   if (v.recipe) return guideMovie(v.recipe as RecipeId, v.step ?? 1)
   const screen = v.screen
@@ -929,13 +944,15 @@ export function screenMovie(request: ScreenSpec): Movie {
       ? 'drum'
       : (v.voice ?? (['Finger', 'Pattern'].includes(screen) ? 'drum' : 'synth'))
   const seq = seqNames.find((s) => s === screen)
-  const patch = patchFor(
-    voice,
-    Math.max(
-      0,
-      patches[voice].findIndex((p) => p.engine === base),
-    ),
-  )
+  const patch = startingPatch
+    ? structuredClone(startingPatch)
+    : patchFor(
+        voice,
+        Math.max(
+          0,
+          patches[voice].findIndex((p) => p.engine === base),
+        ),
+      )
   const octave = voice === 'drum' ? 0 : (v.octave ?? 0)
   const m = blankScreen(voice, (v.key ?? (voice === 'drum' ? 53 : 60)) + 12 * octave, patch, seq)
   // A held C4 triggers a stored phrase at its written pitch. Arpeggio
@@ -944,7 +961,7 @@ export function screenMovie(request: ScreenSpec): Movie {
   m.tempo = m.settings.tempo = v.bpm ?? 88
   m.shift = v.shift ?? false
   if (seq) {
-    const run = { ...prepareSequence(v, m), request: v }
+    const run = { ...prepareSequence(v, m), request: v.enter ? { ...v, enter: false } : v }
     if (v.enter) return entryMovie(run, v)
     // A chord from an external MIDI keyboard can span several registers.
     // Play all pitches, but do not invite an impossible single grip.

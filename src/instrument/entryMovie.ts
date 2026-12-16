@@ -59,6 +59,7 @@ export function entryMovie(run: Movie, spec: ScreenSpec): Movie {
   let octave = 0,
     onSynth = false
   const actions: number[] = []
+  let shownRest = false
   const add = (
     kind: EntryAction['kind'],
     step: number,
@@ -73,16 +74,21 @@ export function entryMovie(run: Movie, spec: ScreenSpec): Movie {
     const length =
       kind === 'move'
         ? 1.14 + Math.min(0.64, (step - from) * 0.06)
-        : kind === 'release'
-          ? 1.22
-          : kind === 'keys' && notes.length > 1
-            ? 1.7
-            : 1.36
+        : kind === 'rest' && shownRest
+          ? 0.72
+          : kind === 'release'
+            ? 1.22
+            : kind === 'keys' && notes.length > 1
+              ? 1.7
+              : 1.36
     const contact = time + length * 0.28
     const lift = time + length * 0.71
     let until = time + length
     if (kind === 'move') editSeq(work, 0, step - from, false)
-    if (kind === 'rest') seqArrow(work, 1, true, false)
+    if (kind === 'rest') {
+      seqArrow(work, 1, true, false)
+      shownRest = true
+    }
     if (kind === 'keys') {
       notes.forEach((n, i) => putStep(work, n, i > 0))
       if (extra) {

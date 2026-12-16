@@ -474,3 +474,75 @@ it('limits virtual panel reviews to selected ordered moments and treats them as 
   ])
     expect(() => validateMedia({ ...input([a]), ...extra })).toThrow()
 })
+
+describe('Astra performs a complete setup with hands', () => {
+  const req = { context: {}, question: 'you do it I want to watch you do it on the op1' }
+  const parse = (value) => cleanResponse(JSON.stringify({ reply: 'Watch.', ...value }), req)
+  const song = {
+    kind: 'synth',
+    beats: 8,
+    hits: [
+      { beat: 4, length: 0.4, note: 66 },
+      { beat: 0, length: 0.5, note: 61 },
+    ],
+  }
+  it('validates the whole demonstration and remembers its ordering without allowing commands or media URLs', () => {
+    const hardware = {
+      bpm: 80,
+      steps: [
+        { screen: 'String', turn: 'green', from: 56, values: [51, 20, 54, 68], url: 'not media' },
+        { phrase: song },
+        { screen: 'Endless', length: 16, enter: true, hits: [{ step: 1, note: 61 }] },
+        { screen: 'Tape', track: 3, bars: 2 },
+        { screen: 'Loop', mode: 'loop a take' },
+        { screen: 'Pattern', voice: 'drum', length: 16 },
+        { screen: 'Tape', track: 4, bars: 2 },
+      ],
+    }
+    const a = parse({ hardware })
+    expect(a.showHands).toBe(true)
+    expect(a.showIssue).toBeUndefined()
+    expect(a.hardware.steps).toHaveLength(7)
+    expect(a.hardware.steps[0].url).toBeUndefined()
+    expect(a.hardware.steps[1].phrase.hits.map((h) => h.note)).toEqual([61, 66])
+    expect(a.hardware.steps[3]).toMatchObject({ track: 3, bars: 2 })
+    expect(parse({ hardware: true }).showHands).toBe(true)
+    expect(parse({}).showHands).toBe(true)
+    const ordinary = cleanResponse('{"reply":"Listen.","visual":{"screen":"String"}}', {
+      ...req,
+      question: 'How does String work?',
+    })
+    expect(ordinary.showHands).toBe(false)
+    const unwanted = cleanResponse(
+      JSON.stringify({ reply: 'Watch.', hardware, visual: { screen: 'String' } }),
+      { ...req, question: 'Just the screen, no hands please.' },
+    )
+    expect(unwanted.showHands).toBe(false)
+    expect(unwanted.hardware).toBeUndefined()
+    expect(unwanted.visual.screen).toBe('String')
+  })
+  it('accepts a long playthrough, guards its budget and never silently skips one invalid screen', () => {
+    const phrase = { phrase: song, repeat: 16 }
+    expect(parse({ hardware: { steps: Array(4).fill(phrase) } }).hardware.steps).toHaveLength(4)
+    for (const steps of [
+      [],
+      Array(5).fill(phrase),
+      [{ screen: 'String' }, { screen: 'Field only' }, phrase],
+      [{ ...phrase, repeat: 17 }],
+      [{ screen: 'Tape', track: 5 }],
+      [{ screen: 'Tape', bars: 33 }],
+      [{ screen: 'Loop', mode: 'invent' }],
+      Array(49).fill({ screen: 'Drum' }),
+    ]) {
+      const a = parse({ hardware: { steps } })
+      expect(a.hardware).toBeUndefined()
+      expect(a.showIssue).toContain('OP-1')
+    }
+    const extended = parse({
+      visual: { screen: 'String' },
+      nextScreens: Array(7).fill({ screen: 'Envelope' }),
+    })
+    expect(extended.hardware.steps).toHaveLength(8)
+    expect(extended.nextScreens).toBeUndefined()
+  })
+})

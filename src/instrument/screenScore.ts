@@ -10,13 +10,18 @@ export type ScreenNote = {
   gate: number
   strength: number
   patch: Patch
+  buffer?: AudioBuffer
+  track?: number
   glide?: number[]
   fromNote?: number
   legato?: boolean
 }
 export const hasDeckAudio = (movie: Movie) =>
-  !!movie.request && [...screenGroups.Recording, ...screenGroups.Mixer].includes(movie.request.screen)
+  !movie.performance &&
+  !!movie.request &&
+  [...screenGroups.Recording, ...screenGroups.Mixer].includes(movie.request.screen)
 export function canHear(movie: Movie) {
+  if (movie.performance) return movie.performance.length > 0
   if (hasDeckAudio(movie)) return true
   if (movie.request?.screen === 'Clock') return false
   return Boolean(
@@ -32,9 +37,10 @@ export function canHear(movie: Movie) {
 /** The event list lives on the same time axis as the movie. In particular
  * playing a second Finger key changes which banks sound, not their phase. */
 export function screenScore(view: Movie) {
+  if (view.performance) return view.performance
   const events: ScreenNote[] = []
   if (!view.request) return events
-  const movie = screenMovie(view.request)
+  const movie = screenMovie(view.request, view.startingPatch)
   const m = movie.sample(0).state
   const q = 60 / m.tempo
   const add = (at: number, note: number, gate: number, strength = 0.8, patch = m.patch) => {

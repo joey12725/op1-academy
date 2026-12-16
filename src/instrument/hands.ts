@@ -193,15 +193,30 @@ async function loadRig(style: Visuals['style']) {
  * when a new cue first enters the hand's lookahead. */
 export function closeGrip(cues: Gesture[]) {
   let close = 0
+  const point = (g: Gesture) => {
+    const a = byId.get(g.key)
+    if (!a) return
+    const b = g.travel ? (byId.get(g.travel.key) ?? a) : a
+    const q = g.travel?.fraction ?? 0
+    const keyGrip = (1 - q) * Number(g.angle === undefined) + q * Number(g.travel?.angle === undefined)
+    return {
+      x: a.x + (b.x - a.x) * q,
+      y: a.y + (b.y - a.y) * q,
+      weight: g.weight * keyGrip * (1 - (g.travel?.arc ?? 0) * 0.74),
+    }
+  }
   for (const l of cues) {
-    const a = byId.get(l.key)
-    if (l.hand !== 'L' || !a || l.angle !== undefined) continue
+    if (l.hand !== 'L') continue
+    const a = point(l)
+    if (!a) continue
     for (const r of cues) {
-      const b = byId.get(r.key)
-      if (r.hand !== 'R' || !b || r.angle !== undefined) continue
+      if (r.hand !== 'R') continue
+      const b = point(r)
+      if (!b) continue
       const gap = Math.hypot(a.x - b.x, (a.y - b.y) * 0.73)
       const p = clamp((3.5 - gap) / 2.5)
-      close = Math.max(close, p * p * (3 - 2 * p) * clamp(Math.min(l.weight, r.weight) * 1.8))
+      const factor = clamp(Math.min(a.weight, b.weight))
+      close = Math.max(close, p * p * (3 - 2 * p) * factor * factor * (3 - 2 * factor))
     }
   }
   return close

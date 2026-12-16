@@ -1,3 +1,5 @@
+import { roomFor } from './room'
+import { placeCamera, places } from './places'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { type Hand } from '../lib/music'
@@ -323,8 +325,10 @@ function inputLead(parent: T.Group) {
     new T.Vector3(2.57, -0.32, jackY + 0.27),
     new T.Vector3(3.61, -0.45, jackY + 1.2),
     new T.Vector3(4.51, -0.45, jackY + 5.9),
+    new T.Vector3(5.84, -0.45, jackY + 13.4),
+    new T.Vector3(11.21, -0.45, jackY + 35),
   ])
-  lead.add(new T.Mesh(new T.TubeGeometry(curve, 44, 0.078, 12, false), red))
+  lead.add(new T.Mesh(new T.TubeGeometry(curve, 128, 0.078, 12, false), red))
   return lead
 }
 function buildBody(parent: T.Group) {
@@ -395,7 +399,10 @@ export function createModel(
   const fill = new T.DirectionalLight(0xdce8ff, 0.52)
   fill.position.set(7, 3, 2)
   scene.add(fill)
-  scene.add(new T.HemisphereLight(0xffffff, 0xc5ced5, 1.33))
+  const ambient = new T.HemisphereLight(0xffffff, 0xc5ced5, 1.33)
+  scene.add(ambient)
+  let frame: ReturnType<typeof placeCamera> | undefined
+  const studio = roomFor(scene, invalidate ?? (() => {}))
   const leds = buildBody(parent)
   const lead = inputLead(parent)
   let jackEnabled = false
@@ -404,6 +411,18 @@ export function createModel(
     .map((p) =>
       p.type === 'volume' || p.type === 'encoder' ? encoder(parent, p) : instrumentKey(parent, p),
     )
+  const printed: T.MeshBasicMaterial[] = []
+  // Paint on key caps and the faceplate gets a small amount of the room's
+  // reflected color. Leave the self-lit OLED and labels alone.
+  parent.traverse((o) => {
+    if (
+      o instanceof T.Mesh &&
+      o.material instanceof T.MeshBasicMaterial &&
+      o.material.map &&
+      ((o.material.map.image as HTMLCanvasElement).width === 3308 || !o.material.transparent)
+    )
+      printed.push(o.material)
+  })
   const display = canvas(960, 480),
     ctx = display.getContext('2d')!,
     tex = texture(display)
@@ -424,16 +443,42 @@ export function createModel(
     const az = state.yaw,
       tilt = state.pitch,
       ratio = w / h
+    if (!frame || frame.place !== useVisual.getState().place) {
+      frame = placeCamera(el)
+      studio.set(frame.place)
+      const light = places[frame.place]
+      const tint = new T.Color(0xffffff)
+      if (frame.place !== 'void') tint.lerp(new T.Color(light.key), 0.26).lerp(new T.Color(light.sky), 0.18)
+      for (const mat of printed) mat.color.copy(tint)
+      keyLight.color.setHex(light.key)
+      keyLight.intensity = light.light
+      fill.color.setHex(light.fill)
+      ambient.color.setHex(light.sky)
+      ambient.groundColor.setHex(light.ground)
+    }
+    const scenic = frame.place !== 'void'
     const target = state.gestures.length ? 1.12 : 0
-    if (state.fixedFrame) lift = 1.12
+    if (scenic) lift = 0
+    else if (state.fixedFrame) lift = 1.12
     else
       lift +=
         (target - lift) *
         (document.documentElement.classList.contains('reduced-motion') ? 1 : 1 - Math.exp(-dt * 19))
     const extra = jackEnabled ? 1.14 : 0
+    // Fit the actual projected body. When looking along the keys the wide
+    // corners use space reserved for the view above the resting instrument.
+    const sin = Math.abs(Math.sin(az)),
+      cos = Math.cos(az)
+    const openness = Math.max(0, 1 - 1.55 * sin)
+    const margin = frame.place === 'flight' ? 1.06 : 0
     const half =
-      Math.max(9.93 + extra, (3.47 + lift + Math.sin(tilt) * 0.48 + Math.abs(Math.sin(az)) * 7.8) * ratio) /
-      state.zoom
+      (scenic
+        ? Math.max(
+            (9.83 + margin + extra) * cos + 3.86 * sin,
+            (((3.61 * cos + (9.51 + extra) * sin) * Math.cos(tilt) + 0.76 * Math.sin(tilt)) * ratio) /
+              (0.816 - (0.816 - frame.room) * openness),
+          )
+        : Math.max(9.93 + extra, (3.47 + lift + Math.sin(tilt) * 0.48 + sin * 7.8) * ratio)) / state.zoom
     cam.left = -half
     cam.right = half
     cam.top = half / ratio
@@ -446,7 +491,8 @@ export function createModel(
     cam.up.set(-Math.sin(az), 0, -Math.cos(az))
     cam.lookAt(0, 0, lift)
     cam.updateProjectionMatrix()
-    cam.translateX(extra)
+    cam.translateX((extra - margin) * cos)
+    if (frame.offset) cam.translateY(2 * cam.top * frame.offset * openness)
     cam.updateMatrixWorld()
   }
   return {
@@ -455,11 +501,11 @@ export function createModel(
       // Keep the faceplate sharp at rest, even on a software GL renderer.
       const elapsed = t - previous
       previous = t
-      if (!moving || elapsed > 280) slow = 0
-      else if (elapsed > 47) slow++
+      if (!moving || elapsed > 1500) slow = 0
+      else if (elapsed > 47) slow += elapsed > 110 ? 2 : 1
       else slow = Math.max(0, slow - 1)
       if (slow >= 6) {
-        motionQuality = Math.max(1, Math.floor(motionQuality * 0.78))
+        motionQuality = Math.max(0.72, Math.round(motionQuality * 0.76 * 10) / 10)
         slow = 0
       }
       const ratio = moving ? motionQuality : quality
@@ -489,6 +535,7 @@ export function createModel(
     resize(width, height) {
       w = width
       h = height
+      frame = undefined
       renderer.setSize(w, h, false)
     },
     pick(x, y) {
@@ -504,6 +551,7 @@ export function createModel(
         ?.id
     },
     destroy() {
+      studio.release()
       hands.forEach((v) => v.destroy())
       scene.traverse((o) => {
         if (o instanceof T.Mesh || o instanceof T.Sprite) {
