@@ -50,7 +50,7 @@
 }
 .place-choices {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
 }
@@ -69,6 +69,16 @@
   flex-direction: column;
   gap: 6px;
 }
+.place-choices button:first-child {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  gap: 10px;
+  text-align: left;
+}
+.place-choices button:first-child .place-view {
+  width: 70px;
+  height: 28px;
+}
 .place-choices button:hover {
   background: #edf1f5;
 }
@@ -80,7 +90,7 @@
 .place-choices .place-view {
   position: relative;
   width: 100%;
-  aspect-ratio: 1.82;
+  aspect-ratio: 1.68;
   background:
     radial-gradient(#42617a28 0.8px, transparent 0.9px) 50% 50%/9px 9px,
     linear-gradient(160deg, #ebf4fc, #c8e1f7);
@@ -174,7 +184,7 @@
 /* Keep the aircraft window visible beside the seat back. */
 @container (min-width:710px) {
   .instrument[data-place='flight'] .instrument-tools:not(:has(.moving-tools)) {
-    padding-left: 18%;
+    padding-left: 23%;
   }
 }
 @container (max-width:480px) {

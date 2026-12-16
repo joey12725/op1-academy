@@ -6,6 +6,10 @@ OP1 Academy is an independent educational project. The [MIT license](LICENSE) ap
 
 The two GLB files in [public/hands](public/hands) use the adult female and male meshes in [Blender Studio Human Base Meshes](https://www.blender.org/download/demo-files/#assets), [bundle 1.4.1](https://mirror.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They include only a hand and part of the forearm. Academy adds a skeleton, joint landmarks, skin weights, vertex shading data and a procedural pose solver. The bundled GLBs are also released under CC0. See [the preparation script](scripts/prepare-hands.py).
 
+## Environment models
+
+The six [environment models](public/places) were built for Academy with [these scripts](scripts/rooms). They use two CC0 diffuse maps from Poly Haven, [Walnut Veneer by Jenelle van Heerden](https://polyhaven.com/a/walnut_veneer) and [Wood Table by Dimitrios Savva](https://polyhaven.com/a/wood_table). The printed props use DM Sans and IBM Plex Mono from the packages listed below.
+
 ## Names, hardware and sign-in
 
 OP-1 is a product of teenage engineering. Product and service names and trademarks belong to their respective owners. This project is unaffiliated with teenage engineering, OpenAI, ElevenLabs and the featured educators. Its model, sounds, graphics and control logic are independent interpretations. It contains no OP-1 firmware, factory samples, extracted screen assets or emulated ROM.

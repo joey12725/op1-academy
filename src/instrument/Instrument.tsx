@@ -286,7 +286,10 @@ export function Instrument({
   const latest = useRef({ guide, hands })
   latest.current = { guide, hands }
   const view = useRef({ ...baseView })
-  const dirty = useRef(performance.now() + 500)
+  // A tab may sleep (or a slow renderer may miss several frames) while
+  // a room is loading. Always paint the first frame after invalidation.
+  const needsPaint = useRef(true)
+  const dirty = useRef(0)
   const [tip, setTip] = useState(''),
     [flat, setFlat] = useState(false),
     [loading, setLoading] = useState(true)
@@ -310,7 +313,7 @@ export function Instrument({
     if (!review || guide.playing || guide.targets) freeze(undefined)
   }, [!!review, guide.playing, !!guide.targets])
   const refresh = () => {
-    dirty.current = performance.now() + 350
+    needsPaint.current = true
   }
   useEffect(() => {
     refresh()
@@ -407,7 +410,8 @@ export function Instrument({
       const { guide, hands } = latest.current
       const changed =
         m.revision !== rev || (m.page === 'mixer' && m.tab === 3 && lastLevels !== engine.outputLevels)
-      if (changed) dirty.current = t + 260
+      if (needsPaint.current) dirty.current = t + 350
+      else if (changed) dirty.current = t + 260
       if (guide.move !== lastMove) {
         lastMove = guide.move
         began = t
@@ -421,7 +425,14 @@ export function Instrument({
         m.keys.size ||
         m.pulses.size ||
         (guide.move && !reduce.matches)
-      if (!changed && t > dirty.current && !active && (m.page !== 'tools' || t - last < 1000)) return
+      if (
+        !changed &&
+        t > dirty.current &&
+        !active &&
+        (reduce.matches || !model.ambientFrame?.(t)) &&
+        (m.page !== 'tools' || t - last < 1000)
+      )
+        return
       if (t - last < (active ? 13 : 28)) return
       const s = sceneState(
         guide.move ? { ...guide, began, still: reduce.matches } : guide,
@@ -429,6 +440,7 @@ export function Instrument({
         t,
         view.current,
       )
+      needsPaint.current = false
       model.update(s, t, clamp((t - last) / 1000, 0.001, 0.1), !!active)
       rev = m.revision
       lastLevels = engine.outputLevels

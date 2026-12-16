@@ -1,4 +1,4 @@
-import { placeCamera, places } from './places'
+import { placeCamera } from './places'
 import { useVisual } from './preferences'
 import { parts, body, drawCap, drawPlate, partAt, round, circle, canvas, byId } from './layout'
 import type { Model } from './model'
@@ -16,6 +16,7 @@ export function flatModel(el: HTMLCanvasElement): Model {
   let w = 1,
     h = 1,
     scale = 1,
+    originX = 0.5,
     margin = 0
   return {
     resize(width, height) {
@@ -36,28 +37,27 @@ export function flatModel(el: HTMLCanvasElement): Model {
           background.src = '/places/' + frame.place + '.webp'
         }
       }
+      const tray = frame.place === 'flight'
+      originX = tray ? 0.576 : 0.5
       scale =
-        Math.min(w / ((frame.place === 'void' ? 19.7 : 20.96) + 2 * margin), (h * frame.room) / 7.52) *
-        state.zoom
+        Math.min(
+          w / ((frame.place === 'void' ? 19.7 : tray ? 25.9 : 22.2) + 2 * margin),
+          (h * frame.room) / 7.52,
+        ) * state.zoom
       const c = ctx
       c.setTransform(2, 0, 0, 2, 0, 0)
       c.clearRect(0, 0, w, h)
       if (background?.complete && background.naturalWidth) {
-        const split = places[frame.place].edge * background.height
-        c.drawImage(background, 0, 0, background.width, split, 0, 0, w, h * 0.31 + 1)
+        const size = Math.max(w / background.width, h / background.height)
         c.drawImage(
           background,
-          0,
-          split,
-          background.width,
-          background.height - split,
-          0,
-          h * 0.31,
-          w,
-          h * 0.69,
+          (w - background.width * size) / 2,
+          (h - background.height * size) / 2,
+          background.width * size,
+          background.height * size,
         )
       }
-      c.translate(w / 2, h * (0.5 + frame.offset))
+      c.translate(w * originX, h * (0.5 + frame.offset))
       c.scale(scale, scale)
       c.translate(-8.87 - margin, -3)
       c.save()
@@ -140,7 +140,7 @@ export function flatModel(el: HTMLCanvasElement): Model {
       }
     },
     pick(x, y) {
-      const sx = ((x - 0.5) * w) / scale + 8.87 + margin,
+      const sx = ((x - originX) * w) / scale + 8.87 + margin,
         sy = ((y - 0.5 - (frame?.offset ?? 0)) * h) / scale + 3
       if (margin && sx >= body.x + body.w - 0.23 && Math.abs(sy - jackY) < 0.38) return 'line'
       return partAt(sx, sy)?.id

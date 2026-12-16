@@ -1,4 +1,5 @@
 import { roomFor } from './room'
+import { placeView } from './roomCamera'
 import { placeCamera, places } from './places'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -45,6 +46,7 @@ type Update = (state: SceneState, t: number, dt: number, moving?: boolean) => vo
 export type Model = {
   update: Update
   resize: (w: number, h: number) => void
+  ambientFrame?: (now: number) => boolean
   destroy: () => void
   pick: (x: number, y: number) => string | undefined
 }
@@ -136,7 +138,8 @@ function capShape(parent: T.Group, r: number, long: boolean, h: number, mat: T.M
     uv.setXY(i, positions.getX(i) / (r * 2) + 0.5, positions.getY(i) / (r * 2 + (long ? 1 : 0)) + 0.5)
   const top = new T.Mesh(geo, new T.MeshBasicMaterial({ map: tex }))
   top.rotation.x = -Math.PI / 2
-  top.position.y = h + 0.002
+  // Keep the printed cap ahead of its bevel even with a 16-bit depth buffer.
+  top.position.y = h + 0.007
   parent.add(top)
   return top
 }
@@ -390,7 +393,9 @@ export function createModel(
     previous = 0
   const scene = new T.Scene(),
     parent = new T.Group(),
-    cam = new T.OrthographicCamera(-10, 10, 4, -4, 0.1, 120)
+    flatCam = new T.OrthographicCamera(-10, 10, 4, -4, 0.1, 120),
+    perspective = new T.PerspectiveCamera(32, 1, 3, 420)
+  let cam: T.Camera = flatCam
   parent.position.set(-8.87, 0, -3)
   scene.add(parent)
   const keyLight = new T.DirectionalLight(0xfff9f5, 2.25)
@@ -450,39 +455,34 @@ export function createModel(
       const tint = new T.Color(0xffffff)
       if (frame.place !== 'void') tint.lerp(new T.Color(light.key), 0.26).lerp(new T.Color(light.sky), 0.18)
       for (const mat of printed) mat.color.copy(tint)
+      keyLight.position.set(...light.sun)
       keyLight.color.setHex(light.key)
       keyLight.intensity = light.light
       fill.color.setHex(light.fill)
       ambient.color.setHex(light.sky)
       ambient.groundColor.setHex(light.ground)
     }
-    const scenic = frame.place !== 'void'
+    if (frame.place !== 'void') {
+      cam = perspective
+      placeView(perspective, frame.place, state, ratio, jackEnabled)
+      return
+    }
+    cam = flatCam
     const target = state.gestures.length ? 1.12 : 0
-    if (scenic) lift = 0
-    else if (state.fixedFrame) lift = 1.12
+    if (state.fixedFrame) lift = 1.12
     else
       lift +=
         (target - lift) *
         (document.documentElement.classList.contains('reduced-motion') ? 1 : 1 - Math.exp(-dt * 19))
     const extra = jackEnabled ? 1.14 : 0
-    // Fit the actual projected body. When looking along the keys the wide
-    // corners use space reserved for the view above the resting instrument.
     const sin = Math.abs(Math.sin(az)),
       cos = Math.cos(az)
-    const openness = Math.max(0, 1 - 1.55 * sin)
-    const margin = frame.place === 'flight' ? 1.06 : 0
     const half =
-      (scenic
-        ? Math.max(
-            (9.83 + margin + extra) * cos + 3.86 * sin,
-            (((3.61 * cos + (9.51 + extra) * sin) * Math.cos(tilt) + 0.76 * Math.sin(tilt)) * ratio) /
-              (0.816 - (0.816 - frame.room) * openness),
-          )
-        : Math.max(9.93 + extra, (3.47 + lift + Math.sin(tilt) * 0.48 + sin * 7.8) * ratio)) / state.zoom
-    cam.left = -half
-    cam.right = half
-    cam.top = half / ratio
-    cam.bottom = -half / ratio
+      Math.max(9.93 + extra, (3.47 + lift + Math.sin(tilt) * 0.48 + sin * 7.8) * ratio) / state.zoom
+    flatCam.left = -half
+    flatCam.right = half
+    flatCam.top = half / ratio
+    flatCam.bottom = -half / ratio
     cam.position.set(
       Math.sin(az) * Math.sin(tilt) * 40,
       Math.cos(tilt) * 40,
@@ -490,12 +490,12 @@ export function createModel(
     )
     cam.up.set(-Math.sin(az), 0, -Math.cos(az))
     cam.lookAt(0, 0, lift)
-    cam.updateProjectionMatrix()
-    cam.translateX((extra - margin) * cos)
-    if (frame.offset) cam.translateY(2 * cam.top * frame.offset * openness)
+    flatCam.updateProjectionMatrix()
+    cam.translateX(extra * cos)
     cam.updateMatrixWorld()
   }
   return {
+    ambientFrame: studio.ambientFrame,
     update(state, t, dt, moving = false) {
       // Only reduce supersampling after repeated long animation frames.
       // Keep the faceplate sharp at rest, even on a software GL renderer.
@@ -530,7 +530,12 @@ export function createModel(
         (l, i) =>
           (l.visible = screen.page === 'help' || (i === 4 && !!screen.keys.size) || vol > (5 - i) * 0.057),
       )
+      studio.advance(t)
       renderer.render(scene, cam)
+      if (el.dataset.room !== studio.ready) {
+        if (studio.ready) el.dataset.room = studio.ready
+        else delete el.dataset.room
+      }
     },
     resize(width, height) {
       w = width
@@ -552,6 +557,7 @@ export function createModel(
     },
     destroy() {
       studio.release()
+      delete el.dataset.room
       hands.forEach((v) => v.destroy())
       scene.traverse((o) => {
         if (o instanceof T.Mesh || o instanceof T.Sprite) {

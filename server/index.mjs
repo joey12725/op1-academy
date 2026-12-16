@@ -25,6 +25,7 @@ const types = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.json': 'application/json',
   '.ico': 'image/x-icon',
   '.glb': 'model/gltf-binary',
@@ -77,7 +78,7 @@ async function staticAsset(req, res, path) {
   }
   if (
     !['GET', 'HEAD'].includes(req.method) ||
-    !/^\/(?:(?:assets|hands)\/[\w.-]+|op1\/(?:speaker\.js|core\.worker\.js|OP1EMU-LICENSE\.txt)|[\w.-]*)$/.test(
+    !/^\/(?:(?:assets|hands)\/[\w.-]+|places\/(?:thumbs\/[a-z]+\.webp|[a-z]+\.(?:glb|webp))|op1\/(?:speaker\.js|core\.worker\.js|OP1EMU-LICENSE\.txt)|[\w.-]*)$/.test(
       name,
     )
   )

@@ -1,0 +1,5 @@
+numpy==2.5.5
+embreex==4.4.0.post1
+pillow==13.0.0
+fonttools==4.69.1
+brotli==1.2.1

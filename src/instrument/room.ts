@@ -1,348 +1,326 @@
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { type Place, type Setting, places } from './places'
-import { furnish } from './roomObjects'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { tableY, type Place, places } from './places'
 
-// Coordinates share the instrument's scale (a white key is about 15 mm).
-// The feet reach y=-.564. The instrument shadow sits just above the tabletop.
-export const tableY = -0.568
-const far = -4.73
-const m = Math
-const smooth = (v: number) => {
-  const n = m.min(1, m.max(0, v))
-  return n * n * (3 - 2 * n)
-}
-const band = (x: number, a: number, b: number, feather = 0.03) =>
-  smooth((x - a) / feather) * smooth((b - x) / feather)
-
-// Extra distance along the reference viewing ray. Recesses, upholstery,
-// glass, foliage and window trim separate in depth as the player looks around.
-// u, v address the illustration with v=1 at the top of the rear wall.
-function carving(place: Setting, u: number, v: number) {
-  const rim = smooth(v / 0.15)
-  switch (place) {
-    case 'flight': {
-      const wing = m.max(0, 0.223 - u)
-      const frame = band(u, 0.222, 1) * band(v, 0.1, 1.2)
-      const pocket = band(u, 0.283, 0.94) * band(v, 0.115, 0.32, 0.018)
-      const sky = 1 - smooth((m.hypot((u - 0.023) / 0.107, (v - 0.8) / 0.607) - 0.97) / 0.084)
-      return rim * (frame * 0.54 + pocket * 0.39 - sky * 0.41 + wing * 12)
-    }
-    case 'desk':
-      return (
-        rim *
-        (band(u, 0, 0.19) * 1.02 +
-          band(u, 0.71, 1) * 0.78 -
-          band(u, 0.18, 0.79) * 0.85 +
-          band(u, 0.313, 0.357, 0.012) * 0.6)
+// The GLBs contain a lighting bake, including light occlusion by the OP-1.
+// Leave the keys, hands, display, live reflections and moving objects dynamic.
+function finish(material: T.MeshBasicMaterial, sun: T.Vector3, time: { value: number }) {
+  const name = material.name
+  if (material.map) material.map.anisotropy = 4
+  if (name === 'water' || name === 'shade') {
+    material.transparent = true
+    material.opacity = name === 'water' ? 0.185 : 0.43
+    material.depthWrite = false
+  }
+  const gloss: { [key: string]: number } = {
+    ceramic: 0.36,
+    metal: 0.72,
+    polish: 0.19,
+    water: 0.52,
+    walnut: 0.064,
+    glass: 0.6,
+    grooves: 0.19,
+  }
+  const highlights = gloss[name]
+  const timber = name === 'walnut' || name === 'pine'
+  const woven = ['felt', 'twill', 'wool'].includes(name)
+  if (!highlights && !timber && !woven && name !== 'fish' && name !== 'glow') return
+  material.customProgramCacheKey = () => name
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.roomSun = { value: sun }
+    shader.uniforms.roomTime = time
+    const varyings = 'uniform float roomTime; varying vec3 roomPoint; varying vec3 roomNormal;\n'
+    shader.vertexShader =
+      varyings +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      ${name === 'fish' ? 'transformed.z+=.083*sin(roomTime*2.5+position.x*1.585)*pow(max(-position.x,0.),1.51);' : ''}
+      roomPoint=(modelMatrix*vec4(transformed,1.)).xyz;
+      roomNormal=mat3(modelMatrix)*normal;
+    `,
       )
-    case 'cafe':
-      return rim * (band(u, 0.0, 0.215) * 1.26 + band(u, 0.79, 1) * 0.94 - band(u, 0.208, 0.82) * 0.92)
-    case 'cabin':
-      return rim * (band(u, 0.78, 0.992) * 0.88 - band(u, 0.227, 0.781) * 1.21)
-    case 'train':
-      return (
-        rim * (band(v, 0.0, 0.15, 0.05) * 0.46 - band(u, 0.036, 0.962) * smooth((v - 0.16) * 16) * 1.05)
+    shader.fragmentShader = varyings + 'uniform vec3 roomSun;\n' + shader.fragmentShader
+    if (timber)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+      vec3 grain=texture2D(map,vMapUv).rgb;
+      float tone=dot(grain,vec3(0.29,0.57,0.14));
+      diffuseColor.rgb*=clamp(0.27+tone*${name === 'walnut' ? '4.75' : '4.95'},.33,1.9);
+    `,
       )
-    case 'pool':
-      return rim * (band(u, 0.08, 0.22) * 0.44 + band(u, 0.74, 0.89) * 0.36 - 0.39 * v)
-    case 'picnic':
-    case 'garden':
-    case 'sea':
-    case 'roof':
-      return rim * (0.42 * (band(u, 0, 0.155) + band(u, 0.84, 1)) - 0.83 * v)
-    case 'orbit':
-    case 'canyon':
-    case 'reef':
-      return -rim * band(u, 0.08, 0.92, 0.06) * 0.97
-    case 'records':
-      return rim * (band(u, 0.12, 0.3) * 0.66 + band(u, 0.62, 0.81) * 0.57)
-    case 'greenhouse':
-      return rim * (0.25 + 0.36 * m.sin(u * 19 + v * 3))
+    if (woven)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      vec2 thread=vec2(roomPoint.x+roomPoint.y*.91,roomPoint.z+roomPoint.y)*${name === 'wool' ? '75.0' : '115.0'};
+      float closeUp=1.-smoothstep(1.2,4.2,length(fwidth(thread)));
+      diffuseColor.rgb*=1.+closeUp*.117*(cos(thread.x+thread.y)+sin(thread.y-thread.x));
+    `,
+      )
+    if (name === 'water')
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      vec2 p=roomPoint.xz;
+      float t=roomTime*.7;
+      float x=p.x+.186*cos(p.y*4.2+t);
+      float z=p.y+.11*sin(t+1.81*p.x)+.076*sin(3.*p.y+2.1*p.x-t);
+      float wave=cos(8.3*z+1.9*cos(2.1*x+t)-t*1.35)*sin(2.61*x+1.56*z+t);
+      float bounce=pow(max(0.,wave),7.)*.43;
+      float circles=0.;
+      for(int i=0; i<3; i++){
+        vec2 center=i==0?vec2(-4.31,-10.46):i==1?vec2(6.4,-8.82):vec2(.89,-15.);
+        float d=length(p-center);
+        float radius=mod(t*1.7+float(i)*1.62,5.);
+        float f=1.-smoothstep(.018,.083,abs(d-radius));
+        f+=.66*(1.-smoothstep(.024,.064,abs(d-radius+.45)));
+        circles+=f*(1.-radius/5.)*min(1.,d);
+      }
+      vec3 shimmer=mix(vec3(.081,.38,.37),vec3(.73,.915,.92),bounce);
+      outgoingLight+=shimmer*bounce+vec3(.765,.945,.933)*circles;
+      diffuseColor.a+=min(.41,bounce+circles*.41);
+      #include <opaque_fragment>
+    `,
+      )
+    if (name === 'glow')
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      float heat=1.-smoothstep(0.,1.36,abs(roomPoint.y-2.14));
+      diffuseColor.rgb+=heat*vec3(.47,.49,.248);
+    `,
+      )
+    if (name === 'grooves')
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      vec2 q=roomPoint.xz-vec2(-5.65,-10.139);
+      float r=length(q);
+      // The concentric groove highlights follow the listener. Only the
+      // physical record and the label rotate under the stationary stylus.
+      vec2 rad=normalize(q);
+      vec2 view=normalize(cameraPosition.xz-roomPoint.xz);
+      float band=abs(dot(rad,normalize(view+vec2(-.93,.26))));
+      float glint=.016+.266*pow(band,27.)+.22*pow(band,162.);
+      float groove=cos(r*58.)*(1.-smoothstep(.006,.083,fwidth(r)));
+      diffuseColor.rgb+=glint*(1.+.28*groove)*vec3(.79,.68,.63);
+    `,
+      )
+    if (highlights)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      vec3 n=normalize(roomNormal);
+      vec3 eye=normalize(cameraPosition-roomPoint);
+      vec3 h=normalize(roomSun+eye);
+      float fresnel=pow(1.-max(0.,dot(n,eye)),4.);
+      vec3 reflection=reflect(-eye,n);
+      float stripe=1.-smoothstep(.012,.08,abs(reflection.x+.58-.24*reflection.z));
+      float shine=pow(max(0.,dot(h,n)),85.)+stripe*.28*max(0.,reflection.y)+.14*fresnel;
+      outgoingLight+=vec3(1.,.91,.84)*${highlights.toFixed(3)}*shine;
+      #include <opaque_fragment>
+    `,
+      )
   }
 }
 
-type Vertex = [x: number, y: number, z: number, u: number, v: number, shade?: number | T.Color]
-// Build the painted meshes in world space. Texture coordinates are shared
-// across facing surfaces, so orbiting the camera also rotates the grain,
-// the joints between panels and the projected contact shadows.
-function sheet(
-  parent: T.Group,
-  material: T.Material,
-  nx: number,
-  ny: number,
-  point: (x: number, y: number) => Vertex,
-) {
-  const pos: number[] = [],
-    uvs: number[] = [],
-    index: number[] = [],
-    light: number[] = []
-  for (let j = 0; j <= ny; j++)
-    for (let i = 0; i <= nx; i++) {
-      const [x, y, z, u, v, l = 1] = point(i / nx, j / ny)
-      pos.push(x, y, z)
-      uvs.push(u, 1 - v)
-      if (typeof l === 'number') light.push(l, l, l)
-      else light.push(l.r, l.g, l.b)
-      if (i && j) {
-        const k = j * (nx + 1) + i
-        index.push(k - nx - 2, k - nx - 1, k - 1, k - 1, k - nx - 1, k)
-      }
-    }
+// A thin layer of snowfall between the casement and the distant pines.
+// The points live outside the window, so its trim naturally obscures them.
+function snow(group: T.Group, clock: { value: number }) {
+  const coords = new Float32Array(760 * 3)
+  let seed = 119
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (let i = 0; i < coords.length; i += 3) {
+    coords[i] = (rand() - 0.5) * 51
+    coords[i + 1] = rand() * 25
+    coords[i + 2] = -10 - rand() * 19
+  }
   const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
-  geometry.setAttribute('color', new T.Float32BufferAttribute(light, 3))
-  geometry.setIndex(index)
-  parent.add(new T.Mesh(geometry, material))
+  geometry.setAttribute('position', new T.BufferAttribute(coords, 3))
+  const coat = new T.ShaderMaterial({
+    uniforms: { roomTime: clock },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      uniform float roomTime;
+      varying float opacity;
+      void main(){
+        vec3 p=position;
+        float speed=.68+fract(p.x*72.52)*.81;
+        p.y=mod(p.y-roomTime*speed,25.)-9.;
+        p.x+=.44*sin(roomTime*.86+p.y*.435+p.x);
+        vec4 point=modelViewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*point;
+        gl_PointSize=(.8+fract(p.z*18.284)*3.1)*43./max(15.,-point.z);
+        opacity=.86*smoothstep(-8.,-3.,p.y)*smoothstep(0.,4.,p.y+10.);
+      }`,
+    fragmentShader: `
+      varying float opacity;
+      void main(){
+        gl_FragColor=vec4(1.,.98,.995,opacity*(1.-smoothstep(.11,.5,distance(gl_PointCoord,vec2(.5)))));
+      }`,
+  })
+  group.add(new T.Points(geometry, coat))
 }
 
-function wall(parent: T.Group, material: T.Material, place: Setting) {
-  const plane = place === 'flight'
-  const width = plane ? 25.3 : 25
-  const ox = plane ? -0.9 : 0
-  const edge = places[place].edge
-  function vertex(u: number, v: number): Vertex {
-    const lift = carving(place, u, v)
-    const x = ox + (u - 0.5) * width
-    const h = tableY + 4.26 * v + lift * 0.936
-    const z = far - 2.66 * v + lift * 0.352
-    return [x, h, z, u, edge * (1 - v) + 0.001 * v]
-  }
-  // Setting-specific silhouettes in front of an illustrated panorama.
-  sheet(parent, material, 112, 36, vertex)
-  const surround = surrounds[place]
-  const scenery = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
-  for (const right of [false, true]) {
-    const end = right ? 1 : 0
-    const boundary = (f: number, v: number): Vertex => {
-      const [x, y, z] = vertex(end, v)
-      const dist = f * 100
-      const shade = outdoors.has(place) ? 1 : 1 - 0.44 * smooth(dist / 25)
-      const u = end + (dist * (right ? 1 : -1)) / width
-      const colour = new T.Color(surround[0]).lerp(new T.Color(surround[1]), v).multiplyScalar(shade)
-      return [
-        x + dist * (right ? 1 : -1),
-        y,
-        z,
-        u,
-        edge * (1 - v) + 0.001 * v,
-        outdoors.has(place) ? shade : colour,
-      ]
-    }
-    sheet(parent, outdoors.has(place) ? material : scenery, 18, 36, boundary)
-  }
-  // A real header over an illustrated window, or open sky over the
-  // distant horizon. No reflected windows and no stretching edge pixels.
-  sheet(parent, scenery, 182, 12, (f, g) => {
-    const u = (f - 0.5) * 4 + 0.5
-    const [x, y, z] = vertex(m.max(0, m.min(1, u)), 1)
-    const side = u < 0 ? u : u > 1 ? u - 1 : 0
-    const fade = smooth(g * 2.4)
-    const colour = new T.Color(surround[1]).lerp(new T.Color(surround[2]), fade)
-    const shade = outdoors.has(place) ? 1 : 1 - 0.44 * smooth((m.abs(side) * width) / 25)
-    return [x + side * width, y + g * 18, z - g * 42, 0, 0, colour.multiplyScalar(shade)]
-  })
-  if (!outdoors.has(place)) frameWindow(parent, place, width, ox)
+function halo(
+  group: T.Group,
+  position: [number, number, number],
+  size: number,
+  color: number,
+  opacity: number,
+) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const ctx = c.getContext('2d')!,
+    gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+  for (const [t, a] of [
+    [0, 1],
+    [0.25, 0.64],
+    [0.55, 0.21],
+    [0.79, 0.055],
+    [1, 0],
+  ])
+    gradient.addColorStop(t, 'rgba(255,255,255,' + a + ')')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 128, 128)
+  const sprite = new T.Sprite(
+    new T.SpriteMaterial({
+      map: new T.CanvasTexture(c),
+      transparent: true,
+      depthWrite: false,
+      color,
+      opacity,
+      blending: T.AdditiveBlending,
+    }),
+  )
+  sprite.scale.setScalar(size)
+  sprite.position.set(...position)
+  group.add(sprite)
 }
 
-const outdoors = new Set<Setting>(['sea', 'pool', 'picnic', 'roof', 'garden'])
-const surrounds: Record<Setting, [number, number, number]> = {
-  desk: [0x583930, 0x242139, 0x101838],
-  flight: [0x4a485d, 0x24243e, 0x14172c],
-  cabin: [0x683421, 0x462318, 0x281313],
-  cafe: [0x664327, 0x123f31, 0x082523],
-  train: [0x213938, 0x093435, 0x061d2d],
-  records: [0x8a502c, 0x502513, 0x1b0f09],
-  reef: [0x051638, 0x0b2744, 0x031227],
-  greenhouse: [0x2c4941, 0x527060, 0x35483d],
-  orbit: [0x607087, 0x354068, 0x111a34],
-  canyon: [0x975f36, 0xc2874d, 0x843416],
-  roof: [0x685285, 0x59264f, 0x12152a],
-  garden: [0xffd6c1, 0x88bed5, 0x3982b3],
-  sea: [0xe0986b, 0x76c1dc, 0x3d7494],
-  picnic: [0x85d2e0, 0x75c0e7, 0x235995],
-  pool: [0xbce5ef, 0x7fcddd, 0x528cb8],
-}
-function frameWindow(g: T.Group, p: Setting, width: number, ox: number) {
-  const trim = new T.MeshStandardMaterial({ color: surrounds[p][0], roughness: 0.56 })
-  const cold = ['orbit', 'train', 'canyon', 'reef', 'flight'].includes(p)
-  const edge = new T.MeshStandardMaterial({
-    color: cold ? 0x85808a : 0x956746,
-    roughness: 0.49,
-    metalness: 0.34,
+function release(group: T.Group) {
+  const maps = new Set<T.Texture>()
+  const mats = new Set<T.Material>()
+  group.traverse((item) => {
+    if (!(item instanceof T.Mesh || item instanceof T.Points || item instanceof T.Sprite)) return
+    if (!(item instanceof T.Sprite)) item.geometry.dispose()
+    for (const mat of Array.isArray(item.material) ? item.material : [item.material]) {
+      mats.add(mat)
+      if (mat.map) maps.add(mat.map)
+    }
   })
-  const piece = (x: number, y: number, z: number, w: number, h: number, d: number, mat: T.Material) => {
-    const mesh = new T.Mesh(new RoundedBoxGeometry(w, h, d, 2, m.min(0.085, d / 3)), mat)
-    mesh.position.set(x, y, z)
-    g.add(mesh)
-    return mesh
-  }
-  const r = 4.26,
-    depth = 2.66
-  for (const dir of [-1, 1]) {
-    const x = ox + dir * (width / 2 + 0.045)
-    const offset = carving(p, dir < 0 ? 0 : 1, 0.97)
-    if (p === 'flight' && dir < 0) continue
-    const beam = piece(
-      x,
-      tableY + r * 0.5 + offset * 0.936,
-      far - depth * 0.5 + offset * 0.352,
-      0.46,
-      m.hypot(r, depth) + 0.53,
-      0.44,
-      trim,
-    )
-    beam.rotation.x = -m.atan2(depth, r)
-    const inner = piece(x - dir * 0.211, beam.position.y, beam.position.z + 0.15, 0.076, 5.36, 0.135, edge)
-    inner.rotation.x = beam.rotation.x
-  }
-  if (p === 'flight') {
-    // The window recess turns down the cabin side next to the passenger.
-    // The tray is hinged to the seat ahead. Armrests run along its sides.
-    const cushion = new T.MeshStandardMaterial({ color: 0x454063, roughness: 0.98 })
-    const shell = new T.MeshStandardMaterial({ color: 0xb4999c, roughness: 0.56 })
-    piece(-13.68, -1.61, 6.2, 0.63, 5.7, 17.8, shell)
-    piece(-12.41, -1.29, 6.42, 1.45, 1.23, 13.64, cushion)
-    piece(12.42, -1.29, 6.42, 1.45, 1.23, 13.64, cushion)
-    piece(0.1, -3.52, 6, 25, 0.44, 28, cushion)
-    for (const side of [-1, 1]) {
-      piece(side * 12.5, -0.79, 2.79, 1.25, 0.2, 5.34, edge)
-      piece(side * 11.53, -0.926, -2.9, 0.36, 0.5, 4.37, shell)
-    }
-  } else {
-    for (const dir of [-1, 1]) {
-      piece(
-        ox + dir * (width * 0.5 + 1.86),
-        tableY + r / 2,
-        far - depth / 2,
-        0.13,
-        5.12,
-        0.19,
-        trim,
-      ).rotation.x = -m.atan2(depth, r)
-    }
-  }
-  piece(ox, tableY + r, far - depth, 53, 0.42, 0.52, trim)
-  piece(ox, tableY + r + 0.21, far - depth - 0.14, 53, 0.09, 0.14, edge)
-}
-function table(group: T.Group, material: T.Material, place: Setting) {
-  const plane = place === 'flight'
-  const w = plane ? 22.35 : 180
-  const x = plane ? 0.25 : 0
-  const depth = plane ? 13.75 : 93
-  const edge = places[place].edge
-  // A folded tray has real sides, front lip and hinges. Other surfaces run
-  // beyond the controls, including when looking down a long picnic bench.
-  if (plane) {
-    const shell = new T.Mesh(
-      new RoundedBoxGeometry(w + 0.24, 0.53, depth + 0.22, 4, 0.21),
-      new T.MeshStandardMaterial({ color: 0xb9adc5, roughness: 0.72 }),
-    )
-    shell.position.set(x, tableY - 0.269, far + depth / 2)
-    group.add(shell)
-    const floor = new T.Mesh(new T.PlaneGeometry(190, 190), new T.MeshBasicMaterial({ color: 0x242335 }))
-    floor.rotation.x = -m.PI / 2
-    floor.position.y = tableY - 3.2
-    group.add(floor)
-  }
-  const crop =
-    place === 'cafe'
-      ? 0.34
-      : place === 'desk'
-        ? 0.315
-        : place === 'picnic'
-          ? 0.355
-          : place === 'pool'
-            ? 0.326
-            : plane
-              ? 0.723
-              : edge + 0.024
-  sheet(group, material, 1, plane ? 1 : 10, (u, v) => {
-    const dist = depth * v
-    return [
-      x + (u - 0.5) * w,
-      tableY,
-      far + dist,
-      plane ? 0.08 + 0.85 * u : 0.5 + ((u - 0.5) * w) / 26,
-      crop + (plane ? v : 1 - m.abs(((dist / 9.3) % 2) - 1)) * (0.997 - crop),
-    ]
+  mats.forEach((m) => m.dispose())
+  maps.forEach((map) => {
+    if (typeof ImageBitmap !== 'undefined' && map.image instanceof ImageBitmap) map.image.close()
+    map.dispose()
   })
 }
 
-export function makeSetting(place: Setting, texture: T.Texture) {
-  const group = new T.Group()
-  group.name = 'Environment · ' + place
-  texture.colorSpace = T.SRGBColorSpace
-  texture.wrapS = T.MirroredRepeatWrapping
-  texture.anisotropy = 4
-  const mural = new T.MeshBasicMaterial({ map: texture, side: T.DoubleSide, vertexColors: true })
-  if (outdoors.has(place)) {
-    // Blend the open top of the projection into sky. A zoomed-out view
-    // can see well above the crop, especially from directly overhead.
-    mural.onBeforeCompile = (shader) => {
-      shader.uniforms.skyTone = { value: new T.Color(surrounds[place][1]) }
-      shader.uniforms.fadeStart = { value: 1 - places[place].edge * 0.2 }
-      shader.fragmentShader =
-        'uniform vec3 skyTone;uniform float fadeStart;\n' +
-        shader.fragmentShader.replace(
-          '#include <map_fragment>',
-          '#include <map_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,skyTone,smoothstep(fadeStart,0.998,vMapUv.y));',
-        )
-    }
-  }
-  wall(group, mural, place)
-  table(group, mural, place)
-  const dressing = new T.Group()
-  dressing.position.set(0, tableY, 0)
-  group.add(dressing)
-  furnish(dressing, place, texture)
-  return group
-}
-
-// Release the old geometry, maps and materials as soon as the player swaps
-// locations. A delayed image callback must never restore an earlier room.
 export function roomFor(scene: T.Scene, invalidate: () => void) {
-  let current: Place = 'void',
-    art: T.Texture | undefined,
-    group: T.Group | undefined
+  let current: Place = 'void'
+  let group: T.Group | undefined, request: AbortController | undefined
+  const clock = { value: 0 }
+  const systemStill = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const still = () => systemStill.matches || document.documentElement.classList.contains('reduced-motion')
+  let moving: ((t: number) => void)[] = []
+  let last = 0
   function clear() {
-    if (!group) return
-    scene.remove(group)
-    const mats = new Set<T.Material>()
-    const maps = new Set<T.Texture>()
-    group.traverse((item) => {
-      if (!(item instanceof T.Mesh)) return
-      item.geometry.dispose()
-      for (const mat of Array.isArray(item.material) ? item.material : [item.material]) {
-        mats.add(mat)
-        if (mat.map) maps.add(mat.map)
-      }
-    })
-    mats.forEach((m) => m.dispose())
-    maps.forEach((t) => t.dispose())
-    group = undefined
+    scene.background = null
+    scene.fog = null
+    request?.abort()
+    request = undefined
+    if (group) {
+      scene.remove(group)
+      release(group)
+      group = undefined
+    }
+    moving = []
   }
   return {
     set(place: Place) {
       if (place === current) return
       current = place
-      this.release()
-      if (place === 'void') return
-      art = new T.TextureLoader().load('/places/' + place + '.webp', (img) => {
-        if (art !== img) {
-          img.dispose()
-          return
-        }
-        group = makeSetting(place, img)
-        scene.add(group)
-        invalidate()
-      })
-    },
-    release() {
-      if (!group) art?.dispose()
       clear()
-      art = undefined
+      if (place === 'void') return
+      const { signal } = (request = new AbortController())
+      const sun = new T.Vector3(...places[place].sun).normalize()
+      fetch('/places/' + place + '.glb', { signal })
+        .then(async (response) => {
+          if (!response.ok) throw new Error('Environment unavailable.')
+          const result = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '')
+          if (signal.aborted) {
+            release(result.scene)
+            return
+          }
+          group = result.scene
+          group.position.y = tableY
+          group.traverse((item) => {
+            if (!(item instanceof T.Mesh)) return
+            finish(item.material, sun, clock)
+            const motion = item.userData.motion
+            if (motion === 'Spin') moving.push((t) => (item.rotation.y = -t * Math.PI * 1.5))
+            if (motion === 'KoiA' || motion === 'KoiB' || motion === 'KoiC') {
+              const base = item.position.clone(),
+                phase = motion === 'KoiA' ? 0 : motion === 'KoiB' ? 2.09 : 4.19
+              const radius = motion === 'KoiB' ? 6.04 : 6.55
+              moving.push((t) => {
+                const a = t * 0.168 + phase
+                item.position.x = base.x + Math.sin(a) * radius
+                item.position.z = base.z + Math.cos(a) * 2.66
+                item.rotation.y =
+                  Math.atan2(2.66 * Math.sin(a), radius * Math.cos(a)) + 0.032 * Math.sin(t * 2.5)
+              })
+            }
+          })
+          if (place === 'cabin') {
+            snow(group, clock)
+            halo(group, [8.86, 3.38, -4.43], 7.3, 0xff8933, 0.412)
+            halo(group, [-0.64, -4.58, -16.34], 4.16, 0xff8533, 0.36)
+          }
+          if (place === 'desk') {
+            halo(group, [7.76, 4.05, -6.86], 7.35, 0xff7b24, 0.39)
+            halo(group, [-7.77, 2.95, -5.51], 5.91, 0xff68b1, 0.19)
+            for (let i = 25; i < 48; i += 3) {
+              const x = -24 + (i * 48) / 74
+              halo(group, [x, 1 + 0.022 * ((x % 12) - 6) ** 2, -11.27], 1.8, 0xff983f, 0.58)
+            }
+          }
+          scene.background = new T.Color(
+            place === 'garden'
+              ? 0xabc9b8
+              : place === 'cabin'
+                ? 0x9f9bc4
+                : place === 'flight'
+                  ? 0x594161
+                  : 0x2b1f2d,
+          )
+          if (place === 'garden') scene.fog = new T.Fog(0xabc9b8, 44, 94)
+          if (place === 'cabin') scene.fog = new T.Fog(0x968ab1, 51, 91)
+          scene.add(group)
+          invalidate()
+        })
+        .catch(() => {
+          if (!signal.aborted) invalidate() // The matching still remains behind the live controls.
+        })
     },
+    get ready() {
+      return group ? current : undefined
+    },
+    ambientFrame: (now: number) =>
+      !!group && (moving.length > 0 || current === 'cabin') && now - last >= 66 && !still(),
+    advance(now: number) {
+      const t = still() ? 0 : now / 1000
+      clock.value = t
+      for (const fn of moving) fn(t)
+      last = now
+    },
+    release: clear,
   }
 }
