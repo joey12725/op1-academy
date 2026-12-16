@@ -426,16 +426,18 @@ export class Engine {
     await this.restoreSample(patch.source)
     return this.sampleBuffers.has(patch.source)
   }
+  private libraryRevision = 0
   private async restoreSample(id: string) {
-    if (!this.context) return
+    const revision = this.libraryRevision
     const saved = await mediaStore<{ mono: Float32Array; rate: number }>(id).catch(() => undefined)
-    if (saved) {
+    if (saved && (!id.startsWith('factory246:') || revision === this.libraryRevision)) {
       this.createSample(id, saved)
       this.onSample?.()
     }
   }
   private createSample(id: string, data: { mono: Float32Array; rate: number }) {
-    const buf = this.listen().createBuffer(1, data.mono.length, data.rate)
+    // Populate the current slot on reload, before the first key unlocks audio.
+    const buf = new AudioBuffer({ numberOfChannels: 1, length: data.mono.length, sampleRate: data.rate })
     buf.getChannelData(0).set(data.mono)
     this.sampleBuffers.set(id, buf)
     // Saved kit data remains in IndexedDB. Evict old decoded copies only.
@@ -457,6 +459,7 @@ export class Engine {
     return data.mono.length / rate
   }
   removeFactorySamples() {
+    this.libraryRevision++
     for (const key of this.sampleBuffers.keys())
       if (key.startsWith('factory246:')) this.sampleBuffers.delete(key)
   }

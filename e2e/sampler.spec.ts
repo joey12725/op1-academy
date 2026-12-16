@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { test, expect, btn, tab, tool, noOverflow } from './academy'
 import { wave, decodeAIFF } from '../src/audio/files'
-import { readPositions } from '../src/audio/aiff'
+import { readPositions, readSynth, aiff } from '../src/audio/aiff'
 test('trim a long take, export an edited kit and restore every slice boundary', async ({ ready: p }) => {
   await tab(p, 'Jam')
   await tool(p, 'Sample')
@@ -185,4 +185,37 @@ test('@portable animated sample marker edits copy only to the intended kit key a
   await box.getByText('My sample · 12.00 s · this tab').click()
   await box.getByRole('button', { name: 'Undo sample change' }).click()
   await expect(left).toHaveValue(before)
+})
+test('@portable keep an A4 sample in tune and restore its sustain loop across a file round trip', async ({
+  ready: p,
+}) => {
+  const pcm = Float32Array.from({ length: 44100 }, (_, i) => 0.4 * Math.sin((2 * Math.PI * i) / 100))
+  const knobs = [0, 1365, 4096, 32767, 12000, 10923, 0, 8192]
+  const blob = aiff(pcm, { type: 'sampler', base_freq: 440, synth_version: 2, knobs })
+  await tab(p, 'Jam')
+  await tool(p, 'Sample')
+  await btn(p, 'Synth · 6 s').click()
+  await p
+    .getByLabel('Choose sample file')
+    .setInputFiles({
+      name: 'Bowl.aif',
+      mimeType: 'audio/aiff',
+      buffer: Buffer.from(await blob.arrayBuffer()),
+    })
+  const editor = p.locator('.sample-editor')
+  await expect(editor).toContainText('A4 plays the original pitch')
+  await btn(p, 'Hear note').click()
+  await editor.getByText('Take this sound to my OP-1').click()
+  const [file] = await Promise.all([p.waitForEvent('download'), btn(p, 'Export trimmed sample').click()])
+  const bytes = new Uint8Array(await readFile(await file.path())).buffer
+  const settings = readSynth(bytes, 1)
+  expect(settings?.sampleRoot).toBeCloseTo(69, 4)
+  expect(settings?.sampleWindow[1]).toBeCloseTo(0.25, 5)
+  expect(settings?.sampleWindow[2]).toBeCloseTo(0.75, 5)
+  expect(decodeAIFF(bytes).mono).toHaveLength(44100)
+  await p.reload()
+  await tab(p, 'Jam')
+  await tool(p, 'Sample')
+  await btn(p, 'Synth · 6 s').click()
+  await expect(editor).toContainText('A4 plays the original pitch')
 })

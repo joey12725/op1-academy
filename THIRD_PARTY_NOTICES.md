@@ -20,6 +20,8 @@ Linked videos, creator transcripts and publications belong to their authors. The
 
 The experimental AIFF interchange code uses technical format information from [teoperator](https://github.com/schollz/teoperator/tree/master/src/op1) and [op1-drumkit-reader](https://github.com/brentvatne/op1-drumkit-reader), checked against published examples. No external kit is bundled.
 
+The [OP-1 sample format notes in op-free](https://github.com/mutlisensor/op-free/blob/3f0cc557e2830b59571780fc94afc1150a065ead/research/samples.md) describe the shared file layout as interpreted on OP-Z. Academy uses that reference for fine sample positions and knob scaling. The original OP-1 can interpret settings differently.
+
 The optional score search retrieves community arrangements from [BitMidi](https://bitmidi.com/) and [Online Sequencer](https://onlinesequencer.net/). Results link to their respective sources. Their catalogs and third-party compositions are excluded from this distribution. The software license applies only to the project’s own work. Check the permissions for each piece before sharing material derived from it.
 
 ## Personal sound library

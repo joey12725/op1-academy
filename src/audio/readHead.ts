@@ -1,3 +1,4 @@
+import { synthLevel } from './op1Sample'
 import { clamp, keyIndex, mod } from '../lib/music'
 import type { Patch } from '../instrument/patches'
 
@@ -45,7 +46,7 @@ export function samplePath(p: Patch, note: number): SamplePath {
     loopOut,
     reverse,
     speed: 2 ** ((drum ? s.pitch : note + 12 * (p.studyOctave ?? 0) - (p.sampleRoot ?? 60)) / 12),
-    gain: drum ? s.gain : p.alt[3] / 99,
+    gain: drum ? s.gain : synthLevel(p),
     oneShot: drum && s.mode === 0,
   }
 }

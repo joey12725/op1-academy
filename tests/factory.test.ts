@@ -52,8 +52,8 @@ test('normalizes OS points to the actual PCM, keeping a narrow loop and the orig
   expect(p).toMatchObject({ engine: 'Sampler', presetOctave: 1, sampleRoot: 69 })
   expect(samplePath(p, 69).speed).toBe(1)
   expect(samplePath({ ...p, studyOctave: 1 }, 57).speed).toBe(1)
-  expect(samplePath(p, 69).loopIn).toBeCloseTo((2 * raw.knobs[1]) / 32767, 7)
-  expect(samplePath(p, 69).loopOut).toBeCloseTo((2 * raw.knobs[2]) / 32767, 7)
+  expect(samplePath(p, 69).loopIn).toBeCloseTo((2 * raw.knobs[1]) / 32768, 7)
+  expect(samplePath(p, 69).loopOut).toBeCloseTo((2 * raw.knobs[2]) / 32768, 7)
   p.params[1] = 12
   expect(samplePath(p, 69).loopIn).toBeCloseTo(12 / 99, 7)
 })

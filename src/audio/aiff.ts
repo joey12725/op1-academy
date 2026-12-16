@@ -1,3 +1,5 @@
+import { samplePath } from './readHead'
+import { synthSettings, synthKnobs, drumSettings } from './op1Sample'
 import { renderOffline } from './offline'
 import { clamp } from '../lib/music'
 import type { Patch, Slice } from '../instrument/patches'
@@ -14,7 +16,7 @@ const vector = (a: unknown, n: number) =>
   Array.isArray(a) && a.length === n && a.every(Number.isFinite) ? (a as number[]) : undefined
 
 /** Bound the optional JSON before parsing. Do not merge file-supplied objects into a patch. */
-export function readPositions(data: ArrayBuffer, seconds: number): DrumPositions | undefined {
+function settings(data: ArrayBuffer, seconds: number): Record<string, unknown> | undefined {
   const view = new DataView(data)
   if (
     data.byteLength < 38 ||
@@ -33,35 +35,72 @@ export function readPositions(data: ArrayBuffer, seconds: number): DrumPositions
       try {
         const json = new TextDecoder().decode(new Uint8Array(data, i + 12, len - 4))
         const obj = JSON.parse(json.slice(0, json.lastIndexOf('}') + 1))
-        const starts = vector(obj?.start, 24),
-          ends = vector(obj?.end, 24)
-        if (obj?.type !== 'drum' || !starts || !ends) return
-        const total = Math.round(seconds * rate)
-        if (
-          !total ||
-          starts.some(
-            (s, k) =>
-              !Number.isInteger(s) ||
-              s < 0 ||
-              s > maxPoint + 1 ||
-              !Number.isInteger(ends[k]) ||
-              ends[k] < s ||
-              ends[k] > maxPoint + 1,
-          )
-        )
-          return
-        const convert = (at: number) => Math.round((at * frames) / maxPoint)
-        return starts.map((s, k) => {
-          const lo = clamp(convert(s), 0, total - 1)
-          const hi = clamp(convert(ends[k]) + 1, lo + 1, total)
-          return { start: lo / total, end: hi / total }
-        })
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) return obj
       } catch {
         return
       }
     }
     i = end + (len % 2)
   }
+}
+
+function positions(obj: Record<string, unknown>, seconds: number) {
+  const starts = vector(obj.start, 24),
+    ends = vector(obj.end, 24),
+    total = Math.round(seconds * rate)
+  if (
+    obj.type !== 'drum' ||
+    !starts ||
+    !ends ||
+    !total ||
+    starts.some(
+      (s, i) =>
+        !Number.isInteger(s) ||
+        s < 0 ||
+        s > maxPoint + 1 ||
+        !Number.isInteger(ends[i]) ||
+        ends[i] < s ||
+        ends[i] > maxPoint + 1,
+    )
+  )
+    return
+  const convert = (at: number) => Math.round((at * frames) / maxPoint)
+  return starts.map((s, i) => {
+    const lo = clamp(convert(s), 0, total - 1)
+    const hi = clamp(convert(ends[i]) + 1, lo + 1, total)
+    return { start: lo / total, end: hi / total }
+  })
+}
+
+export function readPositions(data: ArrayBuffer, seconds: number): DrumPositions | undefined {
+  const obj = settings(data, seconds)
+  return obj && positions(obj, seconds)
+}
+export function readDrum(data: ArrayBuffer, seconds: number): Slice[] | undefined {
+  const obj = settings(data, seconds)
+  if (!obj) return
+  const slices = positions(obj, seconds)
+  if (!slices) return
+  const row = (key: string) => vector(obj[key], 24) ?? []
+  const pitch = row('pitch'),
+    volume = row('volume'),
+    reverse = row('reverse'),
+    mode = row('playmode')
+  return slices.map((s, i) => ({
+    ...s,
+    ...drumSettings(obj.drum_version === 3 ? 3 : 2, pitch[i], volume[i], reverse[i], mode[i]),
+  }))
+}
+export function readSynth(data: ArrayBuffer, seconds: number) {
+  const obj = settings(data, seconds)
+  if (obj?.type !== 'sampler') return
+  const knobs = vector(obj.knobs, 8)
+  if (!knobs) return
+  return synthSettings(
+    knobs,
+    typeof obj.base_freq === 'number' ? obj.base_freq : 440 * 2 ** (-9 / 12),
+    Math.round(seconds * rate),
+  )
 }
 
 export function aiff(mono: Float32Array, patch?: Record<string, unknown>) {
@@ -191,17 +230,24 @@ export function samplePatch(mono: Float32Array, p: Patch, print: boolean) {
   }
   if (p.engine !== 'Sampler' || mono.length > rate * 6)
     throw Error('Use a synth sample of up to six seconds.')
-  const audio = mono.slice(
-    Math.floor((p.params[0] * mono.length) / 99),
-    Math.ceil((p.params[3] * mono.length) / 99),
+  const path = samplePath(p, 60)
+  const offset = Math.floor(path.start * mono.length + 1e-8)
+  const end = Math.ceil(path.end * mono.length - 1e-8)
+  const audio = path.reverse
+    ? mono.slice(mono.length - end, mono.length - offset).reverse()
+    : mono.slice(offset, end)
+  const knobs = synthKnobs(
+    audio.length,
+    path.loopIn * mono.length - offset,
+    path.loopOut * mono.length - offset,
+    path.gain,
   )
-  if (p.alt[0] > 50) audio.reverse()
   return aiff(audio, {
     ...common(p.name),
     type: 'sampler',
     synth_version: 1,
-    base_freq: 440 * 2 ** (-9 / 12),
+    base_freq: 440 * 2 ** (((p.sampleRoot ?? 60) - 69) / 12),
     adsr: [128, 4096, 32767, 5120, 4000, 64, 4000, 4000],
-    knobs: [0, 0, 32767, 32767, 12000, 0, 0, 8192],
+    knobs,
   })
 }

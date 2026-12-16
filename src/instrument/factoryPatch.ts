@@ -1,3 +1,4 @@
+import { drumSettings, synthSettings } from '../audio/op1Sample'
 import { clamp } from '../lib/music'
 import { engines, drumEngines, effects, lfos, playModes, newPatch, type Patch, type Quad } from './patches'
 
@@ -16,6 +17,7 @@ type Source = {
   lfo_type: string
   lfo_params: number[]
   lfo_active: boolean
+  drum_version?: number
   dyna_env: number[]
   dbox_data: number[][]
   start: number[]
@@ -119,18 +121,13 @@ export function factoryPatch(data: unknown, files: Map<string, Uint8Array>): Fac
       return {
         start: start / frames,
         end: end / frames,
-        reverse: x.reverse[i] > 8192,
-        mode: clamp(Math.round((x.playmode[i] - 8192) / 1024), 0, 2),
-        pitch: clamp(x.pitch[i] / 776, -24, 24),
-        gain: clamp(x.volume[i] / 8192, 0, 2),
+        ...drumSettings(x.drum_version ?? 2, x.pitch[i], x.volume[i], x.reverse[i], x.playmode[i]),
       }
     })
   } else {
-    p.sampleRoot = 69 + 12 * Math.log2(x.base_freq / 440)
-    if (!Number.isFinite(p.sampleRoot)) throw Error('Unknown sample pitch.')
-    p.sampleWindow = x.knobs.slice(0, 4).map((v) => clamp(((v / 32767) * 264600) / frames)) as Quad
-    p.params = p.sampleWindow.map((n) => Math.round(n * 99)) as Quad
-    p.alt = [0, 0, 0, 80]
+    const setup = synthSettings(x.knobs, x.base_freq, frames)
+    if (!setup) throw Error('Invalid sampler settings.')
+    Object.assign(p, setup)
   }
   return { patch: p, sample }
 }

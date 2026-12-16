@@ -25,6 +25,7 @@ export type Patch = {
   studyOctave?: number
   /** Imported sampler root and unrounded start/loop/end positions. */
   sampleRoot?: number
+  sampleGain?: number
   sampleWindow?: Quad
   /** Original OS name before the user renames a copy. */
   factoryName?: string

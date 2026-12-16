@@ -45,7 +45,12 @@ export async function installSample(
   machine.mode(kind, true)
   machine.chooseSound(slot)
   machine.replacePatch(patch)
-  if (restored) notify('Loaded all 24 OP-1 slice positions. Pitch and playback settings reset.')
+  if (restored)
+    notify(
+      kind === 'drum'
+        ? 'Restored 24 OP-1 slice positions and available drum settings.'
+        : 'Restored the recorded pitch and sampler points.',
+    )
   machine.current = kind === 'drum' ? LOW : 60
   machine.syncSound()
   return duration
@@ -135,18 +140,24 @@ function SampleEditor({ buf }: { buf: AudioBuffer }) {
         <div>
           <h3>{p.name}</h3>
           <div className="micro">
-            {p.source ? 'Your sample' : 'Academy sample'} · {drum ? 'Drum' : 'Synth'} slot{' '}
-            {m.settings.slot[m.kind] + 1}
+            {p.source?.startsWith('factory246:')
+              ? 'Original OP-1 sample'
+              : p.source
+                ? 'Your sample'
+                : 'Academy sample'}{' '}
+            · {drum ? 'Drum' : 'Synth'} slot {m.settings.slot[m.kind] + 1}
           </div>
           <div className="micro">
             {buf.duration.toFixed(2)} s ·{' '}
             {drum
               ? 'Drum sampler · slice ' + (i + 1) + ' · ' + noteName(m.current)
-              : 'Synth sampler · middle C plays the original pitch'}
+              : 'Synth sampler · ' +
+                (p.sampleRoot === undefined ? 'middle C' : noteName(Math.round(p.sampleRoot))) +
+                ' plays the original pitch'}
           </div>
         </div>
         <div className="row">
-          <button className="chip" onClick={() => play(drum ? m.current : 60)}>
+          <button className="chip" onClick={() => play(drum ? m.current : Math.round(p.sampleRoot ?? 60))}>
             <Play />
             Hear {drum ? 'slice' : 'note'}
           </button>
@@ -324,8 +335,8 @@ function SampleEditor({ buf }: { buf: AudioBuffer }) {
           <p className="small">
             {drum
               ? 'Keep the original recording with all 24 slice positions, or print pitch, reverse and gain into the hits. Printed hits must fit in 12 seconds.'
-              : 'Save the trimmed audio and its direction. Middle C plays the recorded pitch.'}{' '}
-            Set loops, envelopes and effects again on the instrument.
+              : 'Save the trimmed audio, direction, pitch reference, level and sustain loop.'}{' '}
+            Check playback on the instrument and set envelopes and effects there.
           </p>
           <div className="row wrap">
             <button disabled={exporting} className="chip" onClick={() => saveFile(false)}>
@@ -641,8 +652,8 @@ export function Sampler() {
         <div className="tool-inset stack">
           <b>{diskSample.name}</b>
           <p className="small">
-            Choose Drum or Synth and a destination above. Longer clips open in the trimmer. A full drum
-            patch can restore its slice positions.
+            Choose Drum or Synth and a destination above. Longer clips open in the trimmer. Whole OP-1
+            patches can restore slice settings or synth pitch and loop points.
             {study &&
               ' A copy stays on this device in the chosen slot, even if you remove the lesson reference.'}
           </p>

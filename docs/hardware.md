@@ -96,6 +96,10 @@ For an external sync cable, open the enlarged display and select **Tempo**. Choo
 
 Browser storage belongs to a particular profile and address. Clearing site data, switching ports, using private browsing or running out of space can make work unavailable. A recording in the preview is still unsaved. The camera video is temporary.
 
+For a full OP-1 sampler file, **Jam → Sample** reads the recorded pitch, level and loop points when available. A drum kit can restore its 24 slices plus estimates of pitch, level, direction and playback mode. A clip cut from a longer recording starts fresh.
+
+**Export trimmed sample** prints direction and trim into the sound and moves the loop with it. **Export slice positions** keeps the original drum recording and boundaries with neutral key settings. **Print edited hits** bakes pitch, direction and level into each hit. Set the envelope and effects on the instrument.
+
 AIFF export is experimental. Audition any file on your computer first. Keep your original files and use an unused destination when testing a transfer on hardware. Academy never mounts or writes to your OP-1's disk.
 
 ## Bring a loop from Disk

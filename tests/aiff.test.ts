@@ -78,3 +78,64 @@ test('reject malformed audio and ignore untrusted slice metadata', async () => {
   new DataView(data).setUint32(42, 6)
   expect(() => decodeAIFF(data)).toThrow(/audio/)
 })
+import { readDrum, readSynth } from '../src/audio/aiff'
+import { samplePath } from '../src/audio/readHead'
+test.each([false, true])(
+  'a pitched sampler patch keeps its reference, level and fine loop after trimming (reverse %s)',
+  async (reverse) => {
+    const p = newPatch('Sampler', 'swell', [11, 40, 40, 88])
+    p.sampleWindow = [1 / 9, 0.40501, 0.40589, 8 / 9]
+    p.sampleRoot = 72
+    p.alt = [reverse ? 99 : 0, 0, 0, 72]
+    p.sampleGain = 1.36
+    const before = samplePath(p, 72)
+    const data = await samplePatch(new Float32Array(44100 * 3), p, false).arrayBuffer()
+    const { mono } = decodeAIFF(data)
+    const after = readSynth(data, mono.length / 44100)
+    expect(after).toBeDefined()
+    const v = samplePath(Object.assign(newPatch('Sampler'), after), 72)
+    expect(v.speed).toBeCloseTo(1, 5)
+    expect(v.gain).toBeCloseTo(before.gain, 3)
+    expect(v.start).toEqual(0)
+    expect(v.end).toBeCloseTo(1, 6)
+    expect(v.loopIn).toBeCloseTo((before.loopIn - before.start) / (before.end - before.start), 6)
+    expect(v.loopOut).toBeCloseTo((before.loopOut - before.start) / (before.end - before.start), 6)
+    expect((v.loopOut - v.loopIn) * mono.length).toBeCloseTo(116.424, 2)
+  },
+)
+test('load just the supported drum controls and retain slices when optional fields are missing', async () => {
+  const row = (a: number) => Array(24).fill(a)
+  const fields = { type: 'drum', drum_version: 2, start: row(0), end: row(12345678) }
+  const source = await aiff(sound, {
+    ...fields,
+    pitch: row(6208),
+    volume: row(4096),
+    reverse: row(20000),
+    playmode: row(25000),
+    fx_type: 'unknown',
+  }).arrayBuffer()
+  expect(readDrum(source, 6 / 44100)?.[0]).toEqual({
+    start: 0,
+    end: 1,
+    pitch: 12,
+    gain: 0.25,
+    reverse: true,
+    mode: 2,
+  })
+  const simple = await aiff(sound, { ...fields, playmode: [-1] }).arrayBuffer()
+  expect(readDrum(simple, 6 / 44100)?.[4]).toEqual({
+    start: 0,
+    end: 1,
+    pitch: 0,
+    gain: 1,
+    reverse: false,
+    mode: 0,
+  })
+})
+test('discard out-of-bounds and inverted synth metadata', async () => {
+  const file = async (knobs: number[], base_freq: number) =>
+    readSynth(await aiff(sound, { type: 'sampler', knobs, base_freq }).arrayBuffer(), 0.2)
+  expect(await file([30000, 17000, 15000, 1024, 0, 0, 0, 0], 440)).toBeUndefined()
+  expect(await file([0, 0, 0, 32767, 0, 0, 0, 0], -100)).toBeUndefined()
+  expect(await file([-1, 0, 0, 32767, 0, 0, 0, 0], 440)).toBeUndefined()
+})
