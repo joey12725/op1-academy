@@ -26,6 +26,7 @@ export function tabLabel(steps: ScreenSpec[], step: ScreenSpec) {
   if (steps.length > 3 || step.recipe) return ''
   if (steps.every((s) => s.screen === step.screen)) {
     const fields = [
+      (s: ScreenSpec) => (s.find ? 'Find' : 'Example'),
       playMode,
       (s: ScreenSpec) => s.turn,
       (s: ScreenSpec) => s.voice,
@@ -45,7 +46,7 @@ export function tabLabel(steps: ScreenSpec[], step: ScreenSpec) {
 export function screenLabel(step: ScreenSpec) {
   if (step.recipe) return recipes[step.recipe as RecipeId].title + ' · ' + step.step
   const variant = playMode(step) ?? step.turn
-  return step.screen + (variant ? ' · ' + titleCase(variant) : '')
+  return (step.find ? 'Find ' : '') + step.screen + (variant ? ' · ' + titleCase(variant) : '')
 }
 
 // Keep the current step out of saved chat messages. Asking about it does not

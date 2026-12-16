@@ -54,7 +54,7 @@ export function screenName(input) {
   return screenNames.find((name) => name.toLowerCase().replace(/[.\s_-]/g, '') === slug)
 }
 
-/** @typedef {{screen:string, voice?:'synth'|'drum', mode?:string, shift?:boolean,
+/** @typedef {{screen:string, voice?:'synth'|'drum', mode?:string, shift?:boolean,find?:boolean,
  * trace?:[number,number][],bypass?:boolean, hold?:boolean, enter?:boolean, turn?:string, from?:number, values?:[number,number,number,number],
  * engine?:string, cc?:[number,number][], free?:boolean, cycle?:number, shape?:number,
  * bpm?:number, swing?:number, length?:number, track?:number, key?:number,
@@ -120,7 +120,8 @@ export function readVisual(value, recipes = []) {
   if (encoderColors.includes(value.turn)) v.turn = value.turn
   if (['Pattern', 'Endless', 'Finger'].includes(screen) && typeof value.enter === 'boolean')
     v.enter = value.enter
-  for (const k of ['hold', 'shift', 'skip', 'grid']) if (typeof value[k] === 'boolean') v[k] = value[k]
+  for (const k of ['hold', 'shift', 'skip', 'grid', 'find'])
+    if (typeof value[k] === 'boolean') v[k] = value[k]
   if (value.values !== undefined) {
     if (
       !Array.isArray(value.values) ||

@@ -4,6 +4,16 @@ Press the little monitor next to **Ask Astra**. You can do this in a lesson or J
 
 ![Finger in Fill in mode. The second drummer takes a turn before the first drummer returns.](images/finger.webp)
 
+## Find the buttons first
+
+Select **Find this screen** in chat or in the picker. The display walks through the buttons and lists that lead to this page. Tap a numbered move to pause there. Enlarge it to see the same steps on the instrument. Many lists remember a previous choice. Read the name that lights up instead of counting turns.
+
+For example, ask *“Where are the two drummers? Show me how to open Finger and select Fill in.”* You can also start with **Finger** in the picker and set the mode before choosing **Find this screen**. Press **View example** to watch the drummers play with those settings.
+
+**Find it yourself** opens a separate practice instrument. Tap a key or use the small control buttons. Drag or scroll a dial. Each pair of − and + buttons moves its dial by one step. Tap Shift to latch it for one combination, or hold the computer Shift key. If you pass the right item, turn back and confirm when the right name is lit. Then try again with **Hints** off. No microphone, tape edits, hardware messages or provider calls are needed.
+
+The examples start from illustrative patches. The [original sequencer guide](https://teenage.engineering/guides/op-1/original/sequencers) describes how to select a sequencer and which settings each one remembers. Changing a selection on the real instrument can change your sound. Save anything important first.
+
 ## Walk through several screens
 
 Ask *“Show me a drum Finger walkthrough of Join, Replace, then Fill in, all at 90 BPM.”* Each step loops until you move on. **Play steps** starts from the beginning and moves forward after each demonstration. **Stay here** keeps the current screen looping. The speaker is opt-in for each step. Expand a screen, choose **Show on instrument**, and use the same step controls while watching the hands.

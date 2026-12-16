@@ -72,8 +72,8 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
       if (i < 5) press('n' + keyIndex(n), step.contact, step.lift, 'R', positions[i])
       else if (seconds >= step.contact && seconds <= step.lift) pose.pressed.add('n' + keyIndex(n))
     })
-  } else if (movie.step !== undefined && movie.guide) {
-    const demo = demonstrate(recipes[movie.guide].moves[movie.step], seconds)
+  } else if (frame.gesture || (movie.step !== undefined && movie.guide)) {
+    const demo = frame.gesture ?? demonstrate(recipes[movie.guide!].moves[movie.step!], seconds)
     cues = demo.cues
     pose.dial = demo.dial
     pose.pressed = new Set(demo.pressed)

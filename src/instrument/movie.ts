@@ -13,6 +13,7 @@ import { screenDials, controls, type DisplayState, type BrowserMenu } from './ma
 import {
   effects,
   engines,
+  drumEngines,
   lfos,
   playModes,
   fxDefaults,
@@ -41,6 +42,7 @@ export type ScreenFrame = {
   direction?: number
   dialFraction?: number
   entry?: EntryAction
+  gesture?: ReturnType<typeof demonstrate>
 }
 export type Movie = {
   title: string
@@ -55,6 +57,7 @@ export type Movie = {
   playAt?: number
   run?: Movie
   request?: ScreenSpec
+  path?: import('./screenPath').PathPart[]
   drops?: number[]
   fingerKeys?: { key: number; from: number; until: number }[]
   pulses?: { at: number; event: SeqTick }[]
@@ -519,7 +522,7 @@ function chooser(v: ScreenSpec, m: State): Movie {
           ? ['lfo', 't4', lfos, 'lfo']
           : title === 'Sounds'
             ? ['preset', 's1', patches[m.kind].map((p) => p.name), 'snapshot']
-            : ['engine', 't1', engines, 'synth']
+            : ['engine', 't1', m.kind === 'drum' ? drumEngines : engines, 'synth']
   const menu = (m.browser = { type, button, items, index: 0 })
   return {
     title,

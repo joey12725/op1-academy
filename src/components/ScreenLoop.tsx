@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Maximize2,
+  Route,
   MonitorPlay,
   Pause,
   Play,
@@ -25,6 +26,7 @@ import { postScreen, useTutor, quietForMusic } from '../lib/teacher'
 import { followLfo } from '../instrument/followLfo'
 import { modulationState } from '../audio/targets'
 import { drawDisplay } from '../instrument/display'
+import { screenPath, pathFrame, pathIndex } from '../instrument/screenPath'
 import { screenMovie, type ScreenSpec, type Movie } from '../instrument/movie'
 import { screenGroups, encoderColors, playChoices } from '../instrument/displayProtocol.mjs'
 import { recipes, type RecipeId } from '../course/recipes'
@@ -35,6 +37,7 @@ import { screenSettings } from '../instrument/screenSettings'
 import { machine, screenDials } from '../instrument/machine'
 import { clamp, mod } from '../lib/music'
 import { showRecipe, ui, panel } from '../lib/ui'
+import { PathPracticeBoard } from './PathPracticeBoard'
 import { DialPracticeBoard } from './DialPracticeBoard'
 import { canRehearseDial } from '../instrument/dialPractice'
 import { OriginalLab } from './OriginalLab'
@@ -103,6 +106,7 @@ function Sheet({
 const reduced = () =>
   getBook().preferences.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
 type Playhead = { fraction: number; playing: boolean; speed: number }
+const present = (spec: ScreenSpec) => (spec.find && !spec.recipe ? screenPath(spec) : screenMovie(spec))
 const start = (): Playhead => ({ fraction: reduced() ? 0.72 : 0, playing: !reduced(), speed: 1 })
 
 /** Keep frame updates out of React and the live instrument's store. Each
@@ -111,6 +115,7 @@ function Player({
   movie,
   head,
   expand,
+  locate,
   large = false,
   details = true,
   paired,
@@ -121,6 +126,7 @@ function Player({
   movie: Movie
   head: Playhead
   expand?: () => void
+  locate?: () => void
   large?: boolean
   details?: boolean
   paired?: boolean
@@ -138,6 +144,7 @@ function Player({
   const canFollow =
     movie.guide === 'lfo' && !!movie.request && !['Tremolo', 'LFO off'].includes(movie.title)
   const cue = useRef<HTMLSpanElement>(null)
+  const links = useRef<HTMLDivElement>(null)
   const playbar = useRef<HTMLInputElement>(null)
   const [playing, play] = useState(head.playing)
   const [speed, rate] = useState(head.speed)
@@ -222,6 +229,13 @@ function Player({
         second.canvas.hidden = !panel
         if (panelText.current.textContent !== caption) panelText.current.textContent = caption
       }
+      if (movie.path && links.current) {
+        const index = pathIndex(movie.path, seconds)
+        for (const [i, child] of Array.from(links.current.children).entries()) {
+          const current = i === index ? 'step' : 'false'
+          if (child.getAttribute('aria-current') !== current) child.setAttribute('aria-current', current)
+        }
+      }
       const label = cue.current!
       if (label.textContent !== frame.cue) label.textContent = frame.cue
       label.dataset.dial = String(frame.dial ?? '')
@@ -291,6 +305,18 @@ function Player({
     <div className={'screen-player' + (large ? ' expanded' : '')}>
       <div className="display-heading">
         <b>{movie.title}</b>
+        {locate && (
+          <button
+            type="button"
+            className="find-screen"
+            aria-pressed={!!movie.path}
+            title={movie.path ? 'Go back to the example' : 'Show the buttons that open this page'}
+            onClick={locate}
+          >
+            <Route />
+            {movie.path ? 'View example' : 'Find this screen'}
+          </button>
+        )}
         {expand && (
           <button
             title="Inspect screen"
@@ -414,7 +440,21 @@ function Player({
           </button>
         </div>
       )}
-      {large && !movie.entry && (
+      {movie.path && (
+        <div ref={links} className="path-jumps" aria-label="Show a move">
+          {movie.path.map((part, i) => (
+            <button
+              type="button"
+              key={i}
+              title={part.hint}
+              onClick={() => jump(pathFrame(part) / movie.duration)}
+            >
+              {part.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {large && !movie.entry && !movie.path && (
         <div className="screen-jog">
           <button className="chip" onClick={() => jump(mod(head.fraction - 0.1 / movie.duration, 1))}>
             <ChevronLeft />
@@ -428,7 +468,7 @@ function Player({
           </button>
         </div>
       )}
-      {details && <div className="setup-line">{movie.setup}</div>}
+      {details && !movie.path && <div className="setup-line">{movie.setup}</div>}
     </div>
   )
 }
@@ -726,13 +766,13 @@ function Inspector({
   const onRecent = !!recent && !!spec.trace && JSON.stringify(spec) === JSON.stringify(recent.spec)
   const onCurrent = !!current && JSON.stringify(spec) === JSON.stringify(current.spec)
   const [linked, showLinked] = useState(false)
-  const [showInstrument, toggle] = useState(false)
+  const [showInstrument, toggle] = useState(Boolean(initial.find))
   const [original, emulate] = useState(false)
   const [still, freeze] = useState('')
   const [comparing, compare] = useState(false)
   const [editing, edit] = useState(false)
   const [rehearsal, rehearse] = useState(false)
-  const movie = useMemo(() => screenMovie(spec), [spec])
+  const movie = useMemo(() => present(spec), [spec])
   const playhead = useMemo(
     () =>
       goal
@@ -775,6 +815,19 @@ function Inspector({
           initialCrop={still}
           back={() => compare(false)}
           finish={close}
+        />
+      </Sheet>
+    )
+  if (rehearsal && movie.path)
+    return (
+      <Sheet wide title="Find it yourself" close={() => rehearse(false)}>
+        <PathPracticeBoard
+          spec={spec}
+          back={() => rehearse(false)}
+          result={() => {
+            rehearse(false)
+            change({ ...spec, find: false })
+          }}
         />
       </Sheet>
     )
@@ -881,10 +934,25 @@ function Inspector({
             movie={movie}
             head={playhead}
             large
+            locate={
+              !spec.recipe
+                ? () => {
+                    if (!movie.path) toggle(true)
+                    change({ ...spec, find: !spec.find })
+                  }
+                : undefined
+            }
             paired={linked}
             pair={showLinked}
           />
-          <Choices spec={spec} choose={change} />
+          {movie.path ? (
+            <p className="setting-hint">
+              Tap a move to hold it. Your list may start in a different place. Use the highlighted name.
+              This copy leaves your sounds and recordings untouched.
+            </p>
+          ) : (
+            <Choices spec={spec} choose={change} />
+          )}
         </div>
       </div>
       <footer className="between wrap">
@@ -903,7 +971,7 @@ function Inspector({
           <Camera />
           Compare my screen
         </button>
-        {(canEditSteps(spec.screen) || canRehearseDial(movie)) && (
+        {(movie.path || canEditSteps(spec.screen) || canRehearseDial(movie)) && (
           <button
             className="chip"
             onClick={() => {
@@ -911,13 +979,14 @@ function Inspector({
                 notify('Finish the take before practicing on this copy.')
                 return
               }
+              walk?.stop()
               rehearse(true)
             }}
           >
-            Try these moves
+            {movie.path ? 'Find it yourself' : 'Try these moves'}
           </button>
         )}
-        {canEditSteps(spec.screen) && (
+        {!movie.path && canEditSteps(spec.screen) && (
           <button className="chip" onClick={() => edit(true)}>
             Edit steps
           </button>
@@ -973,8 +1042,13 @@ export function ScreenLoop({
   guide?: boolean
 }) {
   const [expanded, expand] = useState(false)
-  const { current, controls: walk } = useWalk(spec, owner)
-  const scene = useMemo(() => (current ? screenMovie(current) : undefined), [current])
+  const { current: source, controls: walk } = useWalk(spec, owner)
+  const [flip, togglePath] = useState<ScreenSpec>()
+  const current = useMemo(
+    () => (flip === source ? { ...source, find: !source.find } : source),
+    [source, flip],
+  )
+  const scene = useMemo(() => (current ? present(current) : undefined), [current])
   const head = useMemo(
     () =>
       walk
@@ -1000,6 +1074,14 @@ export function ScreenLoop({
             head={head}
             walk={walk}
             details={!guide}
+            locate={
+              !current.recipe
+                ? () => {
+                    walk?.stop()
+                    togglePath(flip === source ? undefined : source)
+                  }
+                : undefined
+            }
             expand={() => expand(true)}
           />
         </>

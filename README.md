@@ -39,6 +39,8 @@ Open the **monitor** next to **Ask Astra**. Choose **Finger**, select **Fill in*
 
 ![Animated Finger display with two drummers, pattern grid and keyboard](docs/images/finger.webp)
 
+Choose [**Find this screen**](docs/screens.md#find-the-buttons-first) in chat when you know what you want to see but have forgotten which buttons open it. Each move can be paused. **Find it yourself** lets you try the buttons and dials on a practice copy, then hide the hints and repeat from memory.
+
 Use **Show on instrument** to follow the keys and hands. For Finger, Pattern and Endless, choose **Enter the notes** to step through programming a phrase before you hear the finished loop. Change a hit with **Edit steps**, then **Try these moves** to enter it on a working practice copy. Turn the hints off and try from memory. Slow the loop down, scrub through it, adjust an encoder or choose **Use virtual settings**. **Add to chat** keeps a copy you can ask about. The [screen guide](docs/screens.md) includes a short listening exercise and explains what gets shared.
 
 Try asking **“Show me Join, Replace and Fill in with the same beat.”** Follow one screen at a time or press **Play steps**. [Build your own comparison](docs/screens.md#walk-through-several-screens) with **Save step** and **Add to chat**.
