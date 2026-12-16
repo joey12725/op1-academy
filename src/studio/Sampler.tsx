@@ -14,6 +14,7 @@ import {
 import { fileTypes, Level, SourcePicker } from '../components/Attach'
 import { useCapture, getTake, openInput, captureError, stopTracks } from '../audio/record'
 import { sampleInput, type SampleProgress } from '../audio/sampleInput'
+import { simulatedInput, triggerSimulation } from '../audio/simulatedInput'
 import { thresholdDb } from '../audio/sampling'
 import { practiceRadio, radioFrequency, reception, seekStation } from '../audio/radio'
 import { engine } from '../audio/engine'
@@ -25,7 +26,8 @@ import { machine, useMachine } from '../instrument/machine'
 import type { Slice, Patch } from '../instrument/patches'
 import { clamp, LOW, keyIndex, shortcutKeys, type Voice } from '../lib/music'
 import { useNoteNames } from '../instrument/noteNames'
-import { getBook, useBook } from '../lib/progress'
+import { useBook } from '../lib/progress'
+import { useDevices } from '../lib/devices'
 import { useUI, ui, panel, showRecipe, notify, navigate } from '../lib/ui'
 import { stopSpeech, quietForMusic } from '../lib/teacher'
 import { download } from '../lib/storage'
@@ -378,13 +380,12 @@ export function Sampler() {
   useEffect(() => {
     if (diskSample?.kind) setKind(diskSample.kind)
   }, [diskSample])
-  const [source, setSource] = useState(() =>
-    m.settings.input[0] === 3
-      ? 'practice-radio'
-      : m.settings.input[0] === 4
-        ? ''
-        : getBook().preferences.audioId || 'default',
-  )
+  const audioId = useBook((s) => s.preferences.audioId)
+  const samplerPort = useDevices((s) => s.samplerPort)
+  const [which, frequency, threshold, gain] = m.settings.input
+  const selectedSource =
+    which === 3 ? 'practice-radio' : which === 4 ? '' : samplerPort || audioId || 'default'
+  const [source, setSource] = useState(selectedSource)
   const [editing, editPatch] = useState<Patch>()
   const [slot, setSlot] = useState(() => {
     if (study) {
@@ -451,7 +452,6 @@ export function Sampler() {
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const gate = useRef<((id: string) => void) | undefined>(undefined)
   const radio = source === 'practice-radio'
-  const [which, frequency, threshold, gain] = m.settings.input
   const { name: station } = reception(frequency)
   const off = () => {
     monitor.current?.stop()
@@ -506,14 +506,15 @@ export function Sampler() {
     rec.current?.set(gain, threshold)
   }, [gain, threshold])
   useEffect(() => {
-    if (recording || busy || m.page !== 'input') return
-    if (which === 3) setSource('practice-radio')
-    else if (which === 4) setSource('')
-    else if (!source || radio) setSource(getBook().preferences.audioId || 'default')
-    if (which !== 3) off()
-  }, [which, m.page, busy, recording])
+    if (recording || busy || selectedSource === source) return
+    // Never let a previously armed microphone fire after switching inputs in Connect.
+    if (armed) cancel()
+    if (radio) off()
+    setSource(selectedSource)
+  }, [selectedSource, source, recording, busy, armed])
   const choose = (s: string) => {
     off()
+    if (s && s !== 'practice-radio') useDevices.setState({ samplerPort: s })
     setSource(s)
     const n = s === 'practice-radio' ? 3 : s === '' ? 4 : s === 'default' ? Number(m.lineIn) : 2
     if (n === 3 && m.settings.input[0] !== 3) m.settings.input[1] = seekStation(m.settings.input[1])
@@ -533,7 +534,7 @@ export function Sampler() {
     setMessage('')
     try {
       const external = !!source && !radio
-      const s = radio ? on() : external ? await openInput(source) : engine.stream
+      const s = radio ? on() : external ? await openInput(source, 'armed') : engine.stream
       if (ticket.current !== n) {
         if (external) stopTracks(s)
         return
@@ -542,7 +543,9 @@ export function Sampler() {
       setStream(s)
       const ctrl = await sampleInput(ctx, s, seconds, level, (audio) => {
         if (n !== ticket.current) return
-        const name = radio ? reception(m.settings.input[1]).name : source ? 'Found sound' : 'Resample'
+        const name = radio
+          ? reception(m.settings.input[1]).name
+          : (simulatedInput(source)?.name ?? (source ? 'Found sound' : 'Resample'))
         close()
         if (audio instanceof Error) {
           setIssue(audio.message)
@@ -566,6 +569,7 @@ export function Sampler() {
       const start = () => {
         disarm()
         ctrl.start(m.settings.input[3], m.settings.input[2])
+        triggerSimulation(s)
         setRecording(true)
       }
       if (hold) {
@@ -812,6 +816,7 @@ export function Sampler() {
                       ? () => {
                           disarm()
                           rec.current?.start(gain, threshold)
+                          triggerSimulation(owned.current)
                           setRecording(true)
                         }
                       : () => record(false)

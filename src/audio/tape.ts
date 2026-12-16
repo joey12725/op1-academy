@@ -25,6 +25,8 @@ export type TapeState = {
   reverse: boolean
   manual: boolean
   bouncing: boolean
+  // Optional studio aid. Recording, including input and effects, ends before the loop wraps.
+  singlePass: boolean
   chopDuration: number
   level: number
   loop: boolean
@@ -46,6 +48,7 @@ export const tapeState = (): TapeState => ({
   duration: 360,
   manual: false,
   bouncing: false,
+  singlePass: false,
   chopDuration: 0.125,
   playing: false,
   recording: false,
@@ -153,6 +156,7 @@ export class Tape {
         recording: false,
         manual: false,
         bouncing: false,
+        singlePass: false,
         playing: false,
         break: false,
         stutter: false,
@@ -470,6 +474,7 @@ export class Tape {
         recording: false,
         manual: false,
         bouncing: false,
+        singlePass: false,
       }
       this.travel = this.crankSpeed = 0
       this.clipboard = []
@@ -494,9 +499,22 @@ export class Tape {
     }
     if (m.set) {
       const next = m.set
-      if (s.bouncing) {
+      // Rearming near a loop edit must never turn a short pass into an
+      // unbounded overdub if the audio thread has already cleared the loop.
+      if (
+        next.singlePass &&
+        (!(next.loop ?? s.loop) ||
+          !next.playing ||
+          !next.recording ||
+          (next.reverse ?? s.reverse) ||
+          (next.manual ?? s.manual))
+      ) {
+        s.message = 'Set a loop before recording one pass.'
+        return
+      }
+      if (s.bouncing || s.singlePass) {
         if (next.playing === false || next.recording === false) {
-          this.endBounce(false)
+          this.endPass(false)
           return
         }
         // Never let a seek, a switched track or a changed loop redirect the pass.
@@ -534,13 +552,14 @@ export class Tape {
       s.outPoint = clamp(s.outPoint, s.inPoint + 0.01, s.duration)
       if (!s.playing) s.recording = false
       if (!s.recording) s.manual = false
+      if (next.singlePass) s.position = s.inPoint
       if (!s.manual || next.manual) {
         this.travel = this.crankSpeed = 0
       }
       this.dirty = true
     }
     if (m.edit || m.import) {
-      if (s.bouncing) {
+      if (s.bouncing || s.singlePass) {
         s.message = 'Stop this pass before editing.'
         return
       }
@@ -554,14 +573,18 @@ export class Tape {
       this.dirty = true
     }
   }
-  private endBounce(complete: boolean) {
+  private endPass(complete: boolean) {
     const s = this.state
     if (complete) s.position = s.outPoint
     this.finish()
-    s.playing = s.recording = s.bouncing = s.break = s.stutter = false
-    s.mute = [...s.mute]
-    s.mute[s.track] = true
-    s.message = (complete ? 'Combined' : 'Stopped') + ' · T' + (s.track + 1) + ' muted'
+    if (s.bouncing) {
+      s.mute = [...s.mute]
+      s.mute[s.track] = true
+      s.message = (complete ? 'Combined' : 'Stopped') + ' · T' + (s.track + 1) + ' muted'
+    } else {
+      s.message = (complete ? 'Recorded one loop' : 'Stopped') + ' · T' + (s.track + 1)
+    }
+    s.playing = s.recording = s.bouncing = s.singlePass = s.break = s.stutter = false
     if (complete) s.position = s.inPoint
     this.dirty = true
   }
@@ -582,8 +605,8 @@ export class Tape {
     for (let i = 0; i < left.length; i++) {
       if (s.manual && !this.travel) break
       if (s.loop && (delta > 0 ? frame >= end : frame < start)) {
-        if (s.bouncing) {
-          this.endBounce(true)
+        if (s.bouncing || s.singlePass) {
+          this.endPass(true)
           return
         }
         s.position = delta > 0 ? s.outPoint : s.inPoint
@@ -641,8 +664,8 @@ export class Tape {
         if (Math.abs(this.travel) < 1e-10) this.travel = 0
       } else frame += delta
     }
-    if (s.bouncing && snap(frame) >= end) {
-      this.endBounce(true)
+    if ((s.bouncing || s.singlePass) && snap(frame) >= end) {
+      this.endPass(true)
       return
     }
     s.position = snap(frame) / this.rate

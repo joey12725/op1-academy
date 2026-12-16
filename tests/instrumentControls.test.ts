@@ -162,3 +162,29 @@ describe('browsing on the instrument', () => {
     expect(m.settings.saved.synth[0]).not.toEqual(before)
   })
 })
+describe('Recording from the panel', () => {
+  it('disarms on Stop all, and Play starts only the next armed loop at its left marker', () => {
+    const previous = engine.tape
+    try {
+      engine.tape = { ...previous, loop: true, inPoint: 1, outPoint: 3, position: 2 }
+      touch('tape')
+      m.armOneLoop()
+      expect(m.tapeArmed).toBe(true)
+      expect(m.tape.position).toBe(1)
+      m.panic()
+      expect(m.tapeArmed || m.oneLoopArmed).toBe(false)
+      m.armOneLoop()
+      touch('play')
+      expect(m.tape).toMatchObject({ playing: true, recording: true, singlePass: true, position: 1 })
+      engine.onTape!(m.tape)
+      engine.tape = { ...m.tape, playing: false, recording: false, singlePass: false }
+      engine.onTape!(m.tape)
+      expect(m.tapeArmed || m.oneLoopArmed).toBe(false)
+      touch('play')
+      expect(m.tape).toMatchObject({ playing: true, recording: false, singlePass: false })
+      touch('stop')
+    } finally {
+      engine.tape = previous
+    }
+  })
+})

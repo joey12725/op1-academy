@@ -22,7 +22,7 @@ export async function prepareSample(
   const kit = kind === 'drum' ? readDrum(data, duration) : undefined
   const synth = kind === 'synth' ? readSynth(data, duration) : undefined
   const p =
-    kind === 'drum' ? newPatch('Drum', name, [50, 0, 99, 0], [99, 99, 92, 12]) : patchFor('synth', 10)
+    kind === 'drum' ? newPatch('Drum', name, [50, 0, 99, 0], [50, 50, 50, 32]) : patchFor('synth', 10)
   p.name = name.slice(0, 32)
   p.source = id
   if (kind === 'drum') {

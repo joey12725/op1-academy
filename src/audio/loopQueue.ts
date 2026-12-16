@@ -8,7 +8,8 @@ export type LoopWindow = { start: number; end: number }
  * a whole loop. The audio thread applies the move at the wrap, even if
  * it falls in the middle of a processing block. */
 export function queueLoop(s: TapeState, move: LoopMove): Partial<TapeState> {
-  if (move === 'cancel' || !s.loop || !s.playing || s.manual || s.bouncing) return { queued: undefined }
+  if (move === 'cancel' || !s.loop || !s.playing || s.manual || s.bouncing || s.singlePass)
+    return { queued: undefined }
   const length = s.outPoint - s.inPoint
   if (length < 0.00999) return { queued: undefined }
   if (typeof move === 'object') {

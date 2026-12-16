@@ -21,6 +21,7 @@ import { closeTapeInput, useDevices, toggleTapeInput } from './lib/devices'
 import { AttachDialog } from './components/Attach'
 import { machine, useMidi } from './instrument/machine'
 import { useCapture } from './audio/record'
+import { simulationName } from './audio/simulatedInput'
 import { rememberTurns } from './instrument/rememberTurns'
 import { recentTurn } from './instrument/dialTrace'
 import { recentKeys } from './lib/keyHistory'
@@ -127,7 +128,11 @@ function Overlays() {
       {tapeInput && (
         <div className="tape-input-live">
           <span className="red-dot" />
-          {tapeRadio ? 'Radio to Tape' : 'Tape input live'}
+          {tapeRadio
+            ? 'Radio to Tape'
+            : simulationName(tapeInput)
+              ? simulationName(tapeInput) + ' → Tape'
+              : 'Tape input live'}
           <button className="text-link" onClick={closeTapeInput}>
             <Square />
             Stop
@@ -203,7 +208,7 @@ export function App() {
       )
     }
     const stop = () => {
-      if (useDevices.getState().radio) closeTapeInput()
+      if (useDevices.getState().radio || simulationName(useDevices.getState().tapeStream)) closeTapeInput()
       recentKeys.clear()
       stopSpeech()
       document.querySelectorAll<HTMLMediaElement>('audio,video').forEach((e) => e.pause())
@@ -214,7 +219,8 @@ export function App() {
         if (machine.splitOutput) machine.setSplitOutput(false)
         recentKeys.clear()
         recentTurn.clear()
-        if (useDevices.getState().radio) closeTapeInput()
+        if (useDevices.getState().radio || simulationName(useDevices.getState().tapeStream))
+          closeTapeInput()
       }
     }
     document.addEventListener('visibilitychange', hide)

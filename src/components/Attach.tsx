@@ -9,6 +9,8 @@ import { useUI, ui, panel } from '../lib/ui'
 import { useTutor, stopSpeech } from '../lib/teacher'
 import { transport } from '../lib/transport'
 import { engine } from '../audio/engine'
+import { simulatedInput } from '../audio/simulatedInput'
+import { SimulatedOptions, SimulatedPreview } from './SimulatedInput'
 import { DiskButton } from './Op1Disk'
 import { DialogBox } from './Controls'
 import { TakePreview } from './Takes'
@@ -66,10 +68,12 @@ export function SourcePicker({
         <select disabled={disabled || listing} value={value} onChange={(e) => onChange(e.target.value)}>
           {virtual && <option value="">Virtual OP-1 · no mic</option>}
           {radio && <option value="practice-radio">Practice radio · original loops</option>}
+          <SimulatedOptions />
           <option value="default">Default audio input · mic or line in</option>
           {value &&
             value !== 'default' &&
             value !== 'practice-radio' &&
+            !simulatedInput(value) &&
             !inputs.some((v) => v.deviceId === value) && <option value={value}>Saved audio input</option>}
           {inputs
             .filter((d) => d.deviceId !== 'default')
@@ -80,7 +84,8 @@ export function SourcePicker({
             ))}
         </select>
       </label>
-      {!disabled && (
+      <SimulatedPreview id={value} key={value} disabled={disabled} />
+      {!disabled && !simulatedInput(value) && (
         <button className="text-link" disabled={listing} onClick={list}>
           <RefreshCw />
           {listing ? 'Finding inputs…' : 'Allow audio and find USB OP-1'}

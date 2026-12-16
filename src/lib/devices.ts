@@ -1,4 +1,5 @@
 import { practiceRadio, reception, seekStation } from '../audio/radio'
+import { simulatedInput } from '../audio/simulatedInput'
 import { create } from 'zustand'
 import { engine } from '../audio/engine'
 import { captureError, openInput, stopTracks } from '../audio/record'
@@ -9,6 +10,8 @@ import { notify } from './ui'
 type DeviceData = {
   inputs: MediaDeviceInfo[]
   cameras: MediaDeviceInfo[]
+  // Local sampler choices survive a trip to Tape, without changing the input for takes.
+  samplerPort?: string
   tapeStream?: MediaStream
   radio?: boolean
   opening: boolean
@@ -66,7 +69,7 @@ export async function toggleTapeInput(radio = false) {
         }
         if (tune !== frequency) radioSource?.tune((frequency = tune))
       })
-    } else if (dials[0] > 2) dials[0] = id === 'default' ? Number(machine.lineIn) : 2
+    } else if (simulatedInput(id) || dials[0] > 2) dials[0] = id === 'default' ? Number(machine.lineIn) : 2
     const stream = radioSource?.stream ?? (await openInput(id))
     if (ticket !== sourceNumber) {
       stopTracks(stream)

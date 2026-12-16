@@ -2,6 +2,19 @@
 
 This guide is for the mini-USB OP-1 with an orange encoder. Use the [original manual](https://teenage.engineering/guides/op-1/original) for physical controls. Some songs in the video library use the Field. Their musical ideas carry over, and their key combinations may differ.
 
+## Try a four-track recording without a microphone
+
+These steps use the virtual instrument in **Jam**. Save sounds and back up Tape before experimenting. Choose an empty section with room for four bars. New recordings add to anything already on the selected track.
+
+1. **Try the knobs.** Press Synth or Drum. With a mouse, tap Shift once, then a number from 1 to 8. You can also hold the computer's Shift while clicking the number. Drag blue up or down for the engine and green for a sound. Play keys while you browse. Press the same number again, click the highlighted name or press Enter to keep it. Use × or Escape to cancel. **Shift + T1** changes the engine alone. **Shift + T3**, **Shift + T4** and **Shift + Sequencer** choose an effect, an LFO and a sequencer. Drag blue and press the same button again to confirm.
+2. **Set a length.** Choose the tempo before recording. Open **Jam → Tape**, select T1 and choose **4 bars → Loop from this bar**. **Arm one loop** waits for a key or Play, records from the left marker once and stops at the right marker. You can hold a sequencer key past the end. This shortcut is an Academy aid. Ordinary Loop and Record keep overdubbing on each trip around.
+3. **Lay down the drums.** Pick a drum sound and Finger. Try a white key. When you like the pattern, arm one loop on T1 and hold that key. For a second rhythm halfway through, hold another white key with the first. Listen to the loop before moving on.
+4. **Add a bass part.** Switch to Synth and choose a low sound. Try Endless. Hold Shift and enter notes with the keys, using → for rests. Record the sequence onto T2. Give it a different effect and listen for space between the kick and bass.
+5. **Sample an object.** In **Jam → Sample**, choose **Drum · 12 s**, a spare sound slot and **Simulated · Kitchen kit** under **Record from**. Try **Hear test input**, then **Arm for key hold**. Hold any piano key for two seconds and release it. Tap the first four keys separately. Build a Pattern with the sounds you like and record it to T3. For a pitched sound, try **Synth · 6 s** and **Simulated · Glass note**.
+6. **Give it an ending.** Record a synth chord through Arpeggio on T4. Play all four tracks, take one away with Mute, then bring it back. Try holding 6 for a moment on Tape. Record your live mix in **Tape → Album**, then save your take. **Files & backup** exports an individual track or its loop as WAV or AIFF.
+
+**Connect OP-1 → Audio & camera → Music and sampling** also lets you try any of the three simulated signals. **Pulse · 120 BPM** gives four beats every two seconds. Try **Check level**, then turn on **Route input to virtual Tape** to print the signal to a track. Switch the route off when you finish and choose **Virtual OP-1** to record the simulator again. Choosing a test sound in Sample alone keeps the rest of the studio on your existing input. Test signals run locally without asking for microphone access. Spoken questions use a separate microphone.
+
 ## Match your sound to the picture
 
 Hold a note while you turn one knob. For **String**, blue sets tension, green sets how long the impulse lasts, white spreads the tuning, and orange changes the kind of impulse. Listen to the attack before you judge the tail. In **Digital**, turn white slowly through detuning into ring modulation and listen for new pitches.
@@ -125,7 +138,7 @@ On the other computer, choose **Open backup**. Check the listed sketches, then *
 
 1. Copy your hardware files using the steps above. Open **Jam → Arrange → Open OP-1 folder**. The same picker is in Jam’s Tape and Sample tools and the chat audio importer.
 2. Choose the copy, its **tape** folder, or one or more original AIFF files. The [original 1.2 manual](https://teenage.engineering/_img/54b7f9bf8681400300255cab_original.pdf#page=24) names the four files `track_1.aif` through `track_4.aif`. They line up from time zero. Album sides are separate mixes. A mixed stereo file becomes a mono study copy.
-3. **Next sound** finds audio after a quiet stretch. Listen for the first beat, drag the selection, then **Zoom**. Tap a steady beat at least three times. Choose 1, 2, 4, 8 or 16 bars to cut at that tempo. The plus and minus buttons give you other lengths up to 32. Nudge the cut until the last beat leads naturally into the first.
+3. **Next sound** finds audio after a quiet stretch. Listen for the first beat, drag the selection, then **Zoom**. Tap a steady beat at least three times or type the BPM. The selection stays intact when you change the tempo. Choose 1, 2, 4, 8 or 16 bars to cut at that tempo. The plus and minus buttons give you other lengths up to 32. Nudge the cut until the last beat leads naturally into the first.
 4. Try to hum one part. Press **S** on its track to check. Press **S** again to hear the mix, then mute just that track. What surprised you? **Arrange** brings the enabled parts in as separate layers. In the Shape step, leave one out and bring it back. Record a little answer over its return.
 5. **Append to Tape** adds up to 60 seconds in an empty space after the last virtual recording, with the original track numbers. It sets a loop and returns to normal speed. **Undo edit** restores the previous virtual Tape in one step. This command applies to the simulator only.
 

@@ -276,7 +276,7 @@ export function TapeLab() {
     engine.send({ edit })
   }
   const bar = tapeBar(m.tempo, s.speed)
-  const travel = s.loop && s.playing && !s.manual && !s.bouncing
+  const travel = s.loop && s.playing && !s.manual && !s.bouncing && !s.singlePass
   const navigate = (d: 1 | -1) =>
     travel
       ? engine.send({ loopMove: d })
@@ -335,7 +335,10 @@ export function TapeLab() {
             >
               <Rewind />
             </button>
-            <button className="btn small ink" onClick={() => (s.playing ? m.stopTape() : m.playTape())}>
+            <button
+              className="btn small ink"
+              onClick={() => (s.playing ? m.stopTape() : m.playTape(m.tapeArmed))}
+            >
               {s.playing ? (
                 <>
                   <Square />
@@ -344,7 +347,7 @@ export function TapeLab() {
               ) : (
                 <>
                   <Play />
-                  Play tape
+                  {m.tapeArmed ? 'Start recording' : 'Play tape'}
                 </>
               )}
             </button>
@@ -355,6 +358,17 @@ export function TapeLab() {
               <i className="red-dot" />
               {s.recording ? 'End overdub' : 'Overdub T' + (s.track + 1)}
             </button>
+            {s.loop && !s.playing && (
+              <button
+                className={'chip ' + (m.oneLoopArmed ? 'on' : '')}
+                aria-pressed={m.oneLoopArmed}
+                onClick={() => m.armOneLoop()}
+                title="Studio aid · start on a key or Play, overdub once and stop at Loop out"
+              >
+                <Repeat />
+                {m.oneLoopArmed ? 'Disarm one loop' : 'Arm one loop'}
+              </button>
+            )}
             <button
               className={'chip ' + (s.loop ? 'on' : '')}
               aria-pressed={s.loop}
@@ -416,6 +430,16 @@ export function TapeLab() {
                 Shift + ← or → queues another loop. Press Play to jump there on the same beat.
               </p>
             ))}
+          {(m.oneLoopArmed || s.singlePass) && (
+            <p className="setting-hint" role="status">
+              {m.oneLoopArmed ? 'Play a key or press Start recording. ' : ''}
+              {s.mute[s.track] ? 'This track is muted. ' : ''}
+              {s.regions[s.track].some((r) => r.start < s.outPoint && r.end > s.inPoint)
+                ? 'Adds to the audio on '
+                : 'Records to '}
+              T{s.track + 1} for one loop, then stops. {tapeStream ? 'Your routed input is on.' : ''}
+            </p>
+          )}
           {tab === 'track' ? (
             <>
               <div className="row wrap">

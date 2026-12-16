@@ -45,6 +45,7 @@ import { useTransport, transport, type Backing } from '../lib/transport'
 import { prompts, firstInBar } from '../lib/practice'
 import { type Score, feedback } from '../lib/scoring'
 import { useCapture } from '../audio/record'
+import { simulatedInput } from '../audio/simulatedInput'
 import { stopSpeech, tutor } from '../lib/teacher'
 import {
   arrangeLoop,
@@ -288,7 +289,8 @@ function Study({
         }
       : resultAdvice
   const noKeys = !!score && !score.matched && !score.extra
-  const tryAudio = noKeys && !!book.preferences.audioId
+  const testSignal = simulatedInput(book.preferences.audioId)
+  const tryAudio = noKeys && !!book.preferences.audioId && !testSignal
   const firstHint = response?.action === 'ear' && !one && !lastEar && !loop
   const credit = (result: Score, ear: boolean, whole: boolean) => {
     if (unchecked || creative) {
@@ -1027,6 +1029,7 @@ function Study({
               {!isCreate &&
                 !doing &&
                 !!book.preferences.audioId &&
+                !testSignal &&
                 !midi.input &&
                 !noKeys &&
                 !cap.preview && (
@@ -1042,6 +1045,11 @@ function Study({
                     Audio input ready · four clicks, then play once.
                   </div>
                 )}
+              {!isCreate && !doing && testSignal && (
+                <button className="mini-link" onClick={() => panel('connect')}>
+                  Simulated input · {testSignal.name} · Change input to record your playing
+                </button>
+              )}
               {loop && !isCreate && !recordPass && !t.options?.preRoll && (
                 <div className="micro loop-note">
                   {game

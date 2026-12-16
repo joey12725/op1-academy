@@ -19,6 +19,8 @@ import { machine, useMidi } from '../instrument/machine'
 import { ccButton, type RemoteStyle } from '../lib/controller'
 import { mapMidi } from '../lib/midi'
 import { engine } from '../audio/engine'
+import { simulatedInput } from '../audio/simulatedInput'
+import { SimulatedOptions, SimulatedPreview } from './SimulatedInput'
 import { openInput, stopTracks, captureError, useCapture } from '../audio/record'
 import { listDevices, useDevices, toggleTapeInput, closeTapeInput } from '../lib/devices'
 import { useBook, prefs } from '../lib/progress'
@@ -411,7 +413,7 @@ function InputSetup() {
         return
       }
       active.current = s
-      await listDevices()
+      if (mode !== 'preview' || !simulatedInput(p.audioId)) await listDevices()
       if (n !== request.current) return
       if (mode === 'preview') {
         setMeter(s)
@@ -453,6 +455,7 @@ function InputSetup() {
         }}
       >
         {studio && <option value="">Virtual OP-1 · no mic</option>}
+        {studio && <SimulatedOptions />}
         <option value={studio ? 'default' : ''}>Default audio input</option>
         {inputs
           .filter((i) => i.deviceId !== 'default')
@@ -461,9 +464,12 @@ function InputSetup() {
               {i.label || 'Input ' + (j + 1)}
             </option>
           ))}
-        {value && value !== 'default' && !inputs.some((v) => v.deviceId === value) && (
-          <option value={value}>Saved device · check access</option>
-        )}
+        {value &&
+          value !== 'default' &&
+          !simulatedInput(value) &&
+          !inputs.some((v) => v.deviceId === value) && (
+            <option value={value}>Saved device · check access</option>
+          )}
       </select>
     </label>
   )
@@ -488,12 +494,16 @@ function InputSetup() {
         'Music and sampling',
         (v) => {
           closeTapeInput()
+          machine.settings.input[0] = !v ? 4 : v === 'default' ? Number(machine.lineIn) : 2
+          useDevices.setState({ samplerPort: undefined })
           prefs({ audioId: v })
+          machine.changed()
         },
         true,
       )}
       {p.audioId && (
         <>
+          <SimulatedPreview id={p.audioId} key={p.audioId} disabled={busy} />
           <div className="row wrap">
             <button className="chip" disabled={busy} onClick={() => (meter ? stop() : start('preview'))}>
               {meter ? (
@@ -528,7 +538,11 @@ function InputSetup() {
               stop()
               void toggleTapeInput()
             }}
-            description="Keeps this input open until you turn it off. It feeds the record head without playing through your speakers."
+            description={
+              simulatedInput(p.audioId)
+                ? 'Feeds the test loop directly into the record head. Turn it off before layering other parts. Choose Virtual OP-1 above to record your own keys again.'
+                : 'Keeps this input open until you turn it off. It feeds the record head without playing through your speakers.'
+            }
           />
         </>
       )}

@@ -101,6 +101,10 @@ There are 18 core sessions and 36 deeper lessons. **Make an independent piece** 
 
 ![Arrange a loop and rehearse a return in the studio](docs/images/shape.webp)
 
+### Try it without hardware
+
+[Record four tracks with the virtual OP-1](docs/hardware.md#try-a-four-track-recording-without-a-microphone). Tap **Shift** and a sound number, drag blue for the engine and green for the sound, then press the same number to keep it. In **Jam → Sample**, choose a simulated kitchen kit, glass note or 120 BPM pulse. In **Jam → Tape**, set a loop and use **Arm one loop** to finish recording exactly at its end.
+
 ## Connect the instrument or a teacher
 
 [Hardware setup and first recording](docs/hardware.md) covers MIDI, USB audio, levels, latency, note mapping and backing parts. **MIDI and audio are separate.** Connect both if you want the teacher to hear the sound and see which keys you pressed.

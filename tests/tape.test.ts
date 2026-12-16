@@ -461,3 +461,64 @@ it('keeps the wave channels separate for listening and never sends local PCM thr
     expect(Array.from(b.getChannelData(0))).toEqual([-0.5, 0.5])
   }
 })
+describe('arm one loop', () => {
+  const pass = { playing: true, recording: true, singlePass: true }
+  it('refuses a stale one-loop request after the loop is removed', () => {
+    const t = new Tape(100)
+    t.control({ set: pass })
+    render(t, 100, input(100))
+    expect(t.state.playing).toBe(false)
+    expect(t.state.recording).toBe(false)
+    expect(t.state.regions[0]).toEqual([])
+  })
+  for (const quantum of [50, 128, 256]) {
+    it('takes exactly one pass, with no extra downbeat in ' + quantum + '-frame blocks', () => {
+      const t = new Tape(100)
+      t.control({ set: { position: 0.5, loop: true, inPoint: 0.25, outPoint: 1.25, track: 2 } })
+      t.control({ set: pass })
+      expect(t.state.position).toBe(0.25)
+      expect(t.snapshot().state.singlePass).toBe(false)
+      const draw = () => render(t, quantum, new Float32Array(quantum).fill(0.2))
+      draw()
+      draw()
+      expect(t.state).toMatchObject({
+        position: 0.25,
+        playing: false,
+        recording: false,
+        singlePass: false,
+        mute: [false, false, false, false],
+      })
+      expect(t.state.regions[2]).toEqual([{ start: 0.25, end: 1.25 }])
+      expect(t.read(2, 24)).toBe(0)
+      for (let i = 25; i < 125; i++) expect(t.read(2, i)).toBeCloseTo(0.2)
+      expect(t.read(2, 125)).toBe(0)
+      // Recording again deliberately adds a second layer. Undo removes just this pass.
+      t.control({ set: pass })
+      render(t, 164, new Float32Array(164).fill(0.3))
+      expect(t.read(2, 25)).toBeCloseTo(0.5)
+      expect(t.read(2, 124)).toBeCloseTo(0.5)
+      t.control({ edit: 'undo' })
+      expect(t.read(2, 25)).toBeCloseTo(0.2)
+      expect(t.read(2, 124)).toBeCloseTo(0.2)
+      expect(t.state.singlePass).toBe(false)
+    })
+  }
+  it('keeps a partial take on Stop without redirecting audio or changing ordinary overdub', () => {
+    const t = new Tape(500)
+    t.control({ set: { loop: true, inPoint: 0, outPoint: 1, ...pass } })
+    render(t, 125, new Float32Array(125).fill(0.4))
+    t.control({ set: { track: 3, position: 1.3 } })
+    t.control({ loopMove: 1 })
+    t.control({ edit: 'lift' })
+    expect(t.state.track).toBe(0)
+    expect(t.state.queued).toBeUndefined()
+    t.control({ set: { playing: false, recording: false } })
+    expect(t.state).toMatchObject({ playing: false, singlePass: false, position: 0.25 })
+    expect(t.state.regions[0]).toEqual([{ start: 0, end: 0.25 }])
+    t.control({ set: { track: 1, position: 0, playing: true, recording: true } })
+    render(t, 505, new Float32Array(505).fill(0.3))
+    expect(t.state.playing).toBe(true)
+    expect(t.read(1, 0)).toBeCloseTo(0.6)
+    expect(t.read(0, 0)).toBeCloseTo(0.4)
+  })
+})

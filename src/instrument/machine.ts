@@ -227,6 +227,8 @@ class Machine {
   albumPlaying = false
   albumPosition = 0
   tapeArmed = false
+  oneLoopArmed = false
+  private recordingLoop = false
   inputEnabled = false
   lineIn = this.settings.input[0] === 1
   toggleJack() {
@@ -411,6 +413,9 @@ class Machine {
   constructor() {
     engine.modulation.tempo = this.tempo
     engine.onTape = (s) => {
+      if (this.recordingLoop && !s.playing) this.finishTapePlayback()
+      this.recordingLoop = s.singlePass
+      if (this.oneLoopArmed && !s.loop) this.oneLoopArmed = this.tapeArmed = false
       if (s.message) this.flash(s.message)
       this.emit()
     }
@@ -997,16 +1002,34 @@ class Machine {
       this.flash('Octave ' + (this.octave > 0 ? '+' : '') + this.octave, 900)
     }
   }
+  armOneLoop() {
+    const t = this.tape
+    if (t.playing || !t.loop) return
+    this.oneLoopArmed = this.tapeArmed = !this.oneLoopArmed
+    if (this.oneLoopArmed) {
+      engine.setTape({ position: t.inPoint })
+      this.flash('Play a key or press Play')
+    }
+    this.emit()
+  }
   playTape(record = false) {
+    if (this.oneLoopArmed && !this.tape.loop) {
+      this.oneLoopArmed = this.tapeArmed = false
+      this.flash('Set a loop first')
+      return
+    }
     const t = this.tape,
+      singlePass = this.oneLoopArmed && t.loop && record,
       rev = this.shift && !record
     engine.setTape({
       playing: true,
       manual: false,
       recording: record,
+      singlePass,
       reverse: rev,
-      position:
-        rev && t.position <= 0
+      position: singlePass
+        ? t.inPoint
+        : rev && t.position <= 0
           ? t.loop
             ? t.outPoint
             : Math.max(0, ...t.regions.flat().map((v) => v.end))
@@ -1014,7 +1037,7 @@ class Machine {
             ? t.inPoint
             : t.position,
     })
-    this.tapeArmed = false
+    this.oneLoopArmed = this.tapeArmed = false
     this.nextPulse = this.nextClick = this.nextClock = engine.time
     this.clicks = 0
     clearInterval(this.metTimer)
@@ -1048,21 +1071,26 @@ class Machine {
     this.metTimer = setInterval(schedule, 24)
     schedule()
   }
-  stopTape() {
+  private finishTapePlayback() {
+    this.recordingLoop = false
     this.tricksHeld.clear()
     clearInterval(this.metTimer)
     this.pocket?.cancel()
     if (beatMatch(this.settings.clock)) midi.clock(252)
-    this.tapeArmed = false
+    this.oneLoopArmed = this.tapeArmed = false
+    if (this.seq.on) this.endSeq()
+  }
+  stopTape() {
+    this.finishTapePlayback()
     engine.setTape({
       playing: false,
+      singlePass: false,
       manual: false,
       recording: false,
       reverse: false,
       stutter: false,
       break: false,
     })
-    if (this.seq.on) this.endSeq()
     this.emit()
   }
   press(id: string) {
@@ -1194,6 +1222,7 @@ class Machine {
           }
           break
         case 'rec':
+          this.oneLoopArmed = false
           this.recordHeld = true
           if (this.shift && this.isTape) {
             if (this.tape.playing) this.stopTape()
@@ -1719,7 +1748,7 @@ class Machine {
     this.cancelMenu()
     this.releaseAll()
     this.endSeq()
-    if (this.tape.playing) this.stopTape()
+    if (this.tape.playing || this.tapeArmed) this.stopTape()
     engine.silence()
     midi.panic()
     this.emit()

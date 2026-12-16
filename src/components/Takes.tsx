@@ -1,4 +1,5 @@
 import { pulseGrid } from '../lib/meter'
+import { simulatedInput } from '../audio/simulatedInput'
 import { ReplayVersion } from '../lessons/ReplayVersion'
 import { BandPlayer } from '../lessons/BandPlayer'
 import { recordedBand } from '../lessons/remix'
@@ -488,7 +489,8 @@ export function RecordingBar() {
         </p>
       )}
       <button className="mini-link" onClick={() => panel('connect')}>
-        {input ? <Mic /> : <AudioLines />}Record from {input ? 'audio input' : 'virtual OP-1'}
+        {input && !simulatedInput(input) ? <Mic /> : <AudioLines />}Record from{' '}
+        {simulatedInput(input) ? 'simulated input' : input ? 'audio input' : 'virtual OP-1'}
         <ChevronDown />
       </button>
     </div>

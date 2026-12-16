@@ -40,6 +40,7 @@ import { engine } from '../audio/engine'
 import { capture, captureError, useCapture } from '../audio/record'
 import { wave } from '../audio/files'
 import { machine } from '../instrument/machine'
+import { externalClock } from '../instrument/clock'
 import { stopSpeech } from '../lib/teacher'
 import { getBook } from '../lib/progress'
 import { lessonById } from '../course/course'
@@ -303,7 +304,8 @@ function PickLoop({
   const [enabled, levels] = useState(() => parts.map((p) => p.first >= 0 || parts.length === 1))
   const islands = useMemo(() => soundIslands(parts), [parts])
   const duration = Math.max(...parts.map((p) => p.seconds))
-  const [tempo, bpm] = useState(() => clamp(machine.tempo, 35, 260))
+  const [initialTempo] = useState(() => clamp(machine.tempo, 35, 260))
+  const [tempo, bpm] = useState(initialTempo)
   const [span, setSpan] = useState(() =>
     duration <= 16 || group.kind === 'drum' || group.kind === 'synth'
       ? { start: 0, end: duration }
@@ -358,13 +360,9 @@ function PickLoop({
       }
     }
   }
-  const pickBarCount = (count: number, atBpm = tempo) =>
-    change(diskRange(span.start, (240 * count) / atBpm, duration))
-  const toTempo = (v: number) => {
-    const rate = clamp(v, 35, 260)
-    bpm(rate)
-    pickBarCount(bars, rate)
-  }
+  // A tempo edit changes the bar estimate. Only explicit bar buttons trim
+  // the actual audio, just like tapping the beat over the current selection.
+  const pickBarCount = (count: number) => change(diskRange(span.start, (240 * count) / tempo, duration))
   const tapBeat = () => {
     const time = performance.now()
     const recent = taps.length && time - taps.at(-1)! < 1900 ? [...taps, time].slice(-9) : [time]
@@ -404,6 +402,8 @@ function PickLoop({
           if (page === 'jam' && jam === 'tape') ui({ modal: undefined })
           else navigate('jam', { jam: 'tape' })
           machine.tap('tape')
+          if (!patch && tempo !== initialTempo && !externalClock(machine.settings.clock))
+            machine.setBpm(tempo)
           notify('Loop added after your last recording. Undo edit removes the whole import.')
         }
         return
@@ -587,16 +587,7 @@ function PickLoop({
               <Headphones />
               Tap beat
             </button>
-            <NumberBox
-              label="BPM"
-              min={35}
-              max={260}
-              step={0.1}
-              value={tempo}
-              set={(v) => {
-                if (v !== tempo) toTempo(v)
-              }}
-            />
+            <NumberBox label="BPM" min={35} max={260} step={0.1} value={tempo} set={bpm} />
             <div className="disk-bars">
               <button
                 aria-label="One fewer bar"
@@ -636,7 +627,10 @@ function PickLoop({
                   +exact.toFixed(1) +
                   ' BPM.'
                 : 'Choose a loop between one and 32 bars to arrange.'}{' '}
-            No stretching.
+            Changing BPM keeps the audio. Pick a bar count to trim it.
+            {tempo !== initialTempo &&
+              !externalClock(machine.settings.clock) &&
+              ' Append also sets the studio tempo.'}
           </p>
         </div>
       )}

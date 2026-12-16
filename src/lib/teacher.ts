@@ -242,7 +242,7 @@ export async function dictate() {
       return
     }
     micOpening = true
-    const stream = await openInput(getBook().preferences.micId, true)
+    const stream = await openInput(getBook().preferences.micId, 'voice')
     if (token !== speechTicket) {
       stopTracks(stream)
       return

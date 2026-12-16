@@ -507,13 +507,16 @@ export function Instrument({
       if (knob(p.id) && !rehearsal) {
         const index = p.id === 'volume' ? 4 : +p.id[1],
           step = m.browser && index < 4 ? 12 : 4,
-          n = Math.trunc((dx - dy) / step)
-        if (Math.hypot(dx, dy) >= 4) p.moving = true
+          distance = dx - dy,
+          // Pointer coordinates can land a fraction of a pixel shy of a
+          // detent at non-integer display scales. Avoid losing the final tick.
+          n = Math.trunc((distance + Math.sign(distance) * 0.001) / step)
+        if (n || Math.hypot(dx, dy) >= 4) p.moving = true
         if (n) {
           m.turn(index, n)
           // Retain the fractional motion across events. A slow drag and
           // one fast drag through the same distance must land on the same row.
-          p.x = e.clientX - (dx - dy - n * step)
+          p.x = e.clientX - (distance - n * step)
           p.y = e.clientY
           setTip(
             index === 4

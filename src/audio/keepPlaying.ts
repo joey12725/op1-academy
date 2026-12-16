@@ -1,4 +1,5 @@
 import { engine } from './engine'
+import { simulationName } from './simulatedInput'
 import { capture, openInput, stopTracks, type Take } from './record'
 import { machine } from '../instrument/machine'
 import { midi } from '../lib/midi'
@@ -128,9 +129,9 @@ export async function rememberJam(
             project: opts.project,
             source: device ? 'input' : 'studio',
             device:
-              (device?.getAudioTracks()[0].label || 'Virtual OP-1') +
+              (simulationName(device) || device?.getAudioTracks()[0].label || 'Virtual OP-1') +
               (opts.includeBacking ? ' + backing' : ''),
-            patch: device ? 'Hardware sound unconfirmed' : machine.patch.name,
+            patch: simulationName(device) || (device ? 'Hardware sound unconfirmed' : machine.patch.name),
             intent: intent || 'An idea from a jam',
             guide: 'Jam memory',
             type: audio.type,
@@ -139,7 +140,7 @@ export async function rememberJam(
             downbeat: clip.aligned ? 0 : undefined,
             latencyMs: midi.prefs.latency,
             seconds: clip.pcm.length / c.sampleRate,
-            notes: capturedHits(notes, clip.start, clip.end),
+            notes: simulationName(device) ? [] : capturedHits(notes, clip.start, clip.end),
           },
         }
         capture.review(take)

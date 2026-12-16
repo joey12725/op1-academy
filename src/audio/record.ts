@@ -1,6 +1,13 @@
 import { useSyncExternalStore } from 'react'
 import { pcmRecorder, type AudioRecorder } from './pcm'
 import { engine } from './engine'
+import {
+  simulatedInput,
+  simulateInput,
+  simulationName,
+  triggerSimulation,
+  stopSimulation,
+} from './simulatedInput'
 import { machine, type PerformanceEvent } from '../instrument/machine'
 import { decode, wave } from './files'
 import { midi } from '../lib/midi'
@@ -62,7 +69,13 @@ export function makeRecorder(stream: MediaStream, video = false) {
     },
   }
 }
-export async function openInput(id: string, voice = false) {
+export async function openInput(id: string, purpose: 'music' | 'voice' | 'armed' = 'music') {
+  const test = simulatedInput(id)
+  const voice = purpose === 'voice'
+  if (test) {
+    if (voice) throw new Error('Select a microphone for spoken questions.')
+    return simulateInput(engine.start(), test, purpose === 'armed')
+  }
   if (!navigator.mediaDevices?.getUserMedia)
     throw new Error('Use Chrome on localhost or HTTPS for audio input.')
   return navigator.mediaDevices.getUserMedia({
@@ -76,6 +89,7 @@ export async function openInput(id: string, voice = false) {
   })
 }
 export function stopTracks(stream?: MediaStream) {
+  if (stream) stopSimulation(stream)
   stream?.getTracks().forEach((track) => track.stop())
 }
 export function captureError(e: unknown) {
@@ -134,7 +148,7 @@ export class Capture {
     return this.source
   }
   private observe(e: PerformanceEvent) {
-    if (!this.recording || this.notes.length >= 4000) return
+    if (!this.recording || this.notes.length >= 4000 || simulationName(this.source)) return
     const time = Math.max(0, (e.at - this.startAt) / 1000)
     if (e.down) {
       if (e.duration === undefined) this.playing.set(e.id, this.notes.length)
@@ -176,7 +190,7 @@ export class Capture {
       const prefs = getBook().preferences
       const input = options.source ?? prefs.audioId
       const source = input
-        ? await openInput(input)
+        ? await openInput(input, 'armed')
         : options.solo
           ? engine.soloStream
           : options.includeBacking && !options.mixTape
@@ -190,7 +204,7 @@ export class Capture {
       this.source = source
       if (input) source.getAudioTracks()[0].onended = () => this.lostInput(id)
       this.inputName = input
-        ? source.getAudioTracks()[0].label || 'Audio input'
+        ? simulationName(source) || source.getAudioTracks()[0].label || 'Audio input'
         : options.mixTape
           ? 'Virtual OP-1 + Tape'
           : options.includeBacking
@@ -306,6 +320,7 @@ export class Capture {
     try {
       this.audio.start()
       this.video?.start()
+      triggerSimulation(this.source)
     } catch (e) {
       this.error = captureError(e)
       this.cancel()
@@ -363,7 +378,9 @@ export class Capture {
         arrangement: o.arrangement,
         type: audio.type,
         kit: [...midi.prefs.drumMap],
-        patch: this.ownsSource ? 'Hardware sound unconfirmed' : machine.patch.name,
+        patch:
+          simulationName(this.source) ||
+          (this.ownsSource ? 'Hardware sound unconfirmed' : machine.patch.name),
       }
       const take = { meta, audio, video, drums: o.drums }
       if (destination === 'save') {
