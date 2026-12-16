@@ -74,10 +74,19 @@ The browser uses virtual tilt and test control changes for examples. Jam accepts
 - **Ask directly.** Try *“Show a 90 BPM Pattern with kick on beats 1 and 3 and snare on 2 and 4.”* Or *“Show the blue knob on the envelope. What changes when I turn it up?”* The teacher can offer a loop beside its explanation and a separate action you can choose to take.
 - **Try a walkthrough.** From the example, choose **Related guide**. Each step has its own loop. If you're stuck, go back one step and check which page and Shift state the example shows.
 
+## Compare a real display
+
+1. Enlarge an example, pause at a useful instant and choose **Compare my screen**. Drag **Example moment** to refine it. For a sequence, compare a pattern entry or a play mode instead of a fleeting cursor position.
+2. Choose **Use camera** for a still or **Choose photo** for a JPEG, PNG, AVIF or WebP image. Hold the camera close enough to read the smallest marks and tilt it away from reflections. **Freeze photo** releases the camera. No microphone is requested.
+3. Check the suggested corners. Use **Show whole photo** if the app found the wrong rectangle. Drag a dot, or select it and use the arrow keys. Hold Shift for larger adjustments. **Preview crop** straightens the display. Even a tilted picture can be compared side by side or with **Slide to compare**.
+4. Compare locally, or review both images and choose **Send both screens**. This sends the displayed JPEGs, the example settings, the selected time and your question. The original file, filename, photo metadata, other messages and the unsent composer draft are excluded. Anything **inside your chosen crop** is visible to the provider, including reflections. The app keeps the textual exchange, never the photo, in chat storage.
+
+An example and a camera still can look different because of glare, lens angle, a moving indicator, the user's software version or a simulator approximation. Compare the page and the controls before trying to match individual pixels. This is especially useful when plugging in MIDI cannot tell Academy which screen is open.
+
 ## What the example is doing
 
 The miniature screen and the playable instrument use the same drawing code. Each chat example has its own state and clock. Playback never presses a hardware button, writes to the sequencer, arms a track, requests camera access or sends MIDI. A speaker button enables local audio on supported examples. Speech pauses during these previews. Closing, scrolling away or starting a take stops the sound. To open examples paused, enable reduced motion.
 
-A demonstration shows a configuration or gesture. It cannot read the real instrument's OLED from USB MIDI. To show the teacher the physical screen, use a camera clip, inspect the selected frames and send it explicitly. Keep private material out of the frame.
+A demonstration shows a configuration or gesture. It cannot read the real instrument's OLED from USB MIDI. Use **Compare my screen** for a still, or record a short camera clip, inspect the selected frames and send it explicitly. Keep private material out of the frame.
 
 The [original OP-1 screen reference](https://teenage.engineering/guides/op-1/original/reference) and individual chapters informed these independent drawings. They use geometric lettering, distinct synth and modulation panels, moving machines, a sampler waveform and handling for Shift and the soft keys. There is no firmware or vendor artwork in the player. Timings, fonts, indicator positions, patch ranges, DSP and some gesture responses are approximations. The [verification notes](testing.md) distinguish browser checks from comparisons that require hardware.

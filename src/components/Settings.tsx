@@ -121,8 +121,8 @@ function SettingsBody({ c }: { c: ProviderStatus }) {
       <>
         <h3>You’re using your ChatGPT plan</h3>
         <p>
-          Eligible text coaching and key-event analysis use your ChatGPT plan or credit balance. Manage
-          access and limits in{' '}
+          Eligible text coaching, screen comparisons and key-event analysis use your ChatGPT plan or credit
+          balance. Manage access and limits in{' '}
           <a href={usage} target="_blank" rel="noreferrer">
             ChatGPT usage settings
           </a>
@@ -284,8 +284,8 @@ function SettingsBody({ c }: { c: ProviderStatus }) {
           <div className="stack">
             <h3>Sign in with ChatGPT</h3>
             <p className="small">
-              Use your plan for text coaching and MIDI feedback. ChatGPT plan sign-in currently excludes
-              music audio, video and dictation. You can switch back to your API here.
+              Use your plan for text coaching, screen comparisons and MIDI feedback. ChatGPT plan sign-in
+              currently excludes music audio, video and dictation. You can switch back to your API here.
             </p>
             {c.accounts.map((a) => (
               <div className="between wrap" key={a.id}>

@@ -367,3 +367,118 @@ test('@portable watch Value turn an effect knob, compare pitch and keep the pair
   await expect(inline.locator('.screen-follow canvas')).toBeVisible()
   await noOverflow(p, 'Two OLEDs in the chat')
 })
+test('@portable compare the physical display locally and share only two approved JPEGs', async ({
+  ready: p,
+}) => {
+  const sent: {
+    history: unknown[]
+    context: Record<string, unknown>
+    displayCheck: { visual: { screen: string }; target: string; crop: string }
+  }[] = []
+  await p.route('**/api/status', (r) =>
+    r.fulfill({ json: { teacher: true, mode: 'chatgpt', audio: false, model: 'test' } }),
+  )
+  await p.route('**/api/teacher', (r) => {
+    sent.push(r.request().postDataJSON())
+    return r.fulfill({
+      json: {
+        reply: 'Your display shows a different curve.',
+        grounding: 'Screen crop + example',
+        visual: { screen: 'Spring', turn: 'orange' },
+      },
+    })
+  })
+  await p.reload()
+  await expect(p.locator('.teacher-name .online')).toBeVisible()
+  const box = p.getByLabel('Ask Astra', { exact: true })
+  await box.fill('private unsent draft')
+  const before = await p.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 640
+    c.height = 330
+    const g = c.getContext('2d')!
+    g.fillStyle = 'white'
+    g.fillRect(0, 0, 640, 330)
+    g.fillStyle = '#f06'
+    g.fillText('private detail', 5, 12)
+    g.fillStyle = '#07070a'
+    g.fillRect(110, 50, 344, 172)
+    g.fillStyle = '#0ad798'
+    g.font = '18px sans-serif'
+    g.fillText('TURNS', 235, 85)
+    return c.toDataURL('image/png')
+  })
+  await btn(p, 'Show an OP-1 screen in chat').click()
+  const d = p.locator('dialog.display-sheet')
+  await d.getByLabel('Choose an OP-1 screen').selectOption('Spring')
+  await scrub(d, '613')
+  await d.getByRole('button', { name: 'Compare my screen' }).click()
+  await expect(d.getByLabel('Example moment')).toHaveValue('613')
+  await d.locator('input[type=file]').setInputFiles({
+    name: 'private-name.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(before.split(',')[1], 'base64'),
+  })
+  await expect(d.getByText(/Check the suggested crop/)).toBeVisible()
+  await d.getByRole('button', { name: 'Move top left corner' }).press('ArrowRight')
+  await d.getByRole('button', { name: 'Preview crop' }).click()
+  const crop = await d.getByAltText('Photo crop to compare').getAttribute('src')
+  const example = await d.getByAltText('Selected example frame').getAttribute('src')
+  expect(crop).toMatch(/^data:image\/jpeg;base64,/)
+  expect(example).toMatch(/^data:image\/jpeg;base64,/)
+  await d.getByRole('button', { name: 'Slide to compare' }).click()
+  await d.getByLabel('Reveal example').fill('34')
+  await p.setViewportSize({ width: 390, height: 850 })
+  await noOverflow(p, 'Compare by sliding')
+  expect(sent).toHaveLength(0)
+  await d.getByRole('button', { name: 'Send both screens' }).click()
+  await expect(d).toHaveCount(0)
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toMatchObject({
+    history: [],
+    context: {},
+    displayCheck: { visual: { screen: 'Spring' }, crop, target: example },
+  })
+  expect(Object.keys(sent[0]).sort()).toEqual(['context', 'displayCheck', 'history', 'question'])
+  expect(JSON.stringify(sent[0])).not.toContain('private')
+  expect(JSON.stringify(sent[0])).not.toContain(before)
+  expect(await p.evaluate(() => JSON.stringify(localStorage).includes('data:image/jpeg'))).toBe(false)
+  await expect(box).toHaveValue('private unsent draft')
+})
+
+test('freeze a local camera photo with no audio and release video when done', async ({ ready: p }) => {
+  await p.evaluate(() => {
+    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      if (constraints?.audio !== false) throw Error('No sound permitted')
+      const stream = await original(constraints)
+      const state = document.documentElement.dataset
+      state.camera = 'live'
+      for (const track of stream.getTracks()) {
+        const stop = track.stop.bind(track)
+        track.stop = () => {
+          stop()
+          state.camera = track.readyState
+        }
+      }
+      return stream
+    }
+  })
+  await btn(p, 'Show an OP-1 screen in chat').click()
+  const d = p.locator('dialog.display-sheet')
+  await d.getByRole('button', { name: 'Compare my screen' }).click()
+  const track = () => p.evaluate(() => document.documentElement.dataset.camera)
+  expect(await track()).toBeUndefined()
+  await d.getByRole('button', { name: 'Use camera' }).click()
+  const freeze = d.getByRole('button', { name: 'Freeze photo' })
+  await expect(freeze).toBeVisible()
+  expect(await track()).toBe('live')
+  await freeze.click()
+  await expect.poll(track).toBe('ended')
+  await d.getByRole('button', { name: 'New photo' }).click()
+  await d.getByRole('button', { name: 'Use camera' }).click()
+  await expect(freeze).toBeVisible()
+  await p.keyboard.press('Escape')
+  await expect.poll(track).toBe('ended')
+  await expect(d.getByRole('button', { name: 'Compare my screen' })).toBeVisible()
+})

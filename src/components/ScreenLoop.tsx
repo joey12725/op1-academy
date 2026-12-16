@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
+  Camera,
   ChevronLeft,
   ChevronRight,
   Maximize2,
@@ -31,6 +32,7 @@ import { screenSettings } from '../instrument/screenSettings'
 import { machine, screenDials } from '../instrument/machine'
 import { clamp, mod } from '../lib/music'
 import { showRecipe, ui } from '../lib/ui'
+import { ScreenCompare } from './ScreenCompare'
 import { ScreenInstrument } from './ScreenInstrument'
 import { EntryPracticeBoard } from './EntryPracticeBoard'
 import { StepEditor } from './StepEditor'
@@ -677,6 +679,7 @@ function Inspector({
   const [current] = useState(() => (browse ? screenSettings(machine) : undefined))
   const [linked, showLinked] = useState(false)
   const [showInstrument, toggle] = useState(false)
+  const [comparing, compare] = useState(false)
   const [editing, edit] = useState(false)
   const [rehearsal, rehearse] = useState(false)
   const movie = useMemo(() => screenMovie(spec), [spec])
@@ -691,6 +694,18 @@ function Inspector({
     showRecipe(guide)
     if (movie.step) ui({ step: movie.step })
   }
+  if (comparing)
+    return (
+      <Sheet wide title={'Compare my screen · ' + movie.title} close={() => compare(false)}>
+        <ScreenCompare
+          movie={movie}
+          spec={spec}
+          fraction={playhead.fraction}
+          back={() => compare(false)}
+          finish={close}
+        />
+      </Sheet>
+    )
   if (rehearsal)
     return (
       <Sheet wide title={'Practice ' + spec.screen} close={() => rehearse(false)}>
@@ -782,6 +797,16 @@ function Inspector({
       <footer className="between wrap">
         <button className="chip" aria-pressed={showInstrument} onClick={() => toggle(!showInstrument)}>
           {showInstrument ? 'Screen only' : 'Show on instrument'}
+        </button>
+        <button
+          className="chip"
+          onClick={() => {
+            playhead.playing = false
+            compare(true)
+          }}
+        >
+          <Camera />
+          Compare my screen
         </button>
         {canEditSteps(spec.screen) && (
           <button

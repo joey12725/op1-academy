@@ -333,3 +333,51 @@ describe('musical exchanges', () => {
     expect(() => cleanResponse('{"reply":"No","change":"echo"}', req)).toThrow()
   })
 })
+describe('two stills for one OP-1 screen check', () => {
+  const jpeg = 'data:image/jpeg;base64,/9j/' + 'a'.repeat(90)
+  const displayCheck = {
+    visual: { screen: 'Finger', untrusted: 'ignored' },
+    seconds: 2.4,
+    target: jpeg,
+    crop: jpeg + 'b',
+  }
+  const check = { question: 'Which mode?', displayCheck }
+  it('orders the simulated example before the cropped photo and keeps private context out', () => {
+    const req = validateMedia(check)
+    expect(req.displayCheck.visual).toEqual({ screen: 'Finger' })
+    const body = prompt(req)
+    const content = body.input[0].content
+    expect(content.map((v) => v.type)).toEqual([
+      'input_text',
+      'input_text',
+      'input_image',
+      'input_text',
+      'input_image',
+    ])
+    expect(content[2].image_url).toBe(jpeg)
+    expect(content[4].image_url).toBe(jpeg + 'b')
+    expect(body.instructions).toContain('two still images')
+    expect(body.instructions).not.toContain('No camera images')
+    expect(cleanResponse('{"reply":"Compare the arrows."}', req)).toMatchObject({
+      grounding: 'Screen crop + example',
+      visual: { screen: 'Finger' },
+    })
+  })
+  it('rejects remote references, unknown screens, or extra media and history', () => {
+    for (const bad of [
+      { target: 'https://example.org/source.jpg' },
+      { crop: 'file:///camera.jpg' },
+      { visual: { screen: 'Bad' } },
+      { crop: jpeg.repeat(12000) },
+    ]) {
+      expect(() => validateMedia({ ...check, displayCheck: { ...displayCheck, ...bad } })).toThrow()
+    }
+    for (const bad of [
+      { audio: 'data:audio/wav;base64,' + 'a'.repeat(90) },
+      { history: [{ role: 'student', text: 'secret' }] },
+      { context: { keys: [] } },
+    ]) {
+      expect(() => validateMedia({ ...check, ...bad })).toThrow()
+    }
+  })
+})

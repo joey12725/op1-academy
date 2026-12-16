@@ -302,6 +302,7 @@ export function resetConversation() {
   setConversation(threadKey(), [])
   tutor({ error: '', draft: '', busy: false, inspecting: undefined })
 }
+export type DisplayCheck = { visual: ScreenSpec; seconds: number; target: string; crop: string }
 export async function ask(
   text: string,
   attachment?: Take | PairAudio,
@@ -311,7 +312,15 @@ export async function ask(
     keys,
     motion,
     trade,
-  }: { trade?: Turn; range?: ReviewRange; frames?: CameraFrame[]; keys?: KeyClip; motion?: boolean } = {},
+    displayCheck,
+  }: {
+    displayCheck?: DisplayCheck
+    trade?: Turn
+    range?: ReviewRange
+    frames?: CameraFrame[]
+    keys?: KeyClip
+    motion?: boolean
+  } = {},
 ) {
   const question = text.trim(),
     state = useTutor.getState()
@@ -350,19 +359,26 @@ export async function ask(
   const entry: ChatMessage = {
     role: 'student',
     text: question,
-    source: comparison
-      ? 'Audio comparison · A then B'
-      : take
-        ? (take.video ? 'Audio + camera frames' : 'Audio take') +
-          (range ? ' · ' + range.start.toFixed(1) + '–' + range.end.toFixed(1) + ' s' : '')
-        : trade
-          ? trade.bar.hits.length + ' played keys · no audio'
-          : keys
-            ? keys.notes.length + ' key presses · no audio'
-            : undefined,
+    source: displayCheck
+      ? 'Cropped display + example'
+      : comparison
+        ? 'Audio comparison · A then B'
+        : take
+          ? (take.video ? 'Audio + camera frames' : 'Audio take') +
+            (range ? ' · ' + range.start.toFixed(1) + '–' + range.end.toFixed(1) + ' s' : '')
+          : trade
+            ? trade.bar.hits.length + ' played keys · no audio'
+            : keys
+              ? keys.notes.length + ' key presses · no audio'
+              : undefined,
   }
   setConversation(key, [...history, entry])
-  tutor({ busy: true, draft: '', error: '', inspecting: motion ? 'Finding a movement…' : undefined })
+  tutor({
+    busy: true,
+    draft: displayCheck ? state.draft : '',
+    error: '',
+    inspecting: motion ? 'Finding a movement…' : undefined,
+  })
   ui({ showTeacher: true })
   try {
     const meta = take ? excerptMeta(take.meta, range) : undefined
@@ -482,23 +498,30 @@ export async function ask(
       grounding: string
       references?: string[]
     }
-    const body = {
-      question,
-      context: comparison
-        ? {
-            comparison: comparison.comparison,
-            lesson: { title: exercise?.title ?? 'Open Jam' },
-            voice: book.preferences.voice,
-          }
-        : context,
-      history: comparison
-        ? []
-        : history
-            .filter((v) => v.text)
-            .slice(-8)
-            .map(({ role, text }) => ({ role, text })),
-      ...media,
-    }
+    const body = displayCheck
+      ? {
+          question,
+          displayCheck,
+          context: {},
+          history: [],
+        }
+      : {
+          question,
+          context: comparison
+            ? {
+                comparison: comparison.comparison,
+                lesson: { title: exercise?.title ?? 'Open Jam' },
+                voice: book.preferences.voice,
+              }
+            : context,
+          history: comparison
+            ? []
+            : history
+                .filter((v) => v.text)
+                .slice(-8)
+                .map(({ role, text }) => ({ role, text })),
+          ...media,
+        }
     const allowLook = motion && take?.video && meta && frames?.length
     const first = await api<Answer | { inspect_motion: number }>(
       'teacher',
@@ -576,7 +599,10 @@ export async function ask(
   } catch (e) {
     if (!controller.signal.aborted || controller.signal.reason === 'cancel') {
       setConversation(key, history)
-      tutor({ draft: question, error: controller.signal.aborted ? '' : captureError(e) })
+      tutor({
+        draft: displayCheck ? state.draft : question,
+        error: controller.signal.aborted ? '' : captureError(e),
+      })
     }
   } finally {
     if (request === controller) tutor({ busy: false, inspecting: undefined })

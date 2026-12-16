@@ -39,6 +39,8 @@ Open the **monitor** next to **Ask Astra**. Choose **Finger**, select **Fill in*
 
 Use **Show on instrument** to follow the keys and hands. For Finger, Pattern and Endless, choose **Enter the notes** to step through programming a phrase before you hear the finished loop. Change a hit with **Edit steps**, then **Try these moves** to enter it on a working practice copy. Turn the hints off and try from memory. Slow the loop down, scrub through it, adjust an encoder or choose **Use virtual settings**. **Add to chat** keeps a copy you can ask about. The [screen guide](docs/screens.md) includes a short listening exercise and explains what gets shared.
 
+For a patch that changes over time, select **Value → See what it moves**. Read the routing on T4 and follow the moving control on its own screen. To check a physical setup, pause the example and choose **Compare my screen**. Take a still or choose a photo, adjust the crop and slide between the two images. Sending them to Astra is a separate action.
+
 ## Learn at your own pace
 
 A session suggests **3 minutes to warm up, 4 to follow a phrase, 11 to make something, 2 to compare and keep it**. The clock is a guide. Resume an old idea, skip ahead or just jam. Every lesson is open.
@@ -72,7 +74,7 @@ There are 18 core sessions and 36 deeper lessons. **Make an independent piece** 
 
 To rehearse with real buttons, try [CTRL input](docs/hardware.md#use-the-op-1-to-drive-the-simulator). You can also send live virtual keys and sequencers to a MIDI output. Both routes are optional and reset on disconnect.
 
-[Teacher setup](docs/teacher.md) covers GPT-6.3 Astra through a compatible Responses endpoint, ChatGPT sign-in for eligible text and note feedback, voice questions and tagged ElevenLabs speech. No keys ship with the project. Provider use can cost money.
+[Teacher setup](docs/teacher.md) covers GPT-6.3 Astra through a compatible Responses endpoint, ChatGPT sign-in for eligible text, image and note feedback, voice questions and tagged ElevenLabs speech. No keys ship with the project. Provider use can cost money.
 
 ## Scope and limits
 
