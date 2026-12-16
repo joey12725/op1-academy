@@ -725,7 +725,7 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     const value =
       adjust && v.trace
         ? dialValue(v, dial, values, traceAt(v.trace, seconds, duration))
-        : isSampler(v)
+        : isSampler(v) || (v.screen === 'FM' && dial === 1)
           ? dialValue(v, dial, values, from + (goal - from) * progress)
           : Math.round(from + (goal - from) * progress)
     m.activeDial = dial

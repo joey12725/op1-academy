@@ -153,6 +153,26 @@ async function dry(p: Patch) {
   return (await renderOffline(c)).getChannelData(0)
 }
 const power = (d: Float32Array) => Math.sqrt(d.reduce((a, b) => a + b * b, 0) / d.length)
+export async function fmProbes() {
+  const base = await dry(newPatch('FM', 'Base only', [0, 0, 0, 0], [1, 4, 98, 7]))
+  const c4 = 261.625565
+  const frames = []
+  for (let i = 0; i < 9; i++) {
+    const voice = newPatch('FM', 'Rack', [68, 71, 12 * i, 20], [1, 4, 98, 7])
+    frames.push(await dry(voice))
+  }
+  let closest = 1
+  for (const [i, frame] of frames.entries())
+    for (const other of frames.slice(i + 1))
+      closest = Math.min(closest, power(frame.map((sample, n) => sample - other[n])))
+  return {
+    fundamental: bin(base, c4),
+    second: bin(base, c4 * 2),
+    closest,
+    levels: frames.map(power),
+    finite: frames.every((frame) => frame.every(Number.isFinite)),
+  }
+}
 async function sweepProbes() {
   const sweeps = []
   for (const name of [...engines, 'D-Box' as const]) {

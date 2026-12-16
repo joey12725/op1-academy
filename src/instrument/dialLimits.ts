@@ -9,6 +9,7 @@ export function isSampler(spec: ScreenSpec) {
 }
 export function dialStep(spec: ScreenSpec, i: number) {
   if (toggleDial(spec, i)) return 99
+  if (spec.screen === 'FM' && i === 1) return 99 / 511
   if (!isSampler(spec)) return 1
   if (spec.screen === 'Drum' && i === 3 && !spec.shift) return 1
   return 0.01
@@ -57,15 +58,22 @@ export function dialValue(spec: ScreenSpec, i: number, values: readonly number[]
   if (toggleDial(spec, i)) return x >= 50 ? 99 : 0
   const [lo, hi] = dialLimits(spec, i, values)
   return clamp(
-    isSampler(spec) && !(spec.screen === 'Drum' && i === 3 && !spec.shift) ? +x.toFixed(6) : Math.round(x),
+    (spec.screen === 'FM' && i === 1) ||
+      (isSampler(spec) && !(spec.screen === 'Drum' && i === 3 && !spec.shift))
+      ? +x.toFixed(6)
+      : Math.round(x),
     lo,
     hi,
   )
 }
 
 export function dialTargets(spec: ScreenSpec, target: readonly number[]): Quad {
-  const a = target.map((n) =>
-    clamp(isSampler(spec) ? n : Math.round(n), 0, spec.screen === 'Drum' ? 100 : 99),
+  const a = target.map((n, i) =>
+    clamp(
+      (spec.screen === 'FM' && i === 1) || isSampler(spec) ? n : Math.round(n),
+      0,
+      spec.screen === 'Drum' ? 100 : 99,
+    ),
   ) as Quad
   if (spec.screen === 'Drum') {
     a[1] = Math.min(a[1], 99.99)
@@ -92,6 +100,7 @@ export function otherPosition(spec: ScreenSpec, i: number, values: readonly numb
     value > 0
   )
     return 0
+  if (spec.screen === 'FM' && i === 1) return value + (Math.sign(far - value) * 8 * 99) / 511
   const trim = isSampler(spec) && (i === 1 || i === 2)
   const travel = trim && spec.shift ? 0.5 : trim && spec.screen === 'Drum' ? 12 : 35
   const span = Math.min(travel, Math.abs(far - value))

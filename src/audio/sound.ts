@@ -1,3 +1,4 @@
+import { fmVoice } from './fm'
 import { offlineBuffer } from './offline'
 import { modulateVoice, modulationState } from './modulation'
 import { soundingPatch, routeGroup, midiRows } from './targets'
@@ -337,27 +338,8 @@ function oneVoice(
   } else
     switch (p.engine) {
       case 'FM': {
-        const ratio = [0.5, 1, 2, 3, 4, 5, 7, 8, 10, 12, 16][Math.round(b * 10)]
-        const op1 = osc('sine', hz, 0.96)
-        const op2 = osc('sine', hz * ratio, hz * (0.1 + a * a * 10), op1.o.frequency, e * 15)
-        op2.g.setTargetAtTime(hz * a * 0.56, at, 0.028 + d * 0.42)
-        const op3 = osc(
-          'sine',
-          hz * (1 + Math.round(d * 4)),
-          hz * a * d * 3,
-          d < 0.5 ? op2.o.frequency : op1.o.frequency,
-          -e * 26,
-        )
-        op3.g.setTargetAtTime(0, at, 0.05 + d * 0.18)
-        osc('sine', hz * 2, 0.09 + e * 0.15, bus, e * 25)
-        setters.push((v) => {
-          const [a, b, d, e] = v.params.map((n) => n / 99)
-          ramp(op2.o.frequency, hz * [0.5, 1, 2, 3, 4, 5, 7, 8, 10, 12, 16][Math.round(b * 10)])
-          ramp(op2.g, hz * a * a * 3)
-          ramp(op3.g, hz * a * d * 2)
-          ramp(op2.o.detune, e * 15)
-          ramp(op3.o.detune, -e * 26)
-        })
+        const update = fmVoice(c, bus, osc, hz, p.params, at)
+        setters.push((next) => update(next.params))
         break
       }
       case 'Cluster': {

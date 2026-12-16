@@ -1,3 +1,4 @@
+import { fmPanel } from './fmPanel'
 import { peakReader } from '../audio/samplePeaks'
 import { drumResponse } from '../audio/drumDynamics'
 import { impulseShape, stringKnobs } from '../audio/string'
@@ -406,54 +407,8 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
   const [a, b, d, e] = p.params.map((x) => x / 99)
   const phase = time * (0.6 + energy * 6)
   switch (p.engine) {
-    case 'FM': {
-      const nodes: Vertex[] = [
-        [95, 46],
-        [139, 68],
-        [164, 111],
-        [218, 85],
-      ]
-      const [x, y] = nodes[2]
-      nodes[2] = [x + d * 15, y - d * 30]
-      for (const [i, [x, y]] of nodes.entries()) {
-        const w = 26 + Math.sin(phase + i) * 1.15,
-          h = 16
-        const k = i === (m.activeDial ?? 1) ? led[i] : '#08334f'
-        plot(
-          c,
-          [
-            [x - w, y - h],
-            [x, y - 2 * h],
-            [x + w, y - h],
-            [x + w, y + h],
-            [x, y + 2 * h],
-            [x - w, y + h],
-            [x - w, y - h],
-          ],
-          k,
-        )
-        plot(
-          c,
-          [
-            [x, y - 2 * h],
-            [x, y + 2 * h],
-          ],
-          k,
-          1.1,
-        )
-        plot(
-          c,
-          [
-            [x - w, y + h],
-            [x, y],
-            [x + w, y + h],
-          ],
-          k,
-        )
-        text(c, String(p.params[i]).padStart(2, '0'), x, y, 20, led[i], 'center', 38)
-      }
-      break
-    }
+    case 'FM':
+      return fmPanel(c, m)
     case 'Cluster': {
       const col = ['#00eeff', '#77abff', '#6c4f85', '#8f5c69', '#9d58c8', red]
       for (let j = 0; j < 4; j++) {

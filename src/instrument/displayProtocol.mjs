@@ -140,7 +140,10 @@ export function readVisual(value, recipes = []) {
   // Keep fractional marker positions and the other layer's blue/orange.
   const sampler = screen === 'Drum' || screen === 'Sampler'
   const ceiling = screen === 'Drum' || screen === 'Tombola' ? 100 : 99
-  const position = (n) => (sampler ? Number.isFinite(n) && n >= 0 && n <= ceiling : integer(n, 0, ceiling))
+  const position = (n, i = encoderColors.indexOf(v.turn)) =>
+    sampler || (screen === 'FM' && i === 1)
+      ? Number.isFinite(n) && n >= 0 && n <= ceiling
+      : integer(n, 0, ceiling)
   if (sampler && value.otherPair !== undefined) {
     const other = value.otherPair
     if (!Array.isArray(other) || other.length !== 2 || !other.every(position)) return

@@ -1,3 +1,4 @@
+import { fmPosition } from '../audio/fm'
 import { drumSettings, synthSettings } from '../audio/op1Sample'
 import { clamp } from '../lib/music'
 import { engines, drumEngines, effects, lfos, playModes, newPatch, type Patch, type Quad } from './patches'
@@ -97,6 +98,7 @@ export function factoryPatch(data: unknown, files: Map<string, Uint8Array>): Fac
     p.play = playModes[clamp(Math.floor(x.adsr[4] / 4096), 0, 3)]
     p.glide = scaled(x.adsr[5], 16384)
     p.params = row(x.knobs, mainScale[engine])
+    if (engine === 'FM') p.params[1] = fmPosition(Math.floor(x.knobs[1] / 64))
     if (engine === 'D-Synth') p.alt = row(x.knobs, [], 4)
   }
   if (engine === 'D-Box') {

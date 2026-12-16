@@ -1,3 +1,4 @@
+import { fmShape, ratioIndex, fmPosition } from '../audio/fm'
 import { panelBank, useLibrary } from './factory'
 import {
   externalClock,
@@ -1391,7 +1392,9 @@ class Machine {
             : shift && ['D-Synth', 'Sampler'].includes(p.engine)
               ? p.alt
               : p.params
-        if (shift && p.engine === 'Sampler' && i === 0) v[0] = d > 0 ? 99 : 0
+        if (p.engine === 'FM' && i === 1) v[i] = fmPosition(ratioIndex(v[i]) + d)
+        else if (p.engine === 'FM' && i === 2) v[i] = clamp(Math.floor((v[i] * 9) / 100) + d, 0, 8) * 12
+        else if (shift && p.engine === 'Sampler' && i === 0) v[0] = d > 0 ? 99 : 0
         else if (shift && p.engine === 'Sampler' && (i === 1 || i === 2))
           p.params[i] = clamp99(p.params[i] + d * 0.01)
         else increase(v)
@@ -1804,6 +1807,15 @@ export function screenDials(view: DisplayState): { labels: string[]; values: (st
         : ['Pitch 2', 'Wave 2', 'Env 2', 'Cutoff'],
       p.engine === 'Sampler' ? [p.alt[0] > 49 ? 'On' : 'Off', p.params[1], p.params[2], p.alt[3]] : p.alt,
     )
+  if (p.engine === 'FM') {
+    const f = fmShape(p.params)
+    return out(knobNames[p.engine], [
+      p.params[0],
+      f.labels.slice(1).join(' · '),
+      String.fromCharCode(65 + f.layout),
+      p.params[3],
+    ])
+  }
   return out(knobNames[p.engine], p.params)
 }
 export const machine = new Machine()

@@ -15,7 +15,7 @@ import type { Engine, Fx, Lfo, Quad } from '../instrument/patches'
 import { stopSpeech } from '../lib/teacher'
 
 export const engineTips: Record<Engine, string> = {
-  FM: 'Play a high note twice. Turn blue up on the second strike. Listen for the change from a soft bell to a clang.',
+  FM: 'Hold a high note. Bring blue up from zero, then turn white one click. Watch the cubes change. Which shape sounds more like a bell?',
   Cluster:
     'Hold C. Blue stacks voices and white spreads them apart. Stop where a single note starts to sound like a choir.',
   'Dr Wave':

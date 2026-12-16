@@ -8,6 +8,8 @@ Hold a note while you turn one knob. For **String**, blue sets tension, green se
 
 For **FM** the [current original OP-1 reference](https://teenage.engineering/guides/op-1/original/reference) gives blue for amount, green for frequency, white for topology and orange for detune. That’s the layout Academy uses. The [older 1.2 manual, page 42](https://teenage.engineering/_img/54b7f9bf8681400300255cab_original.pdf#page=42) swaps blue and white. If you see a different layout, check which dial changes the operator diagram on your unit. Academy’s engines are independent approximations. Compare the direction of the change by ear.
 
+Try holding a note with orange and blue at zero. Turn blue up slowly to hear other operators come in. Green steps through 512 combinations of three frequency ratios. White switches between nine ways of connecting the four operators. At the first setting they feed one another in a chain. At the last they all sound in parallel. Finally, try a little orange detune. The diagram and sound in Academy use the same connections. The ratio sequence follows [Attack Magazine’s walkthrough of FM on the OP-1 and Field](https://www.attackmagazine.com/technique/hardware-focus/unwrapping-an-unsung-hero-of-fm-synthesis-perhaps-exploring-the-op-1-field-op-1-og/). The intermediate routings, modulation depth and tuning response are estimates.
+
 ## Try the preset on your OP-1
 
 In a personal lesson open **See the OP-1 steps**. Pick a starting sound by ear. A name like *fat bass* is a suggestion for your instrument. It doesn't identify the equipment on the record.

@@ -91,6 +91,11 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
         'These are your virtual markers. Your local sound is available in this tab when loaded.',
       )
     }
+    if (patch.engine === 'FM') {
+      const values = quad(patch.params)
+      values[1] = patch.params[1]
+      return shown({ screen: 'FM', voice, ...position, values })
+    }
     return module(patch.engine, patch.params)
   }
   if (m.page === 'seq') {

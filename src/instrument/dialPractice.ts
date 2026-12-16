@@ -3,6 +3,7 @@ import { settingFraction } from './dialTrace'
 import { midiPositions, turnTarget } from '../audio/targets'
 import { clamp } from '../lib/music'
 import { encoderColors, screenGroups } from './displayProtocol.mjs'
+import { ratioIndex, fmPosition, fmLayout } from '../audio/fm'
 import { dialLimits, dialValue, isSampler, otherPosition, toggleDial } from './dialLimits'
 import type { PracticeInput } from './entryPractice'
 import { screenDials } from './machine'
@@ -218,6 +219,9 @@ export class DialPractice {
     if (!this.canTurn(index) || !Number.isFinite(delta)) return
     const d = Math.round(delta)
     if (!d) return
+    if (this.spec.screen === 'FM' && index === 1) return this.change(fmPosition(ratioIndex(this.value) + d))
+    if (this.spec.screen === 'FM' && index === 2)
+      return this.change(clamp(fmLayout(this.value) + d, 0, 8) * 12)
     if (toggleDial(this.spec, index)) return this.change(d > 0 ? 99 : 0)
     if (screenGroups.Modulation.includes(this.spec.screen) && !(this.shiftNeeded && index === 3)) {
       const p = structuredClone(this.own.sample(0).state.patch)
