@@ -1,5 +1,6 @@
 import { drawCom } from './comScreen'
-import { exampleSignal } from '../audio/crate'
+import { samplePosition } from '../audio/readHead'
+import { exampleRate, exampleSignal } from '../audio/crate'
 import { drawSynth, drawEnvelope, drawSample } from './synthesisScreen'
 import type { OutputLevels } from '../audio/dynamics'
 import { drawTape, drawTempo, drawMixer, drawAlbum, drawSignal, drawInput } from './deckScreen'
@@ -166,9 +167,16 @@ export function drawDisplay(c: Pen, now: number, m: DisplayState = machine, leve
     } else drawSequence(c, m)
   } else if (m.tab === 1) drawEnvelope(c, m, now)
   else if (m.tab === 2 || m.tab === 3) drawModule(c, m, now, level)
-  else if (p.engine === 'Drum' || p.engine === 'Sampler')
-    drawSample(c, m, now, example ? exampleSignal() : engine.sample?.getChannelData(0))
-  else drawSynth(c, m, now / 1000, level)
+  else if (p.engine === 'Drum' || p.engine === 'Sampler') {
+    const buffer = example ? m.sampleAudio : engine.sample
+    const read = m.sampleRead
+    const cursor = example
+      ? read && (read.path.oneShot || read.elapsed < read.gate)
+        ? samplePosition(read.path, read.elapsed, buffer?.duration ?? exampleSignal().length / exampleRate)
+        : undefined
+      : engine.samplePosition(m.current)
+    drawSample(c, m, cursor, buffer?.getChannelData(0) ?? (example ? exampleSignal() : undefined))
+  } else drawSynth(c, m, now / 1000, level)
   if (m.message && m.message.length < 31) {
     const width = clamp(m.message.length * 11 + 25, 70, 314)
     box(c, 160 - width / 2, 57, width, 46, white, 1.75, black)

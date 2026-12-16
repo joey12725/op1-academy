@@ -1,5 +1,6 @@
 import { effect, sidebandHz } from '../src/audio/effects'
 import { modulationState } from '../src/audio/modulation'
+import { prepareStarter, starterSample } from '../src/audio/starter'
 import { sound } from '../src/audio/sound'
 import {
   boxVoice,
@@ -274,4 +275,39 @@ async function drumProbe() {
     long: await measure([99, 50, 50, 99]),
     cut: await measure([50, 50, 0, 0]),
   }
+}
+export async function kitProbes() {
+  const kits: [boolean, number, number, number][] = []
+  for (const i of [0, 2, 3, 4, 6, 7]) {
+    const p = patchFor('drum', i)
+    const [a, b] = await Promise.all([prepareStarter(p), prepareStarter(p)])
+    const data = a!.getChannelData(0)
+    const levels = p.slices.map((s) =>
+      power(data.subarray(Math.round(data.length * s.start), Math.round(data.length * s.end))),
+    )
+    kits.push([a === b && b === starterSample(p), a!.duration, Math.min(...levels), Math.max(...levels)])
+  }
+  const sampler = patchFor('synth', 10)
+  const spring = await prepareStarter(sampler)
+  const offsets = []
+  for (const reverse of [false, true]) {
+    const c = new OfflineAudioContext(1, rate, rate)
+    const buf = c.createBuffer(1, rate, rate)
+    const d = buf.getChannelData(0)
+    // A single-sample click at 2x can fall entirely between read positions,
+    // especially after reversal flips an even frame index to an odd one.
+    const center = Math.round(0.27 * rate)
+    for (let i = -4; i <= 4; i++) d[center + i] = 0.8 * Math.cos((i * Math.PI) / 8) ** 2
+    const p = patchFor('drum', 0)
+    Object.assign(p.slices[0], { start: 0.15, end: 0.85, mode: 2, reverse, pitch: 12 })
+    const s = sound(c, c.destination, p, 53, 1, 0, buf)
+    const out = (await c.startRendering()).getChannelData(0)
+    let last = -1
+    for (let i = 0; i < out.length; i++)
+      if (Math.abs(out[i]) > 0.03 && i - last > 0.01 * rate) {
+        offsets.push(Math.abs(s.position!(i / rate)! - 0.27))
+        last = i
+      }
+  }
+  return { kits, offsets, spring: spring!.duration }
 }

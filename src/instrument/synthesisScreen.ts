@@ -1,3 +1,4 @@
+import { peakReader } from '../audio/samplePeaks'
 import { drumResponse } from '../audio/drumDynamics'
 import { impulseShape, stringKnobs } from '../audio/string'
 import type { DisplayState } from './machine'
@@ -166,32 +167,11 @@ export function drawEnvelope(c: Pen, m: DisplayState, now: number) {
   }
 }
 
-// Downsample once on import. Taking peaks of windows keeps short transients
-// visible even at the physical size of the display.
-const envelopes = new WeakMap<Float32Array, Float32Array>()
-function peaks(buffer?: Float32Array) {
-  if (!buffer) return
-  const cached = envelopes.get(buffer)
-  if (cached) return cached
-  const size = 4096
-  const samples = new Float32Array(size)
-  const stride = Math.max(1, Math.floor(buffer.length / size))
-  for (let i = 0; i < size; i++) {
-    const index = Math.floor((buffer.length * i) / size)
-    let maximum = 0
-    for (let j = 0; j < stride && index + j < buffer.length; j++)
-      maximum = Math.max(maximum, Math.abs(buffer[index + j]))
-    samples[i] = maximum
-  }
-  envelopes.set(buffer, samples)
-  return samples
-}
-
-export function drawSample(c: Pen, m: DisplayState, now: number, buffer?: Float32Array) {
+export function drawSample(c: Pen, m: DisplayState, position: number | undefined, buffer?: Float32Array) {
   const drum = m.patch.engine === 'Drum',
     slice = m.slice
   const reverse = drum ? slice.reverse : m.patch.alt[0] > 49
-  const sample = peaks(buffer)
+  const sample = buffer?.length ? peakReader(buffer) : undefined
   const params = m.patch.params.map((n) => n / 99)
   const start = drum ? slice.start : params[0],
     end = drum ? slice.end : params[3]
@@ -203,10 +183,9 @@ export function drawSample(c: Pen, m: DisplayState, now: number, buffer?: Float3
   const sx = (u: number) => 20 + clamp((u - l) / (r - l || 1)) * 278
   const level = (u: number, span: number) => {
     if (sample) {
-      const a = Math.floor(u * (sample.length - 1)),
-        count = clamp(Math.ceil(sample.length * span), 1, 128)
-      let max = 0
-      for (let i = a; i < Math.min(a + count, sample.length); i++) max = Math.max(max, sample[i])
+      const finish = u >= start && u <= end ? end : u < start ? start : 1
+      const a = u === finish ? Math.max(u === end ? start : 0, u - span) : u
+      const max = sample(a, Math.min(finish, a + span))
       return Math.min(1, Math.pow(max, 0.72))
     }
     const t = mod(u * (drum ? 24 : 4), 1)
@@ -279,9 +258,8 @@ export function drawSample(c: Pen, m: DisplayState, now: number, buffer?: Float3
     }
     if (reverse) draw(c, 'M301 41H280L286 35M280 41L286 47', red)
   }
-  if (m.keys.size) {
-    const phase = mod(now / 1050, 1)
-    const play = sx(start + (end - start) * (reverse ? 1 - phase : phase))
+  if (position !== undefined && position >= l && position <= r) {
+    const play = sx(position)
     plot(
       c,
       [

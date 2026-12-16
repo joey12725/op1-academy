@@ -1635,6 +1635,8 @@ export type DisplayState = Pick<
   fingerPlayers?: number[]
   octave?: number
   fingerTick?: number
+  sampleRead?: { path: import('../audio/readHead').SamplePath; elapsed: number; gate: number }
+  sampleAudio?: AudioBuffer
   settings: Pick<Settings, 'album' | 'input' | 'metronome' | 'mix' | 'clock' | 'tempo'>
 }
 export function screenDials(view: DisplayState): { labels: string[]; values: (string | number)[] } {

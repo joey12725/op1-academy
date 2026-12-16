@@ -1,6 +1,7 @@
 import { clamp, type Voice } from '../lib/music'
 import { printBuffers, type PrintedTape, type TapeLayout } from './tapeLayout'
 import { clearsQueue, queueLoop } from './loopQueue'
+import { prepareStarter, starterKey, starterSample } from './starter'
 import { MasterBus } from './master'
 import { HeldLine } from './heldLine'
 import { mediaStore } from '../lib/storage'
@@ -305,6 +306,17 @@ export class Engine {
     this.patch = p
     this.refreshModulation()
     if (p.source && !this.sampleBuffers.has(p.source)) void this.restoreSample(p.source)
+    else if (starterKey(p) && !starterSample(p)) {
+      void prepareStarter(p).then(
+        (loaded) => {
+          if (loaded && this.sample === loaded) this.onSample?.()
+        },
+        () =>
+          this.onError?.(
+            'This browser could not prepare the starter sample. You can still load a recording.',
+          ),
+      )
+    }
   }
   private setEffect(p: Patch) {
     const key = JSON.stringify([p.fxOn, p.effect, p.fx])
@@ -396,6 +408,10 @@ export class Engine {
   }
   async preparePatch(patch: Patch) {
     this.start()
+    if (starterKey(patch)) {
+      await prepareStarter(patch).catch(() => {})
+      return !!starterSample(patch)
+    }
     if (!patch.source || this.sampleBuffers.has(patch.source)) return true
     await this.restoreSample(patch.source)
     return this.sampleBuffers.has(patch.source)
@@ -433,8 +449,19 @@ export class Engine {
   getSample(id: string) {
     return this.sampleBuffers.get(id)
   }
+  samplePosition(note: number) {
+    const t = this.time
+    const v = this.active.findLast(
+      (item) =>
+        item.patch === this.patch &&
+        item.voice.note === note &&
+        item.voice.at <= t &&
+        !item.id.startsWith('bg:'),
+    )
+    return v?.voice.position?.(t)
+  }
   get sample() {
-    return this.patch.source ? this.getSample(this.patch.source) : undefined
+    return this.patch.source ? this.getSample(this.patch.source) : starterSample(this.patch)
   }
   play(
     id: string,
@@ -473,7 +500,7 @@ export class Engine {
     // Maintain six simultaneous live voices while letting short drum transients finish.
     if (!drum && sounding.length >= 6) for (const old of sounding.slice(0, -5)) old.voice.stop(at, true)
     if (this.active.length >= 120) this.active.shift()!.voice.stop(at, true)
-    const buffer = patch.source ? this.sampleBuffers.get(patch.source) : undefined
+    const buffer = patch.source ? this.sampleBuffers.get(patch.source) : starterSample(patch)
     const v = sound(
       c,
       backing ? this.backing : this.dry,

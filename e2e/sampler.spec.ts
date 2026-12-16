@@ -135,3 +135,22 @@ test('@portable copy a virtual tape recording into a drum kit and pitch it witho
   await btn(p, 'Crank record').click()
   await expect(p.locator('.tape-editor')).not.toContainText('CRANK')
 })
+test('@portable the starter kit is an editable recording even before importing a sound', async ({
+  ready: p,
+}) => {
+  await tab(p, 'Jam')
+  await tool(p, 'Sample')
+  await btn(p, 'Drum · 12 s').click()
+  await p.getByLabel('Destination sound slot').selectOption('0')
+  await btn(p, 'Edit this kit').click()
+  const view = p.locator('.sample-editor')
+  await expect(view).toContainText('Studio kit')
+  await expect(view).toContainText('12.00 s')
+  await expect(view.locator('.sample-bank button')).toHaveCount(24)
+  await view.locator('.sample-bank button').nth(2).click()
+  await expect(view).toContainText('slice 3')
+  await btn(p, 'Reverse').click()
+  await btn(p, 'Hear slice').click()
+  await btn(p, 'Save sound').click()
+  await noOverflow(p, 'starter kit')
+})

@@ -152,6 +152,14 @@ To try the switch with your own music, [put a sketch on virtual Tape](teaching.m
 
 **Tape → Record** shows when to let go of the Record and Play keys. Recording continues until Stop. **Album → Record** shows the trip from Album T1 to Tape and Play, then back to Album T3. Back up the chosen side before using T1 on hardware. See [song rendering and connectivity](https://teenage.engineering/guides/op-1/original/song-rendering-and-connectivity).
 
+## Try a slice before recording anything
+
+In **Jam → Sample**, choose **Drum · 12 s**, then slot 1 and **Edit this kit**. The six Academy sample kits use original synthesized sounds. Each is a single editable recording with 24 starting slices. Slots containing D-Box use oscillators. Choose a sample kit for this exercise.
+
+Select the snare, play it and move the green marker a little to the right. Listen for the click disappearing. Raise pitch by an octave. Turn on **Reverse**. Watch where the moving line starts and how fast it goes. In One shot the slice plays to the end. Gate lets you stop it by lifting the key. Loop keeps it repeating until you let go. Try the same moves on a recorded clack, cough or zipper.
+
+On the virtual instrument, the cursor follows the sample position at the initial playing pitch. A new strike picks up any changes to the markers. Continuous pitch modulation or bends can move the sound ahead of or behind the cursor. The [original drum guide](https://teenage.engineering/guides/op-1/original/drum-mode) describes the encoder controls and copying positions between keys.
+
 ## Hear the difference between drum and synth T2
 
 1. Search the picture browser for **drum envelope**. Tap the speaker. Watch the short blue curve change and listen for the click at the front of the hit.

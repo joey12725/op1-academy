@@ -22,7 +22,7 @@ import { resample44100, samplePatch, patchName } from '../audio/aiff'
 import { decode, wave } from '../audio/files'
 import { objects, foley, splitSample } from '../audio/crate'
 import { machine, useMachine } from '../instrument/machine'
-import type { Slice } from '../instrument/patches'
+import type { Slice, Patch } from '../instrument/patches'
 import { clamp, LOW, keyIndex, shortcutKeys, noteName, type Voice } from '../lib/music'
 import { getBook, useBook } from '../lib/progress'
 import { useUI, ui, panel, showRecipe, notify, navigate } from '../lib/ui'
@@ -132,6 +132,10 @@ function SampleEditor({ buf }: { buf: AudioBuffer }) {
       <div className="between wrap">
         <div>
           <h3>{p.name}</h3>
+          <div className="micro">
+            {p.source ? 'Your sample' : 'Academy sample'} · {drum ? 'Drum' : 'Synth'} slot{' '}
+            {m.settings.slot[m.kind] + 1}
+          </div>
           <div className="micro">
             {buf.duration.toFixed(2)} s ·{' '}
             {drum
@@ -364,6 +368,7 @@ export function Sampler() {
         ? ''
         : getBook().preferences.audioId || 'default',
   )
+  const [editing, editPatch] = useState<Patch>()
   const [slot, setSlot] = useState(m.patch.source ? m.settings.slot[m.kind] : 7)
   const [issue, setIssue] = useState('')
   const [message, setMessage] = useState('')
@@ -566,6 +571,9 @@ export function Sampler() {
     }
   }
   const locked = recording || armed
+  const target = m.settings.bank[kind][slot]
+  const editingThis = m.kind === kind && m.patch === target && (m.patch.source || editing === m.patch)
+  const editable = target.engine === (drum ? 'Drum' : 'Sampler')
   useEffect(() => {
     quietForMusic('sampler', locked || listening)
     return () => quietForMusic('sampler', false)
@@ -897,7 +905,25 @@ export function Sampler() {
           {issue || message}
         </p>
       )}
-      {!crop && buffer && (
+      {!crop && !diskSample && !editingThis && editable && (
+        <div className="tool-inset between wrap">
+          <span className="small">
+            Already in {drum ? 'Drum' : 'Synth'} slot {slot + 1} · {target.name}
+          </span>
+          <button
+            className="chip"
+            disabled={locked || busy}
+            onClick={() => {
+              m.mode(kind)
+              m.chooseSound(slot)
+              editPatch(m.patch)
+            }}
+          >
+            Edit this {drum ? 'kit' : 'sound'}
+          </button>
+        </div>
+      )}
+      {!crop && !diskSample && m.kind === kind && buffer && (m.patch.source || editing === m.patch) && (
         <>
           <SampleEditor buf={buffer} />
           <div className="row wrap">

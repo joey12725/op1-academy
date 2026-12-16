@@ -1,9 +1,9 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { build } from 'vite'
 import { resolve } from 'node:path'
-import type { renderProbes } from './render-sound'
+import type { renderProbes, kitProbes } from './render-sound'
 
-test('render every voice, drum pad, modulation and effect in Chromium', async ({ page }) => {
+async function installProbes(page: Page) {
   const output = await build({
     configFile: false,
     logLevel: 'silent',
@@ -17,6 +17,28 @@ test('render every voice, drum pad, modulation and effect in Chromium', async ({
   const chunk = bundle.output.find((part) => part.type === 'chunk')
   if (!chunk) throw Error('Missing audio probe')
   await page.addScriptTag({ content: chunk.code })
+}
+
+test('@portable make 144 playable slices and locate an impulse in a pitched loop in both directions', async ({
+  page,
+}) => {
+  await installProbes(page)
+  const { kits, offsets, spring } = await page.evaluate(() =>
+    (window as unknown as { probe: { kitProbes: typeof kitProbes } }).probe.kitProbes(),
+  )
+  expect(spring).toBeCloseTo(1.6)
+  expect(kits.length).toBe(6)
+  for (const [same, duration, min, max] of kits) {
+    expect(same).toBeTruthy()
+    expect(duration).toBe(12)
+    expect(min).toBeGreaterThan(0.005)
+    expect(max).toBeLessThan(0.4)
+  }
+  expect(offsets).toHaveLength(6)
+  for (const offset of offsets) expect(offset).toBeLessThan(0.0002)
+})
+test('render every voice, drum pad, modulation and effect in Chromium', async ({ page }) => {
+  await installProbes(page)
   const result = await page.evaluate(() =>
     (window as unknown as { probe: { renderProbes: typeof renderProbes } }).probe.renderProbes(),
   )

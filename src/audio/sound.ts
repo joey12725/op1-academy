@@ -1,5 +1,6 @@
 import { modulateVoice, modulationState } from './modulation'
 import { soundingPatch, routeGroup, midiRows } from './targets'
+import { samplePath, samplePosition } from './readHead'
 import { drumResponse, shapeDrum } from './drumDynamics'
 import { ringString, stringKnobs } from './string'
 import { clamp, keyIndex, midiToHz } from '../lib/music'
@@ -14,6 +15,7 @@ export type Sound = {
   at: number
   note: number
   readonly ends: number
+  position?: (time: number) => number | undefined
   update: (p: Patch) => void
 }
 export function gain(c: Ctx, to: AudioNode, value = 1) {
@@ -31,6 +33,17 @@ export function filter(c: Ctx, to: AudioNode, type: BiquadFilterType, frequency:
   return node
 }
 const buffers = new WeakMap<Ctx, AudioBuffer>()
+/** Repeatable oscillator noise when printing a starter kit. Live synthesis
+ * keeps the normal fresh noise source. */
+export function seedNoise(c: Ctx, seed: number) {
+  const n = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
+  const data = n.getChannelData(0)
+  for (let j = 0; j < data.length; j++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    data[j] = seed / 2147483648 - 1
+  }
+  buffers.set(c, n)
+}
 function noise(c: Ctx) {
   if (!buffers.has(c)) {
     const n = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
@@ -85,6 +98,7 @@ export function sound(
     get ends() {
       return Math.max(...voices.map((v) => v.ends))
     },
+    position: voices[0].position,
     update: (patch) => voices.forEach((v) => v.update(patch)),
     glide: (path, seconds) => voices.forEach((v) => v.glide(path, seconds)),
     slide: (cents, time, seconds) => voices.forEach((v) => v.slide(cents, time, seconds)),
@@ -177,7 +191,7 @@ function oneVoice(
     detunes.push({ param: o.detune, start: 0 })
     sources.push(o)
     if (loop) o.start(t, start)
-    else o.start(t, start, Math.max(0.002, end - start))
+    else o.start(t, start, Math.max(1 / buf.sampleRate, end - start))
     return o
   }
   function burst(
@@ -201,15 +215,18 @@ function oneVoice(
     hit.o.stop(t + tail + 0.01)
   }
   let oneShot = drum
-  if (p.engine === 'Drum' && sample) {
-    const slice = p.slices[idx]
-    const bfr = slice.reverse ? reversed(c, sample) : sample
-    const left = slice.reverse ? 1 - slice.end : slice.start
-    const right = slice.reverse ? 1 - slice.start : slice.end
-    const rate = 2 ** (slice.pitch / 12)
-    buffer(bfr, slice.gain, rate, bus, slice.mode === 2, left * bfr.duration, right * bfr.duration)
-    oneShot = slice.mode === 0
-    timeout = oneShot ? ((right - left) * bfr.duration) / rate + 0.02 : 90
+  const region = sample && (p.engine === 'Drum' || p.engine === 'Sampler') ? samplePath(p, note) : undefined
+  if (region && sample) {
+    const { start, end, gain, speed, loopIn, loopOut } = region
+    const buf = region.reverse ? reversed(c, sample) : sample
+    const loop = loopOut > loopIn
+    const src = buffer(buf, gain, speed, bus, loop, start * buf.duration, end * buf.duration)
+    if (loop) {
+      src.loopStart = loopIn * buf.duration
+      src.loopEnd = loopOut * buf.duration
+    }
+    oneShot = region.oneShot
+    timeout = loop ? 90 : ((end - start) * buf.duration) / speed + 0.02
   } else if (box) {
     const f = 29 * 2 ** (a * 5.5),
       f2 = 29 * 2 ** (x * 5.5)
@@ -488,22 +505,9 @@ function oneVoice(
         low.Q.value = 1 + d * 13
         break
       }
-      case 'Sampler': {
-        if (!sample) {
-          osc('sine', hz, 0.54)
-          break
-        }
-        const buf = x > 0.5 ? reversed(c, sample) : sample
-        const start = (x > 0.5 ? 1 - e : a) * buf.duration,
-          end = (x > 0.5 ? 1 - a : e) * buf.duration
-        const loop = d - b > 0.0001 && (b > 0.001 || d < 0.999)
-        const src = buffer(buf, w, 2 ** ((note - 60) / 12), bus, loop, start, Math.max(start + 0.002, end))
-        if (loop) {
-          src.loopStart = clamp((x > 0.5 ? 1 - d : b) * buf.duration, start, end)
-          src.loopEnd = clamp((x > 0.5 ? 1 - b : d) * buf.duration, src.loopStart, end)
-        }
+      case 'Sampler':
+        osc('sine', hz, 0.54)
         break
-      }
     }
   // Add pitch movement independently of oscillator tuning, live patch
   // edits and the LFO. A bend must not undo a legato interval.
@@ -590,6 +594,10 @@ function oneVoice(
     get ends() {
       return ended
     },
+    position:
+      region && sample
+        ? (time) => (time >= ended ? undefined : samplePosition(region, time - at, sample.duration))
+        : undefined,
     update: (v) => {
       if (v !== owner || type !== v.engine || c.currentTime >= ended) return
       const now = Math.max(at, c.currentTime)

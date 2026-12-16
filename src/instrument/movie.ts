@@ -1,3 +1,4 @@
+import { samplePath } from '../audio/readHead'
 import { fitOctave, pitchOf, registerName } from './register'
 import { tapeScene, type DeckMove } from './deckMovie'
 export { tapeBeat } from './deckMovie'
@@ -717,6 +718,48 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
       : m.kind === 'drum' && name === 'Envelope'
         ? Array.from({ length: 8 }, (_, i) => ({ at: (i * duration) / 8, gate: 0.19 }))
         : undefined
+  const updateDial = (seconds: number) => {
+    const progress = smooth((seconds / duration - 0.09) / (release ? 0.33 : 0.51))
+    if (release) mix.fxOn = seconds < duration / 2
+    const value =
+      adjust && v.trace
+        ? dialValue(v, dial, values, traceAt(v.trace, seconds, duration))
+        : Math.round(from + (goal - from) * progress)
+    m.activeDial = dial
+    for (let j = 0; j < 4; j++) target[j] = j === dial ? value : values[j]
+    if (name === 'Drum') {
+      m.slice.start = clamp(target[1] / 100, 0, 0.98)
+      m.slice.end = clamp(target[2] / 100, m.slice.start + 0.01, 1)
+      if (m.shift) {
+        m.slice.reverse = target[0] > 49
+        m.slice.gain = target[3] / 66
+      } else {
+        m.slice.mode = clamp(target[3], 0, 2)
+        m.slice.pitch = Math.round((target[0] - 50) * 0.48)
+      }
+    }
+    if (name === 'Sampler') {
+      if (m.shift) {
+        p.alt[0] = target[0]
+        p.alt[3] = target[3]
+        p.params = [8, clamp(target[1], 8, 88), clamp(target[2], 8, 88), 88]
+      }
+      const a = p.params
+      a[3] = Math.max(0.1, a[3])
+      a[0] = clamp(a[0], 0, a[3] - 0.1)
+      a[1] = clamp(a[1], a[0], a[3])
+      a[2] = clamp(a[2], a[1], a[3])
+    }
+
+    return value
+  }
+  const readings =
+    name === 'Drum' || name === 'Sampler'
+      ? (strikes ?? [0, 1.6, 3.2].map((at) => ({ at, gate: 1.02 }))).map((hit) => {
+          updateDial(hit.at)
+          return { ...hit, path: samplePath(p, m.current) }
+        })
+      : undefined
   return {
     title: name,
     duration,
@@ -726,36 +769,10 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     startValue: adjust ? from : undefined,
     strikes,
     sample(seconds) {
-      const progress = smooth((seconds / duration - 0.09) / (release ? 0.33 : 0.51))
-      if (release) mix.fxOn = seconds < duration / 2
-      const value =
-        adjust && v.trace
-          ? dialValue(v, dial, values, traceAt(v.trace, seconds, duration))
-          : Math.round(from + (goal - from) * progress)
-      m.activeDial = dial
-      for (let j = 0; j < 4; j++) target[j] = j === dial ? value : values[j]
-      if (name === 'Drum') {
-        m.slice.start = clamp(target[1] / 100, 0, 0.98)
-        m.slice.end = clamp(target[2] / 100, m.slice.start + 0.01, 1)
-        if (m.shift) {
-          m.slice.reverse = target[0] > 49
-          m.slice.gain = target[3] / 66
-        } else {
-          m.slice.mode = clamp(target[3], 0, 2)
-          m.slice.pitch = Math.round((target[0] - 50) * 0.48)
-        }
-      }
-      if (name === 'Sampler') {
-        if (m.shift) {
-          p.alt[0] = target[0]
-          p.alt[3] = target[3]
-          p.params = [8, clamp(target[1], 8, 88), clamp(target[2], 8, 88), 88]
-        }
-        const a = p.params
-        a[3] = Math.max(0.1, a[3])
-        a[0] = clamp(a[0], 0, a[3] - 0.1)
-        a[1] = clamp(a[1], a[0], a[3])
-        a[2] = clamp(a[2], a[1], a[3])
+      const value = updateDial(seconds)
+      if (readings) {
+        const last = readings.findLast((note) => note.at <= seconds)
+        m.sampleRead = last ? { ...last, elapsed: seconds - last.at } : undefined
       }
       if (m.tab === 3 && m.page === m.kind) {
         if (p.lfo === 'MIDI') target.forEach((v, i) => setMidiPosition(p, i, v))
