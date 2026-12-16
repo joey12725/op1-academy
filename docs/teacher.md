@@ -1,0 +1,45 @@
+# Teach with sound
+
+The lessons, instruments, games, timing feedback and recording tools run locally. Choose a provider only when you want a conversation. The teacher speaks between takes. You can ask for another example, slow it down and try it on the instrument.
+
+## Choose a connection
+
+| Setting | What it can do |
+| --- | --- |
+| No account | All non-chat teaching tools, including guided demos, ear training, timing feedback and local playback |
+| OpenAI-compatible API | Text and MIDI context. With a capable model and endpoint, raw music audio and optional camera stills. Dictation uses a separate endpoint. |
+| Sign in with ChatGPT | Eligible text coaching, exercises and note-event feedback through a ChatGPT plan or credits. Music input, video and dictation are disabled on this route. |
+| ElevenLabs | Optional speech output for teacher responses. Separate credentials and billing. |
+
+In **Settings → OpenAI-compatible API**, enter the versioned base URL from your provider, such as `https://api.openai.com/v1`, and its API key. Pick the model exposed by that provider. Academy defaults to `gpt-6.3-astra`. Use a provider you trust with the material you choose to send. The local server allows HTTPS endpoints and local HTTP development endpoints.
+
+The service expects the [Responses API](https://developers.openai.com/api/docs/guides/audio-understanding) at `POST /responses`. A service that only implements Chat Completions will need a compatible adapter. Enable native music listening only if the provider accepts `input_audio` with WAV data URLs. For pictures it must also accept `input_image`. Availability can differ even when two endpoints advertise the same model.
+
+For **Sign in with ChatGPT**, choose **Continue with ChatGPT**. The flow opens OpenAI's own authorization page, uses a loopback return address and checks the account before saving it. Complete the flow in the same browser. No ChatGPT password belongs in Academy. Eligibility and model access depend on your account and the [sign-in preview limits](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). You can switch back to the API, renew access or sign out from Settings.
+
+## Ask a musical question
+
+Try *“I like the first four bars. Where could I take something out so the next section hits harder?”* The coach can offer a playable phrase, practice round, tempo change, instrument walkthrough or a beat change you can audition. You choose whether to run it.
+
+- **Recent keys** includes selected pitches and approximate timing from your input. MIDI carries no recorded sound.
+- **Record an OP-1 sample** lets you select an instrument input, microphone or the virtual OP-1. Use the plus button to import an audio file or open a saved take. Listen locally, choose an excerpt and press Send when ready.
+- **Record a camera clip** lets you see the framing before recording. Use **Check my hands** for a guided pass with a count-in. Point the camera at the keys and keep other people and identifying details out of frame.
+- **Compare two takes** in My takes, listen blind and choose a version. Select **Ask Astra to compare**, adjust the start of each excerpt and review the combined audio before sending. The comparison request omits the take names, your choice and prior messages. Include any detail you want to discuss in the question.
+
+Audio reviews send a mono 24 kHz WAV of up to two minutes. The original stays local. A comparison includes one second of silence between the two excerpts. Camera review sends the selected time-stamped JPEGs with the sound, up to ten frames. Slow down the local video and use **Focus on this movement** for a short burst around a finger change. Uncheck frames to share only the audio and note context. There is no continuous video upload. A hand can obscure a key, so treat posture suggestions as tentative.
+
+## Dictation and spoken replies
+
+Select a **Spoken questions** microphone in Connect OP-1. Enable dictation for the API connection. When you stop dictating, the speech recording goes to `POST /audio/transcriptions`. The default transcription model is `gpt-4o-transcribe`. Optional cleanup sends the transcript through the Responses endpoint. `gpt-6-luna-fast-low` is a custom profile name that can be replaced or disabled. If cleanup fails, the original transcript is kept. Edit it before sending your question. Music takes bypass speech recognition.
+
+For spoken replies, add an ElevenLabs key in Settings. Brian is the default male voice. You can change the voice ID. Academy requests `eleven_v4_turbo` with a [tone tag](https://elevenlabs.io/docs/help-center/product/core-capabilities/text-to-speech/how-do-audio-tags-work-with-eleven-v3-and-v4) such as `[gently]` or `[encouraging]`. Automatic speech is optional. The reply text and direction go to ElevenLabs, so details repeated in a reply may reach that service. No live voice connection is required.
+
+## Where information goes
+
+- Browser storage holds local progress, preferences, patches, takes, marks, conversations and working material. A video replay is temporary. Saving the take retains the audio and events. Export a backup before clearing site data.
+- The Node service keeps provider keys in `~/.config/op1-academy/providers.json` and account grants in `registrations.json` in the same directory. On Windows, `~` means the current user's home. Files are unencrypted, written with owner-only permissions where supported. The forms show whether a key exists without returning its value. Use Settings to clear keys and sign out. Check remote revocation in your provider account.
+- A regular teacher request can include your question, eight recent messages, current lesson or Jam state, timing, next goal, relevant keeper notes, selected take metadata and matching reference material. Audio and frames require an explicit send. Requests ask the Responses API to disable storage. Your provider sets its own access, retention, quota and billing policies.
+- The library contacts YouTube when you load a player or open a link. Local guide downloads go directly to teenage engineering. No analytics or hosted Academy account is required.
+- The service binds to `127.0.0.1` and checks Host and web origins. It trusts local programs and users with access to the port. Run on a trusted computer. Do not expose the port through a public tunnel, shared proxy or remote development service. Avoid sharing configuration files, backups, traces or logs containing personal music.
+
+To isolate an installation, set `OP1_ACADEMY_HOME` for the service and `OP1_ACADEMY_GUIDE` for the reference cache. Changing `PORT` also changes the browser's storage origin. Keep secrets outside the source tree and rotate a key if it was ever shared.

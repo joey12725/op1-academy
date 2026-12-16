@@ -1,0 +1,1034 @@
+@media (min-width: 981px) {
+  .device-wrap {
+    aspect-ratio: 2.66;
+  }
+  .practice-controls {
+    padding-block: 18px 21px;
+  }
+  .transport-row {
+    margin-top: 18px;
+  }
+  .lane-inner {
+    height: 99px;
+  }
+  .stages {
+    margin-block: 19px;
+  }
+  .coach {
+    height: clamp(580px, calc(100vh - 145px), calc(539px + min(36.5vw, 530px)));
+  }
+}
+@media (min-width: 981px) and (max-height: 920px) {
+  .header-inner {
+    min-height: 68px;
+  }
+  .workspace {
+    padding-top: 23px;
+  }
+  .coach {
+    height: calc(100vh - 117px);
+  }
+  .stages {
+    margin: 16px 0;
+  }
+  .title-row h1 {
+    font-size: 35px;
+  }
+  .instrument-tools {
+    padding: 13px 16px 0;
+  }
+  .scene-info {
+    height: 28px;
+    padding: 0 18px 12px;
+  }
+  .practice-controls {
+    padding: 16px 22px 18px;
+  }
+  .lane-head {
+    margin-bottom: 12px;
+  }
+  .transport-row {
+    margin-top: 15px;
+  }
+  .lane-inner {
+    height: 91px;
+  }
+  .device-wrap {
+    max-height: 36.7vh;
+  }
+  .coach-head {
+    padding: 18px 20px;
+  }
+}
+@media (min-width: 981px) and (max-height: 815px) {
+  .workspace {
+    padding-top: 18px;
+  }
+  .header-inner {
+    min-height: 62px;
+  }
+  .title-row {
+    margin-top: 3px;
+  }
+  .title-row h1 {
+    font-size: 31px;
+  }
+  .stages {
+    margin: 12px 0 14px;
+  }
+  .coach {
+    height: calc(100vh - 99px);
+  }
+  .coach-body {
+    padding: 18px;
+  }
+  .coach-head {
+    padding: 13px 18px;
+  }
+  .sound-grid {
+    margin-block: 13px;
+  }
+  .sound-card svg {
+    height: 60px;
+  }
+  .sound-card {
+    padding: 9px 9px 12px;
+  }
+  .instrument-tools {
+    padding: 11px 14px 0;
+  }
+  .scene-info {
+    height: 24px;
+    padding: 0 16px 8px;
+  }
+  .practice-controls {
+    padding: 12px 19px 14px;
+  }
+  .transport-row {
+    margin-top: 12px;
+  }
+  .lane-head {
+    margin-bottom: 9px;
+  }
+  .lane-inner {
+    height: 78px;
+  }
+  .note-tile {
+    height: 34px;
+  }
+  .lane .column > span {
+    margin-top: 10px;
+  }
+  .btn {
+    min-height: 42px;
+  }
+  .composer {
+    padding: 10px 15px 14px;
+  }
+  .composer > * + * {
+    margin-top: 9px;
+  }
+  .device-wrap {
+    max-height: 35.8vh;
+  }
+}
+@media (max-width: 1240px) {
+  :root {
+    --gutter: 2.9vw;
+  }
+  .header-inner {
+    gap: 13px;
+  }
+  .brand {
+    font-size: 22px;
+    gap: 9px;
+  }
+  .brand-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .app-header nav {
+    gap: 2px;
+  }
+  .app-header nav > button {
+    font-size: 14px;
+    padding: 0 12px;
+    gap: 6px;
+  }
+  .connections {
+    gap: 8px;
+  }
+  .workspace {
+    gap: 20px;
+    grid-template-columns: minmax(0, 1fr) 330px;
+  }
+  .coach-body {
+    padding-inline: 19px;
+  }
+  .coach-head {
+    padding-inline: 18px;
+  }
+  .composer {
+    padding-inline: 14px;
+  }
+  .stages {
+    gap: 8px;
+  }
+  .stages button {
+    font-size: 13px;
+    gap: 7px;
+  }
+  .stages button span {
+    height: 23px;
+    width: 23px;
+  }
+  .btn {
+    font-size: 14px;
+    padding-inline: 15px;
+  }
+  .project-picker {
+    gap: 12px;
+  }
+  .project-picker button > span {
+    padding: 11px 12px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 1080px) {
+  :root {
+    --gutter: 2.2vw;
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) 312px;
+    gap: 16px;
+  }
+  .connect {
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  .app-header nav button {
+    padding: 0 10px;
+  }
+  .coach-shortcuts .chip {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .coach-body p.lead {
+    font-size: 16px;
+  }
+  .coach-body p {
+    font-size: 15px;
+  }
+  .practice-controls {
+    padding-inline: 16px;
+  }
+  .main-buttons {
+    gap: 7px;
+  }
+  .stages {
+    gap: 6px;
+  }
+  .stages button:not(:last-child):after {
+    min-width: 4px;
+    margin-left: 0;
+  }
+  .stages button {
+    gap: 5px;
+    font-size: 12.5px;
+  }
+  .lane-head .badge {
+    font-size: 11px;
+  }
+  .course-layout {
+    grid-template-columns: minmax(0, 1fr) 290px;
+    gap: 16px;
+  }
+}
+@media (max-width: 980px) {
+  :root {
+    --gutter: 4vw;
+  }
+  .header-inner {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px;
+    padding: 12px 0 9px;
+  }
+  .header-inner .brand {
+    justify-self: start;
+  }
+  .header-inner .connections {
+    justify-self: end;
+    grid-area: 1/2;
+  }
+  .app-header nav {
+    grid-area: 2/1/3/-1;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .app-header nav > button {
+    height: 36px;
+    flex: auto;
+  }
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 19px;
+    max-width: 825px;
+    padding-top: 23px;
+  }
+  .title-row h1 {
+    font-size: 35px;
+  }
+  .coach {
+    position: static;
+    height: auto;
+    max-height: none;
+    display: grid;
+    grid-template-columns: 1fr minmax(300px, 42%);
+    grid-template-rows: auto auto;
+    align-items: start;
+  }
+  .coach-head {
+    grid-column: 1/-1;
+    padding: 14px 18px;
+  }
+  .coach-body {
+    padding: 20px;
+    max-height: 470px;
+    min-height: auto;
+  }
+  .composer {
+    padding: 20px 16px 16px 0;
+    align-self: end;
+  }
+  .sound-grid {
+    max-width: 370px;
+  }
+  .coach-shortcuts .chip {
+    padding-inline: 10px;
+  }
+  .stages {
+    gap: 10px;
+    margin: 16px 0;
+  }
+  .stages button {
+    font-size: 14px;
+    gap: 8px;
+  }
+  .practice-controls {
+    padding: 17px 20px 20px;
+  }
+  .course-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .project-picker .art {
+    height: 83px;
+  }
+  .project-picker button > span {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+  .project-picker small {
+    font-size: 10px;
+  }
+  .library-page,
+  .page {
+    padding-top: 26px;
+  }
+  .recipe-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .clip-entry {
+    gap: 5px;
+    padding: 15px;
+  }
+  .clip-symbol {
+    width: 42px;
+    height: 42px;
+  }
+}
+@media (max-width: 695px) {
+  :root {
+    --gutter: 3.7vw;
+  }
+  .header-inner {
+    gap: 10px;
+    padding: 10px 0 8px;
+  }
+  .brand {
+    font-size: 20px;
+  }
+  .brand-icon {
+    width: 28px;
+    height: 28px;
+  }
+  .app-header nav {
+    gap: 2px;
+  }
+  .app-header nav > button {
+    font-size: 12px;
+    padding: 0 8px;
+    gap: 5px;
+    height: 34px;
+  }
+  .app-header nav svg {
+    width: 15px;
+    height: 15px;
+  }
+  .settings-btn {
+    width: 32px;
+  }
+  .connect {
+    height: 33px;
+    padding: 0 10px;
+    font-size: 12px;
+    gap: 5px;
+    border-radius: 10px;
+  }
+  .connect svg {
+    width: 15px;
+    height: 15px;
+  }
+  .workspace {
+    padding: 20px 0 30px;
+  }
+  .title-row h1 {
+    font-size: 30px;
+  }
+  .title-row h1 > button {
+    gap: 5px;
+  }
+  .title-row h1 > button svg {
+    width: 18px;
+  }
+  .session-time button {
+    font-size: 13px;
+    gap: 5px;
+    padding: 7px 10px;
+  }
+  .stages {
+    gap: 6px;
+    margin: 16px 0;
+  }
+  .stages button {
+    font-size: 11.5px;
+    gap: 5px;
+  }
+  .stages button span {
+    width: 19px;
+    height: 19px;
+    font-size: 10px;
+  }
+  .coach {
+    display: flex;
+  }
+  .coach-head,
+  .coach-body,
+  .composer {
+    width: 100%;
+  }
+  .coach-body {
+    padding: 17px 19px 6px;
+  }
+  .composer {
+    padding: 15px;
+  }
+  .coach-body p,
+  .coach-body p.lead {
+    font-size: 16px;
+  }
+  .sound-grid {
+    grid-template-columns: 1fr 1fr;
+    max-width: none;
+    margin: 14px 0;
+  }
+  .sound-card {
+    flex-direction: row;
+    padding: 7px;
+    gap: 6px;
+  }
+  .sound-card svg {
+    width: 55px;
+    height: 50px;
+  }
+  .coach-shortcuts .chip {
+    font-size: 13px;
+  }
+  .practice-controls {
+    padding: 13px 14px 15px;
+  }
+  .lane-head {
+    gap: 6px;
+    margin-bottom: 11px;
+  }
+  .lane-head .row {
+    gap: 5px;
+  }
+  .lane-head h3 {
+    font-size: 16px;
+  }
+  .lane-head .control-icons {
+    gap: 2px;
+  }
+  .lane-head .control-icons .icon {
+    width: 32px;
+  }
+  .tempo {
+    height: 33px;
+    border-radius: 10px;
+  }
+  .tempo button {
+    width: 26px;
+  }
+  .tempo input[type='number'] {
+    font-size: 14px;
+  }
+  .tempo label {
+    font-size: 10px;
+    gap: 1px;
+  }
+  .lane-inner {
+    height: 85px;
+    margin: 0 4px;
+  }
+  .note-tile {
+    font-size: 12px;
+    height: 32px;
+    border-radius: 8px;
+    margin-inline: 3px;
+    width: calc(var(--size) - 6px) !important;
+  }
+  .dense .note-tile {
+    font-size: 9px;
+    width: calc(var(--size) - 1.5px) !important;
+  }
+  .transport-row {
+    margin-top: 14px;
+    gap: 8px;
+  }
+  .transport-row > .next {
+    font-size: 13px;
+    margin-left: auto;
+  }
+  .main-buttons .btn {
+    min-height: 40px;
+    font-size: 13px;
+    padding: 0 12px;
+    gap: 6px;
+  }
+  .lesson-links {
+    gap: 12px;
+    margin-top: 13px;
+  }
+  .lesson-links button {
+    font-size: 12px;
+  }
+  .frost {
+    height: 30px;
+    font-size: 12px;
+  }
+  .frost.icon {
+    width: 30px;
+  }
+  .frost svg {
+    width: 14px;
+    height: 14px;
+  }
+  .project-picker {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 13px;
+    margin: 20px 0;
+  }
+  .video-list,
+  .recipe-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card,
+  .take-preview {
+    border-radius: 17px;
+    padding: 17px;
+  }
+  .lesson-item {
+    padding: 14px;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .lesson-index {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    font-size: 12px;
+  }
+  .lesson-item .duration {
+    display: none;
+  }
+  .lesson-details strong {
+    font-size: 16px;
+  }
+  .your-note {
+    margin-left: 62px;
+  }
+  .segmented button {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .page-head {
+    gap: 13px;
+  }
+  .page-head .search {
+    flex: 1 1 240px;
+  }
+  .search {
+    flex: 1 1 165px;
+    min-width: 0;
+  }
+  .search-row {
+    flex-wrap: wrap;
+  }
+  .dialog-surface > header {
+    padding: 15px 17px;
+  }
+  .modal-inside {
+    padding: 17px 17px 20px;
+  }
+  .video-card .poster {
+    gap: 12px;
+    padding: 15px;
+  }
+  .poster h2 {
+    font-size: 19px;
+  }
+  .poster small {
+    font-size: 11px;
+  }
+  .saved-take {
+    padding: 12px;
+  }
+}
+@media (max-width: 515px) {
+  .app-header nav > button {
+    flex-direction: column;
+    gap: 3px;
+    height: 47px;
+    font-size: 11.5px;
+    padding: 3px 4px;
+  }
+  .app-header nav svg {
+    width: 17px;
+    height: 17px;
+  }
+  .stages {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+  }
+  .stages button {
+    position: relative;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 11px;
+  }
+  .stages button:not(:last-child):after {
+    position: absolute;
+    width: calc(100% - 34px);
+    top: 10px;
+    left: calc(50% + 17px);
+    height: 1px;
+  }
+  .stages button span {
+    width: 21px;
+    height: 21px;
+  }
+  .title-row h1 {
+    font-size: 27px;
+  }
+  .eyebrow {
+    font-size: 10.5px;
+  }
+  .session-time {
+    flex-shrink: 0;
+  }
+  .session-time button {
+    padding: 6px 8px;
+  }
+  .session-time svg {
+    width: 14px;
+    height: 14px;
+  }
+  .brand {
+    font-size: 18.5px;
+    gap: 7px;
+  }
+  .brand-icon {
+    width: 26px;
+    height: 26px;
+  }
+  .connections {
+    gap: 4px;
+  }
+  .connect {
+    font-size: 11px;
+    padding-inline: 8px;
+  }
+  .workspace {
+    padding-top: 15px;
+    gap: 14px;
+  }
+  .lane-head .badge {
+    display: none;
+  }
+  .lane-head h3 {
+    font-size: 15px;
+  }
+  .lane-head .control-icons .icon {
+    width: 29px;
+  }
+  .control-icons .icon svg {
+    width: 16px;
+    height: 16px;
+  }
+  .tempo button {
+    width: 23px;
+  }
+  .transport-row {
+    gap: 6px;
+  }
+  .main-buttons {
+    width: 100%;
+  }
+  .main-buttons .btn {
+    flex: 1;
+  }
+  .transport-row .text-link.next {
+    width: 100%;
+    justify-content: center;
+    padding: 8px 0 0;
+    border-radius: 0;
+  }
+  .lesson-links {
+    margin-inline: 0;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .lesson-links button {
+    gap: 3px;
+    font-size: 11.5px;
+    white-space: normal;
+    text-align: left;
+  }
+  .stages .active {
+    color: #b44217;
+  }
+  .practice-board,
+  .coach,
+  .instrument {
+    border-radius: 17px;
+  }
+  .note-tile {
+    font-size: 11px;
+    margin: 0 1px;
+    width: calc(var(--size) - 3px) !important;
+  }
+  .lesson-main .segmented button,
+  .page .segmented button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .page > .segmented button svg {
+    display: none;
+  }
+  .clip-entry {
+    gap: 0;
+  }
+  .take-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .expand-take {
+    gap: 8px;
+  }
+  .saved-take .row {
+    gap: 2px;
+  }
+  .saved-take .icon {
+    width: 31px;
+  }
+  .modal-inside .btn {
+    white-space: normal;
+  }
+}
+@media (max-width: 370px) {
+  .brand {
+    font-size: 16px;
+  }
+  .connect svg,
+  .settings-btn ~ svg {
+    display: none;
+  }
+  .sound-card svg {
+    width: 39px;
+  }
+  .main-buttons .btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .lane-head .control-icons .icon {
+    width: 26px;
+  }
+  .tempo label span {
+    display: none;
+  }
+  .title-row h1 {
+    font-size: 24px;
+  }
+  .lesson-main .segmented button,
+  .page .segmented button {
+    padding-inline: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.reduced-motion * {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+.device-wrap {
+  width: 100%;
+}
+.hand-control {
+  display: flex;
+  align-items: center;
+  position: relative;
+  pointer-events: auto;
+}
+.hand-control .frost:first-child {
+  border-radius: 10px 0 0 10px;
+  padding-right: 9px;
+}
+.hand-control .hand-options {
+  padding: 0 6px;
+  border-radius: 0 10px 10px 0;
+  border-left: 1px solid #122a4712;
+}
+.hand-control .hand-options.selected {
+  border-left-color: #ffffff3d;
+}
+.hand-control .hand-options svg {
+  width: 14px;
+  height: 14px;
+}
+.hand-menu {
+  position: absolute;
+  left: min(180px, 13%);
+  top: 57px;
+  background: #fffffff7;
+  padding: 15px 17px 16px;
+  border-radius: 16px;
+  z-index: 32;
+  box-shadow:
+    0 12px 50px #0d233429,
+    0 0 1px 1px #152a360c;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 11px;
+  width: 290px;
+  max-width: calc(100% - 25px);
+  max-height: calc(100% - 67px);
+  overflow: auto;
+  backdrop-filter: blur(12px);
+}
+.hand-menu label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 560;
+  font-size: 12px;
+}
+.hand-menu label span {
+  width: 34px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--gray);
+}
+.hand-menu .segmented {
+  padding: 3px;
+  border-radius: 10px;
+}
+.hand-menu .segmented button {
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  flex: auto;
+}
+.hand-menu > .row .segmented {
+  width: 100%;
+}
+.hand-menu input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  width: 90px;
+}
+.hand-menu input[type='checkbox'] {
+  margin: 0 1px 0 0;
+  width: 14px;
+  height: 14px;
+}
+.tone-row {
+  display: flex;
+  justify-content: space-between;
+}
+.tone-row button {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #00000010;
+}
+.tone-row button[aria-pressed='true'] {
+  outline: 2px solid #252729;
+  outline-offset: 2px;
+}
+@container (max-width:490px) {
+  .hand-menu {
+    top: 45px;
+    left: 12px;
+    max-height: calc(100% - 55px);
+  }
+  .frost {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .hand-control .frost:first-child {
+    padding-right: 6px;
+  }
+  .hand-control .hand-options {
+    padding: 0 3px;
+  }
+  .frost.icon {
+    width: 27px;
+  }
+}
+@container (max-width:380px) {
+  .tools-left > .frost svg,
+  .hand-control .frost:first-child svg {
+    display: none;
+  }
+  .instrument-tools {
+    padding-inline: 9px;
+  }
+  .frost {
+    padding-inline: 7px;
+  }
+}
+.with-hands:not(.fullscreen) .device-wrap {
+  aspect-ratio: 2.08;
+  max-height: 53vh;
+}
+.with-hands:not(.fullscreen) .scene-info {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  justify-content: flex-end;
+  padding: 0 14px 10px;
+}
+.with-hands .scene-info .mini-link,
+.with-hands .scene-info span {
+  background: #edf6ffe6;
+  backdrop-filter: blur(5px);
+  padding: 3px 9px;
+  border-radius: 9px;
+}
+.with-hands .scene-info span {
+  max-width: 65%;
+}
+.screen-mode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.scene-info .screen-mode .mini-link:first-child {
+  position: static;
+}
+.scene-info .screen-mode .mini-link {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #fafcffdf;
+  border-radius: 9px;
+  padding: 3px 6px;
+  font-size: 11px;
+}
+.scene-info .screen-mode .mini-link[aria-pressed='true'] {
+  color: #1458a4;
+}
+.scene-info .screen-mode svg {
+  width: 13px;
+  height: 13px;
+}
+@container (max-width:470px) {
+  .scene-info:has(.screen-mode) {
+    justify-content: flex-end;
+  }
+}
+.guide-strip {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  background: #fff;
+  color: var(--ink);
+  padding: 14px 18px;
+  font-size: 14px;
+  line-height: 1.45;
+  border-top: 1px solid var(--line);
+  position: relative;
+  z-index: 3;
+}
+.guide-strip strong {
+  font-weight: 720;
+}
+.guide-strip p {
+  margin: 0;
+}
+.guide-strip .text-link {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.guide-strip .between {
+  gap: 9px;
+}
+.fullscreen .guide-strip {
+  display: flex;
+  padding-inline: max(26px, 15vw);
+}
+@media (max-width: 980px) {
+  .guide-strip,
+  .fullscreen .guide-strip {
+    display: flex;
+    padding: 14px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .fullscreen .guide-strip {
+    font-size: 12px;
+    gap: 4px;
+    padding: 6px 22px;
+  }
+  .fullscreen .guide-strip > .between:first-child {
+    display: none;
+  }
+  .fullscreen:has(.guide-strip) {
+    overflow: auto;
+  }
+}

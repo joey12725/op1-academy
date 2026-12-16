@@ -1,0 +1,25 @@
+# Credits and third-party materials
+
+OP1 Academy is an independent educational project. The [MIT license](LICENSE) applies to the original software, lesson text, teaching examples, illustrations and scripts here. These exceptions and acknowledgments apply to the rest.
+
+## Hand meshes
+
+The two GLB files in [public/hands](public/hands) use the adult female and male meshes in [Blender Studio Human Base Meshes](https://www.blender.org/download/demo-files/#assets), [bundle 1.4.1](https://mirror.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They include only a hand and part of the forearm. Academy adds a skeleton, joint landmarks, skin weights, vertex shading data and a procedural pose solver. The bundled GLBs are also released under CC0. See [the preparation script](scripts/prepare-hands.py).
+
+## Names, hardware and sign-in
+
+OP-1 is a product of teenage engineering. Product and service names and trademarks belong to their respective owners. This project is unaffiliated with teenage engineering, OpenAI, ElevenLabs and the featured educators. Its model, sounds, graphics and control logic are independent interpretations. It contains no OP-1 firmware, factory samples, extracted screen assets or emulated ROM.
+
+[The ChatGPT logo](public/chatgpt-logo-white.svg) is [OpenAI's sign-in asset](https://developers.openai.com/assets/siwc/sign-in-buttons/chatgpt-logo-white.svg). It is used solely for the sign-in control and is excluded from the MIT grant. Follow [OpenAI's sign-in UI guidance](https://developers.openai.com/siwc/token-sharing-open-source/ui) and [brand guidelines](https://openai.com/brand/) when redistributing or modifying that control.
+
+## Lessons and reference materials
+
+The [original OP-1 guide](https://teenage.engineering/guides/op-1/original) and related downloads remain with teenage engineering. Academy links to the originals. The optional guide command downloads personal reference copies from the publisher to the user's own cache. Those copies are outside the repository.
+
+Linked videos, creator transcripts and publications belong to their authors. The optional player is a YouTube embed. No video, audio, book or transcript from those sources is distributed in Academy. Lessons and exercises have been written for this project. See [teaching references](docs/teaching.md).
+
+The experimental AIFF interchange code uses technical format information from [teoperator](https://github.com/schollz/teoperator/tree/master/src/op1) and [op1-drumkit-reader](https://github.com/brentvatne/op1-drumkit-reader), checked against published examples. No external kit is bundled.
+
+## Packages and fonts
+
+The build creates `dist/third-party.txt` with the licenses of installed runtime dependencies, including React, Three.js, Lucide, Zustand and the DM Sans and IBM Plex Mono fonts. The fonts are self-hosted through Fontsource under the SIL Open Font License 1.1. The software versions are recorded in [package-lock.json](package-lock.json). Keep the generated notice with redistributions of the built app.

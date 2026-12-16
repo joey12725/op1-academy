@@ -1,0 +1,84 @@
+<img src="public/icon.svg" alt="" width="58" height="58">
+
+# OP1 Academy
+
+Make music on the **original Teenage Engineering OP-1**, starting with two sounds and a steady beat. Bring a fifteen-second loop, a weird noise from your kitchen, or nothing at all.
+
+OP1 Academy is an open-source music teacher and playable studio that runs on your computer. Use the virtual instrument with a mouse, touch or keyboard, or connect your OP-1 over mini-USB. Lessons, practice, sampling, recording and arranging work without an account or an AI provider.
+
+![OP1 Academy practice view with an interactive OP-1, kick and snare lesson and teacher](docs/images/practice.webp)
+
+## Get started
+
+Install [Node.js](https://nodejs.org/) 22.12 or later and Git. Run these commands in a terminal on Linux, macOS or Windows.
+
+```sh
+git clone https://github.com/joey12725/op1-academy.git
+cd op1-academy
+npm ci
+npm run practice
+```
+
+Open **[127.0.0.1:4317](http://127.0.0.1:4317/)** in a desktop browser. Use Chrome or Edge for Web MIDI. Leave the terminal running while playing. Press Ctrl+C to stop. After the first build, `npm start` opens the same local service.
+
+For a searchable personal copy of the [original instrument guide](https://teenage.engineering/guides/op-1/original), run `npm run guide` in the project folder. The command fetches 19 chapters, the classic manual, quick guide and release page from teenage engineering. It runs separately from setup. Re-run with `npm run guide -- --refresh` to fetch fresh copies.
+
+## What do you have today?
+
+- **Nothing yet.** Tap the kick and snare in the first lesson. Play **Z X Z X** at a walking pace. Try leaving the last hit out. Record both versions and choose the one you want to hear again.
+- **An odd sound.** Choose **I have an odd sound**, record your own sound or try the built-in crate. Turn three different parts of one recording into a drum kit.
+- **A loop that goes nowhere.** Choose **I have a loop** or **Jam → Arrange**. Decide which sound you'll miss. Take it out, bring it back and play a new answer on the return. Try it with a mixed recording, separate parts, virtual Tape or your own instrument.
+- **A question.** In a lesson or Jam, ask the teacher, attach a recording, or demonstrate with recent key presses. Review the material before you send. See [teacher setup and privacy](docs/teacher.md).
+
+## Learn at your own pace
+
+A session suggests **3 minutes to warm up, 4 to follow a phrase, 11 to make something, 2 to compare and keep it**. The clock is a guide. Resume an old idea, skip ahead or just jam. Every lesson is open.
+
+| Project | What you make |
+| --- | --- |
+| Find the groove | A drum part with a deliberate gap, swing and a genre variation |
+| Sample your world | A kit from one object and a playable pitched sound |
+| Give it a bassline | A low part that locks into a kick or follows changing chords |
+| Write a hook | A melody you can sing, an answer and an accompaniment |
+| Build the drop | A breakdown, a bass entry and two different ways back in |
+| Finish a track | A performed arrangement with a beginning, a turn and an ending |
+
+There are 18 core sessions and 36 deeper lessons. **Make an independent piece** takes an idea from ear training through variation, arrangement, a 60–90 second take and reflection. Revisit it under a different constraint. See [how the lessons work](docs/teaching.md).
+
+![Hand study showing suggested finger positions on the playable instrument](docs/images/hands.webp)
+
+## Play and experiment
+
+- **Instrument** — Rotate, zoom or switch to the top view. Toggle **Notes** instantly. The arrow beside **Hands** opens model, size, skin tone, opacity, labels and fingertip options. Study a move at quarter speed, step through a crossing and compare mistakes. Fingering is a suggestion.
+- **Studio** — Explore 11 synth engines, two drum engine types, seven effects, seven LFO types and six sequencers. Record to four virtual Tape tracks, mix, resample, export and compare takes.
+- **Practice** — Work on timing, scales, chords, ear training and 12 groove templates. Find keys without a time limit, then keep playing through misses and silent bars. Watch the prompts fade.
+- **Library** — Search hardware notes, play guided button combinations or try a creator workshop. A YouTube link or Takeout playlist CSV can become a personal practice prompt.
+- **My takes** — Keep and name recordings, compare two takes without seeing their names, and export a backup with your progress. Download favorites before changing browsers, computers or ports.
+
+![Arrange a loop and rehearse a return in the studio](docs/images/shape.webp)
+
+## Connect the instrument or a teacher
+
+[Hardware setup and first recording](docs/hardware.md) covers MIDI, USB audio, levels, latency, note mapping and backing parts. **MIDI and audio are separate.** Connect both if you want the teacher to hear the sound and see which keys you pressed.
+
+[Teacher setup](docs/teacher.md) covers GPT-6.3 Astra through a compatible Responses endpoint, ChatGPT sign-in for eligible text and note feedback, voice questions and tagged ElevenLabs speech. No keys ship with the project. Provider use can cost money.
+
+## Scope and limits
+
+This is a teaching simulator of the original mini-USB model. The 3D body, graphics and synthesis are independently built. Browser audio, effects, controls, sensors, storage and edit behavior can differ from the hardware. Radio examples are synthesized. There is no firmware, factory sound library or actual FM tuner. Back up your physical Tape before editing.
+
+WebGL 2 enables the skinned hands. A playable top view is available without it. Camera feedback uses selected timestamped stills and audio. The app cannot verify finger identity or infer a physical tape state from MIDI. USB transfers, device timing and account eligibility depend on real equipment and providers. See [verification and known differences](docs/testing.md) before relying on a workflow.
+
+## Develop and contribute
+
+```sh
+npm run dev
+npm run check
+npm test
+npx playwright install chromium
+npm run test:e2e
+```
+
+Development uses [127.0.0.1:4318](http://127.0.0.1:4318/), which has separate browser storage. The service is designed for one person on the local computer. Keep it on loopback. Read [testing and contribution notes](docs/testing.md) before sharing logs, patches or fixtures.
+
+[MIT](LICENSE) · [Credits and third-party licenses](THIRD_PARTY_NOTICES.md) · Independent project, unaffiliated with teenage engineering or the AI providers.

@@ -1,0 +1,258 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { generateKeyPair, SignJWT } from 'jose'
+
+const temp = mkdtempSync(join(tmpdir(), 'academy-test-'))
+vi.stubEnv('OP1_ACADEMY_HOME', temp)
+vi.stubEnv('OP1_ACADEMY_GUIDE', temp)
+const { createApp } = await import('../server/index.mjs')
+const { astra, changedConfig, endpoint, getConfig } = await import('../server/local.mjs')
+const { cleanResponse, prompt, readResponse, validateMedia, speak, teach, transcribe } =
+  await import('../server/teacher.mjs')
+const { authorization, validateCallback, verifyIdentity } = await import('../server/session.mjs')
+const { cachedChapter, referenceFor } = await import('../server/guide.mjs')
+const config = {
+  ...getConfig(),
+  baseUrl: 'http://127.0.0.1:51986/v1',
+  apiKey: 'fake-unit-test-token',
+  elevenKey: 'only-in-test',
+}
+const media = 'data:audio/wav;base64,' + 'A'.repeat(100)
+const image = 'data:image/jpeg;base64,/9j/AAAA'
+const example = {
+  question: 'Which count has the sharp sound?',
+  audio: media,
+  frames: [{ url: image, seconds: 0.3 }],
+}
+const server = createApp()
+let url = ''
+beforeAll(async () => {
+  writeFileSync(
+    join(temp, 'sequencers.txt'),
+    '7.3 Endless sequencer\nUse Endless to recall notes.\n7.4 Tombola sequencer\nSet gravity and a rebound.',
+  )
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  url = 'http://127.0.0.1:' + server.address().port
+})
+afterEach(() => vi.unstubAllGlobals())
+afterAll(async () => {
+  await new Promise((resolve) => server.close(resolve))
+  rmSync(temp, { recursive: true, force: true })
+  vi.unstubAllEnvs()
+})
+const request = (path, body, headers = {}) =>
+  fetch(url + '/api/' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'X-Academy': '1', 'Content-Type': 'application/json', ...headers },
+    body: body ? JSON.stringify(body) : undefined,
+    redirect: 'manual',
+  })
+
+describe('Local service', () => {
+  it('accepts loopback HTTP and remote HTTPS without credentials embedded in the URL', () => {
+    expect(endpoint('http://[::1]:8080/v1/')).toBe('http://[::1]:8080/v1')
+    expect(endpoint('https://music.example/v1/')).toBe('https://music.example/v1')
+    for (const url of [
+      'http://remote.example/v1',
+      'https://name:pass@test.example/v1',
+      'https://test.example?key=123',
+      'file:///secret',
+    ])
+      expect(() => endpoint(url)).toThrow()
+  })
+  it('associates the provider key only with its original endpoint', () => {
+    expect(() => changedConfig(config, { baseUrl: 'https://elsewhere.example/v1' })).toThrow(/new key/)
+    expect(changedConfig(config, { clearApi: true })).not.toHaveProperty('apiKey')
+    expect(changedConfig(config, { apiKey: '' }).apiKey).toBe(config.apiKey)
+  })
+  it('limits calls to this browser origin and rejects untyped bodies', async () => {
+    expect((await fetch(url + '/api/status')).status).toBe(403)
+    expect((await request('settings', {}, { Origin: 'https://unrelated.example' })).status).toBe(403)
+    expect((await request('settings', {}, { 'Content-Type': 'text/plain' })).status).toBe(415)
+    const r = await request('status')
+    expect(r.headers.get('cache-control')).toBe('no-store')
+    expect(r.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
+  })
+  it('never returns saved keys, exposes settings files or sends them to a different endpoint', async () => {
+    expect(
+      (
+        await request('settings', {
+          apiKey: config.apiKey,
+          elevenKey: config.elevenKey,
+          baseUrl: config.baseUrl,
+        })
+      ).status,
+    ).toBe(200)
+    const data = await (await request('status')).json()
+    expect(data).toMatchObject({ teacher: true, speech: true, transcription: true, hasKey: true })
+    expect(JSON.stringify(data)).not.toContain(config.apiKey)
+    expect(JSON.stringify(data)).not.toContain(config.elevenKey)
+    if (process.platform !== 'win32')
+      expect(statSync(join(temp, 'providers.json')).mode & 0o777).toBe(0o600)
+    expect((await fetch(url + '/providers.json')).status).toBe(404)
+    expect((await request('settings', { baseUrl: 'https://different.example' })).status).toBe(400)
+    expect((await request('guide/providers')).status).toBe(404)
+  })
+  it('reads search hits only from the local manual manifest', async () => {
+    const r = await request('guide-search?q=tombola')
+    expect(await r.json()).toEqual({ matches: ['sequencers'] })
+    expect((await referenceFor({ question: 'How do I use Tombola?' }))[0].heading).toContain('Tombola')
+    expect(await cachedChapter('../other')).toBeUndefined()
+    expect(await referenceFor({ question: 'How do I make a melody?' })).toEqual([])
+  })
+})
+describe('ChatGPT sign-in', () => {
+  it('uses a bound, expiring PKCE flow', () => {
+    const { url, pending } = authorization(4317)
+    expect(url.origin).toBe('https://auth.openai.com')
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256')
+    expect(url.searchParams.get('resource')).toBe('https://api.openai.com/v1')
+    expect(url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:4317/auth/callback')
+    expect(url.href).not.toContain(pending.verifier)
+    const q = new URLSearchParams({ code: 'example-code', state: pending.state, client_id: 'client-abc' })
+    expect(validateCallback(q, pending, pending.binding)).toMatchObject({ client: 'client-abc' })
+    expect(() => validateCallback(q, pending, 'wrong-cookie')).toThrow()
+    expect(() => validateCallback(q, { ...pending, created: 0 }, pending.binding)).toThrow()
+    q.append('state', pending.state)
+    expect(() => validateCallback(q, pending, pending.binding)).toThrow()
+  })
+  it('validates identity signature, audience, subject, expiration and nonce', async () => {
+    const { publicKey, privateKey } = await generateKeyPair('RS256')
+    const sign = (exp = '2m') =>
+      new SignJWT({ email: 'fake@example.com', nonce: 'right-nonce' })
+        .setProtectedHeader({ alg: 'RS256' })
+        .setIssuedAt()
+        .setIssuer('https://auth.openai.com')
+        .setSubject('learner')
+        .setAudience('abc')
+        .setExpirationTime(exp)
+        .sign(privateKey)
+    const token = await sign()
+    const expected = { client: 'abc', subject: 'learner', nonce: 'right-nonce' }
+    await expect(verifyIdentity(token, expected, publicKey)).resolves.toMatchObject({ subject: 'learner' })
+    for (const patch of [{ client: 'other' }, { subject: 'wrong' }, { nonce: 'incorrect' }])
+      await expect(verifyIdentity(token, { ...expected, ...patch }, publicKey)).rejects.toThrow()
+    await expect(verifyIdentity(await sign('0s'), expected, publicKey)).rejects.toThrow()
+    await expect(
+      verifyIdentity(token, expected, (await generateKeyPair('RS256')).publicKey),
+    ).rejects.toThrow()
+  })
+  it('redirects only the browser that requested the sign-in and consumes a ticket once', async () => {
+    const r = await request('sign-in', {})
+    const { path } = await r.json()
+    expect(path).toMatch(/^\/auth\/go\?ticket=/)
+    const cookie = r.headers.get('set-cookie')
+    expect(cookie).toMatch(/HttpOnly/)
+    const opts = { redirect: 'manual', headers: { cookie: cookie.split(';')[0] } }
+    const authorized = await fetch(url + path, opts)
+    expect(new URL(authorized.headers.get('location')).origin).toBe('https://auth.openai.com')
+    expect((await fetch(url + path, opts)).status).not.toBe(303)
+  })
+})
+describe('Teacher and media', () => {
+  it('sends raw sound and selected camera frames only when attached', () => {
+    const req = validateMedia(example)
+    const body = prompt(req)
+    expect(body.input[0].content.map((x) => x.type)).toEqual([
+      'input_text',
+      'input_audio',
+      'input_text',
+      'input_image',
+    ])
+    expect(body.input[0].content[1].audio_url).toBe(media)
+    expect(prompt(validateMedia({ question: 'What is a drop?' })).input[0].content).toHaveLength(1)
+    expect(() =>
+      validateMedia({ ...example, frames: [{ url: 'https://somewhere.example/face.jpg', seconds: 0 }] }),
+    ).toThrow()
+    expect(() => validateMedia({ ...example, audio: undefined })).toThrow()
+    expect(() => validateMedia({ ...example, audio: 'data:text/plain;base64,QQ==' })).toThrow()
+  })
+  it('keeps unsupported media off plan and text-only connections', async () => {
+    const fake = vi.fn()
+    vi.stubGlobal('fetch', fake)
+    for (const cfg of [
+      { ...config, mode: 'chatgpt' },
+      { ...config, audioCapable: false },
+    ])
+      await expect(teach(example, undefined, cfg)).rejects.toThrow(/audio-capable/i)
+    expect(fake).not.toHaveBeenCalled()
+  })
+  it('validates playable actions, keeping the response if a suggested demo is invalid', () => {
+    const demo = {
+      type: 'demo',
+      label: 'Play',
+      phrase: {
+        kind: 'synth',
+        beats: 4,
+        hits: [
+          { note: 60, beat: 2, length: 1 },
+          { note: 64, beat: 0, length: 0.5 },
+        ],
+      },
+    }
+    const run = (action) =>
+      cleanResponse(
+        JSON.stringify({ reply: 'Try a gap.', action, tone: '[unknown]' }),
+        validateMedia(example),
+      )
+    expect(run(demo).action.phrase.hits[0].note).toBe(64)
+    expect(
+      run({ ...demo, phrase: { ...demo.phrase, hits: [{ note: 100, beat: 0, length: 1 }] } }).action,
+    ).toBeUndefined()
+    expect(run({ type: 'url', label: 'Leave' })).toMatchObject({
+      reply: 'Try a gap.',
+      tone: 'warmly',
+      grounding: 'Audio + 1 hand frames',
+    })
+  })
+  it('requests Astra without provider storage and keeps errors free of response bodies', async () => {
+    const fake = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ output_text: 'Listen to the low hit.' }))
+      .mockResolvedValueOnce(new Response('some sensitive detail', { status: 429 }))
+    vi.stubGlobal('fetch', fake)
+    const result = await teach(example, undefined, config)
+    expect(result.reply).toBe('Listen to the low hit.')
+    expect(fake.mock.calls[0][0]).toBe(config.baseUrl + '/responses')
+    const options = fake.mock.calls[0][1]
+    expect(options.redirect).toBe('error')
+    expect(JSON.parse(options.body)).toMatchObject({ model: astra, store: false })
+    await expect(teach(example, undefined, config)).rejects.toThrow(/usage limit/)
+  })
+  it('requires a complete SSE stream before presenting advice', async () => {
+    const stream = (text) => new Response(text, { headers: { 'content-type': 'text/event-stream' } })
+    const delta = 'data: {"type":"response.output_text.delta","delta":"Hi"}\r\n\r\n'
+    await expect(
+      readResponse(stream(delta + 'data: {"type":"response.completed","response":{}}\n\n')),
+    ).resolves.toBe('Hi')
+    await expect(readResponse(stream(delta))).rejects.toThrow(/early/)
+  })
+  it('keeps spoken questions when optional transcript cleanup is unavailable', async () => {
+    const fake = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ text: 'My OP-1.' }))
+      .mockResolvedValueOnce(new Response('', { status: 404 }))
+    vi.stubGlobal('fetch', fake)
+    const heard = await transcribe(new Blob(['voice'], { type: 'audio/webm' }), true, undefined, config)
+    expect(heard).toEqual({ text: 'My OP-1.', cleaned: false })
+    expect(fake.mock.calls[0][0]).toBe(config.baseUrl + '/audio/transcriptions')
+    expect(JSON.parse(fake.mock.calls[1][1].body).model).toBe(config.cleanupModel)
+  })
+  it('uses the configured ElevenLabs voice and one approved tone tag', async () => {
+    const fake = vi
+      .fn()
+      .mockResolvedValue(new Response('mp3', { headers: { 'Content-Type': 'audio/mpeg' } }))
+    vi.stubGlobal('fetch', fake)
+    await speak({ text: '[extra] OP-1', tone: 'curious' }, undefined, config)
+    expect(fake.mock.calls[0][0]).toContain(config.voiceId)
+    expect(JSON.parse(fake.mock.calls[0][1].body)).toMatchObject({
+      model_id: 'eleven_v4_turbo',
+      text: '[curious]  O P one',
+    })
+  })
+})

@@ -1,0 +1,24 @@
+import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/dm-sans'
+import '@fontsource/ibm-plex-mono/500.css'
+import './styles.css'
+import './components/studio.css'
+import './components/collections.css'
+import './components/responsive.css'
+import './studio/labs.css'
+import { App } from './App'
+import { restoreTakes } from './lib/progress'
+import { notify } from './lib/ui'
+
+window.addEventListener('journal-write-failed', () =>
+  notify('This browser could not save your lesson progress. Check site storage and export your work.'),
+)
+async function start() {
+  try {
+    await restoreTakes()
+  } catch {
+    notify('This browser could not open your take library. Download new recordings before closing.')
+  }
+  createRoot(document.getElementById('root')!).render(<App />)
+}
+void start()

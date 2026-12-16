@@ -1,0 +1,678 @@
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import {
+  Box,
+  Hand,
+  Music2,
+  ChevronDown,
+  Maximize,
+  Minimize,
+  RotateCcw,
+  Scan,
+  ZoomIn,
+  ZoomOut,
+  Keyboard,
+  BookOpen,
+  EyeOff,
+} from 'lucide-react'
+import { machine as m } from './machine'
+import {
+  whites,
+  clamp,
+  keyIndex,
+  colorFor,
+  shortLabel,
+  label,
+  shortcutKeys,
+  LOW,
+  type Hit,
+  type Phrase,
+} from '../lib/music'
+import { panel, useUI, ui } from '../lib/ui'
+import { useVisual, visual } from './preferences'
+import { HandStudy, type Freeze } from './HandStudy'
+import { HandMenu } from './HandMenu'
+import { noteName, mod } from '../lib/music'
+import { byId, parts, type KeyMark } from './layout'
+import { recipes, type Move } from '../course/recipes'
+import { demonstrate, liveHands } from './demonstration'
+import { gestures, type Gesture } from './fingering'
+import type { Model, SceneState } from './model'
+import { playableHands } from '../lib/handPlan'
+import { flatModel } from './flat'
+
+export type Guidance = {
+  phrase?: Phrase
+  original?: Phrase
+  beat?: number
+  playing?: boolean
+  targets?: Hit[]
+  mistake?: boolean
+  hide?: boolean
+  onlyFirst?: boolean
+  move?: Move
+  useOwnScreen?: boolean
+  began?: number
+  still?: boolean
+  allLabels?: boolean
+  keys?: boolean
+}
+type Props = {
+  guide?: Guidance
+  hands?: boolean
+  onHands?: (v: boolean) => void
+  onHelp?: () => void
+  children?: React.ReactNode
+  title?: string
+  compact?: boolean
+}
+const baseView = { pitch: 0.36, yaw: 0, zoom: 1 }
+
+export function sceneState(g: Guidance, hands: boolean, t: number, camera: typeof baseView): SceneState {
+  const marks = new Map<number, KeyMark>()
+  const pressed = new Set<string>(m.held)
+  const demo = g.move ? demonstrate(g.move, Math.max(0, t - (g.began ?? 0)) * 0.001, g.still) : undefined
+  const lit = demo?.lit ?? []
+  const voice = m.kind,
+    style = useVisual.getState()
+  const cues: Gesture[] = []
+  if (m.shift) pressed.add('shift')
+  if (g.keys || g.allLabels) {
+    for (let i = 0; i < 24; i++)
+      marks.set(i, {
+        label: g.keys ? shortcutKeys[i] : shortLabel(i + LOW, voice),
+        color: [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23].includes(i) ? '#f7f7f5' : '#24252a',
+      })
+  }
+  if (!g.hide && g.phrase && !g.move) {
+    const fingered = hands ? playableHands(g.phrase).hits : g.phrase.hits
+    const hits = fingered.length ? fingered : g.phrase.hits
+    const targets = g.targets?.map((t) => hits.find((h) => t.beat === h.beat && t.note === h.note) ?? t)
+    const beat = g.beat ?? 0
+    const active = g.playing
+      ? hits.filter((h) => h.beat <= beat && h.beat + h.length > beat)
+      : (targets ?? hits.filter((h) => h.beat === hits[0]?.beat))
+    const next = g.playing ? hits.find((h) => h.beat > beat) : undefined
+    if (!g.onlyFirst) {
+      for (const h of hits) {
+        const i = keyIndex(h.note)
+        if (!marks.has(i))
+          marks.set(i, { label: shortLabel(h.note, voice), color: colorFor(h.note, voice) })
+      }
+    }
+    const show = active.length ? active : next ? [next] : []
+    for (const h of show) {
+      const i = keyIndex(h.note)
+      marks.set(i, {
+        label: g.keys ? shortcutKeys[i] : shortLabel(h.note, voice),
+        color: g.mistake ? '#e24825' : colorFor(h.note, voice),
+        active: true,
+        finger: hands ? h.finger : undefined,
+      })
+      if (g.playing && active.length) pressed.add('n' + i)
+    }
+    if (hands && fingered.length) {
+      const demo = g.playing ? hits : g.targets?.length ? show.map((h) => ({ ...h, beat: 0 })) : hits
+      const handBeat = g.playing ? beat : g.targets?.length ? 0 : (hits[0]?.beat ?? 0)
+      cues.push(...gestures({ hits: demo, beat: handBeat, bpm: m.tempo, mistake: !!g.mistake }))
+      if (!cues.length && next)
+        cues.push({
+          hand: next.hand ?? 'R',
+          finger: next.finger ?? 2,
+          key: 'n' + keyIndex(next.note),
+          weight: 0.75,
+          touch: 0,
+        })
+    }
+  }
+  if (demo) {
+    if (hands) cues.push(...demo.cues)
+    for (const key of demo.pressed) pressed.add(key)
+  }
+  const live: number[] = []
+  for (const n of m.keys.values()) {
+    const i = keyIndex(n - m.octave * 12)
+    pressed.add('n' + i)
+    live.push(i)
+    marks.set(i, { color: colorFor(n, m.kind), label: shortLabel(n, m.kind), active: true })
+  }
+  for (const [n, end] of m.pulses) {
+    if (t > end) {
+      m.pulses.delete(n)
+      continue
+    }
+    pressed.add('n' + keyIndex(n))
+  }
+  if (hands && !g.hide && !demo && !g.phrase) cues.push(...liveHands(live))
+  if (m.seq.on && m.seq.name === 'Finger' && !g.keys && !style.notes) {
+    for (const [bank, i] of whites.entries()) {
+      const existing = marks.get(i)
+      marks.set(i, { color: '#f7f7f5', ...existing, label: String(bank + 1) })
+    }
+  }
+  if (style.notes) {
+    const flat = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B']
+    for (let i = 0; i < 24; i++) {
+      const note = LOW + i + m.octave * 12
+      const name =
+        (style.accidentals === 'flat' ? flat[mod(note, 12)] : noteName(note, false)) +
+        (style.octaves ? Math.floor(note / 12) - 1 : '')
+      const col = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23].includes(i) ? '#f7f7f5' : '#24252a'
+      marks.set(i, { color: col, ...marks.get(i), label: g.keys ? shortcutKeys[i] : name })
+    }
+  }
+  if ((hands && !style.tips) || !style.numbers) for (const mark of marks.values()) mark.finger = undefined
+  const example =
+    g.move && demo && !g.useOwnScreen
+      ? { move: g.move, gesture: demo, seconds: g.still ? 1 : Math.max(0, t - (g.began ?? 0)) * 0.001 }
+      : undefined
+  return { ...camera, example, marks, pressed, lit, dial: demo?.dial, gestures: cues }
+}
+
+function GuideStrip() {
+  const id = useUI((s) => s.recipe),
+    step = useUI((s) => s.step)
+  const recipe = id && recipes[id],
+    move = recipe?.moves[step]
+  if (!move || !recipe) return null
+  const last = step + 1 === recipe.moves.length
+  return (
+    <section className="guide-strip" aria-label="Hardware step">
+      <div className="between">
+        <strong>{recipe.title}</strong>
+        <button className="text-link" onClick={() => ui({ recipe: undefined, step: 0 })}>
+          Close steps
+        </button>
+      </div>
+      <p aria-live="polite">{move.text}</p>
+      <div className="between">
+        <button className="chip" disabled={step === 0} onClick={() => ui({ step: step - 1 })}>
+          Previous step
+        </button>
+        <span className="micro">
+          {step + 1} / {recipe.moves.length}
+        </span>
+        <button
+          className="btn small ink"
+          onClick={() => ui(last ? { recipe: undefined, step: 0 } : { step: step + 1 })}
+        >
+          {last ? 'Finish guide' : 'Next step'}
+        </button>
+      </div>
+    </section>
+  )
+}
+export function Instrument({
+  guide = {},
+  hands = false,
+  onHands,
+  onHelp,
+  children,
+  title,
+  compact,
+}: Props) {
+  const style = useVisual()
+  const [appearance, setAppearance] = useState(false)
+  const [frozen, freeze] = useState<Freeze>()
+  const [trying, tryStep] = useState<Move>()
+  const example = !!guide.move && trying !== guide.move
+  useEffect(() => {
+    tryStep(undefined)
+    if (!guide.move) return
+    if (matchMedia('(max-width:980px)').matches) parent.current?.scrollIntoView({ block: 'nearest' })
+    return m.actions((a) => {
+      if (a.id !== 'display') tryStep(guide.move)
+    })
+  }, [guide.move])
+  const parent = useRef<HTMLDivElement>(null),
+    ref = useRef<HTMLCanvasElement>(null)
+  const renderer = useRef<Model | undefined>(undefined)
+  const latest = useRef({ guide, hands })
+  latest.current = { guide, hands }
+  const view = useRef({ ...baseView })
+  const dirty = useRef(performance.now() + 500)
+  const [tip, setTip] = useState(''),
+    [flat, setFlat] = useState(false),
+    [loading, setLoading] = useState(true)
+  const [top, setTop] = useState(false),
+    [full, setFull] = useState(false),
+    [shortcuts, setShortcuts] = useState(false)
+  const pointers = useRef(new Map<number, { id: string; x: number; y: number; moving: boolean }>())
+  const [localHands, setLocalHands] = useState(false)
+  const [focusKey, setFocusKey] = useState(0)
+  const enabled = onHands ? hands : localHands
+  const review = enabled && !guide.hide && !guide.move && (guide.original ?? guide.phrase)
+  const useFreeze = frozen && review && !guide.playing && !guide.targets
+  const pose = useFreeze ? { ...guide, ...frozen, playing: true } : guide
+  latest.current = {
+    guide: { ...pose, useOwnScreen: !example, keys: shortcuts || guide.keys },
+    hands: enabled,
+  }
+  useEffect(() => {
+    if (!review || guide.playing || guide.targets) freeze(undefined)
+  }, [!!review, guide.playing, !!guide.targets])
+  const refresh = () => {
+    dirty.current = performance.now() + 350
+  }
+  useEffect(() => {
+    refresh()
+  }, [hands, guide, localHands, shortcuts, style, frozen, example])
+  useEffect(() => {
+    if (full) document.body.classList.add('immersive')
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAppearance(false)
+        setFull(false)
+      }
+    }
+    window.addEventListener('keydown', escape)
+    return () => {
+      window.removeEventListener('keydown', escape)
+      document.body.classList.remove('immersive')
+    }
+  }, [full])
+  useEffect(() => {
+    const surface = ref.current!
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let lastMove: Move | undefined,
+      began = 0
+    let ended = false,
+      frame = 0,
+      model: Model | undefined,
+      last = 0,
+      rev = -1
+    const gl = surface.getContext('webgl2', {
+      alpha: true,
+      antialias: true,
+      premultipliedAlpha: true,
+      powerPreference: 'low-power',
+    })
+    const resize = () => {
+      const rect = surface.getBoundingClientRect()
+      if (rect.width > 0 && rect.height > 0) model?.resize(rect.width, rect.height)
+      refresh()
+    }
+    const observer = new ResizeObserver(resize)
+    observer.observe(surface)
+    const loop = (t: number) => {
+      if (ended || !model) return
+      frame = requestAnimationFrame(loop)
+      const { guide, hands } = latest.current
+      const changed = m.revision !== rev
+      if (changed) dirty.current = t + 260
+      if (guide.move !== lastMove) {
+        lastMove = guide.move
+        began = t
+      }
+      const active =
+        guide.playing ||
+        m.running ||
+        m.tape.playing ||
+        m.keys.size ||
+        m.pulses.size ||
+        (guide.move && !reduce.matches)
+      if (!changed && t > dirty.current && !active && t - last < 500) return
+      if (t - last < (active ? 13 : 28)) return
+      const s = sceneState(
+        guide.move ? { ...guide, began, still: reduce.matches } : guide,
+        hands,
+        t,
+        view.current,
+      )
+      model.update(s, t, clamp((t - last) / 1000, 0.001, 0.1))
+      rev = m.revision
+      last = t
+    }
+    async function init() {
+      if (gl) {
+        const { createModel } = await import('./model')
+        if (ended) return
+        model = createModel(surface, gl)
+      } else {
+        setFlat(true)
+        model = flatModel(surface)
+      }
+      renderer.current = model
+      resize()
+      loop(performance.now())
+      setLoading(false)
+    }
+    void init()
+    return () => {
+      ended = true
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      model?.destroy()
+      renderer.current = undefined
+      m.releaseAll()
+    }
+  }, [])
+  function pick(x: number, y: number) {
+    const r = ref.current!.getBoundingClientRect()
+    return renderer.current?.pick((x - r.left) / r.width, (y - r.top) / r.height) ?? ''
+  }
+  function press(id: string, pointerId: number, down: boolean) {
+    const part = byId.get(id)
+    if (!part) return
+    if (id === 'display' && example) {
+      if (down) panel('example')
+      return
+    }
+    if (part.key !== undefined) m.key(LOW + part.key, 'ptr:' + pointerId, down)
+    else if (down) m.press(id)
+    else m.release(id, true)
+    refresh()
+  }
+  function start(e: PointerEvent<HTMLCanvasElement>) {
+    const id = pick(e.clientX, e.clientY)
+    e.preventDefault()
+    e.currentTarget.focus({ preventScroll: true })
+    e.currentTarget.setPointerCapture(e.pointerId)
+    pointers.current.set(e.pointerId, { id, x: e.clientX, y: e.clientY, moving: false })
+    press(id, e.pointerId, true)
+  }
+  const knob = (id: string) => id === 'volume' || /^k[0-3]$/.test(id)
+  function move(e: PointerEvent<HTMLCanvasElement>) {
+    const p = pointers.current.get(e.pointerId)
+    const id = pick(e.clientX, e.clientY)
+    if (!p) {
+      if (!id) {
+        setTip('')
+        e.currentTarget.style.cursor = flat ? 'default' : 'grab'
+        return
+      }
+      const n = byId.get(id)?.key
+      const description =
+        n === undefined
+          ? m.describe(id)
+          : label(n + LOW + m.octave * 12, m.kind, true) + '  ·  ' + shortcutKeys[n]
+      setTip(knob(id) ? description + '  ·  Drag up or down' : description)
+      e.currentTarget.style.cursor = knob(id) ? 'ns-resize' : 'pointer'
+    } else {
+      const dx = e.clientX - p.x,
+        dy = e.clientY - p.y
+      if (knob(p.id)) {
+        const index = p.id === 'volume' ? 4 : +p.id[1],
+          n = Math.trunc((dx - dy) / 4)
+        if (n) {
+          m.turn(index, n)
+          p.moving = true
+          p.x = e.clientX
+          p.y = e.clientY
+          setTip(
+            index === 4
+              ? 'Volume ' + m.settings.mix.volume
+              : m.dials.labels[index] + '  ' + m.dials.values[index],
+          )
+        }
+      } else if (!p.id && !flat) {
+        const v = view.current
+        v.yaw = clamp(v.yaw + dx * 0.005, -0.84, 0.84)
+        v.pitch = clamp(v.pitch + dy * 0.009, 0, 1.18)
+        setTop(false)
+        p.x = e.clientX
+        p.y = e.clientY
+        p.moving = true
+        refresh()
+      } else if (p.id.startsWith('n') && id.startsWith('n') && id !== p.id) {
+        press(p.id, e.pointerId, false)
+        p.id = id
+        press(p.id, e.pointerId, true)
+      }
+    }
+  }
+  function stop(e: PointerEvent<HTMLCanvasElement>) {
+    const p = pointers.current.get(e.pointerId)
+    if (p) {
+      if (
+        p.id === 'k1' &&
+        m.page === 'input' &&
+        m.settings.input[0] === 3 &&
+        !p.moving &&
+        e.type === 'pointerup'
+      )
+        m.seek()
+      else if (knob(p.id) && !p.moving && e.type === 'pointerup')
+        m.turn(p.id === 'volume' ? 4 : +p.id[1], 1)
+      press(p.id, e.pointerId, false)
+      pointers.current.delete(e.pointerId)
+      setTip('')
+    }
+  }
+  const viewMode = () => {
+    view.current = top ? { ...baseView } : { pitch: 0.0001, yaw: 0, zoom: 1 }
+    setTop(!top)
+    refresh()
+  }
+  const zoom = (d: number) => {
+    view.current.zoom = clamp(view.current.zoom + d, 0.7, 1.5)
+    refresh()
+  }
+  useEffect(() => {
+    const c = ref.current!
+    const wheel = (e: WheelEvent) => {
+      const id = pick(e.clientX, e.clientY)
+      if (knob(id)) {
+        e.preventDefault()
+        m.turn(id === 'volume' ? 4 : +id[1], -Math.sign(e.deltaY))
+        refresh()
+      } else if (e.ctrlKey) {
+        e.preventDefault()
+        zoom(e.deltaY > 0 ? -0.05 : 0.05)
+      }
+    }
+    c.addEventListener('wheel', wheel, { passive: false })
+    return () => c.removeEventListener('wheel', wheel)
+  }, [])
+  return (
+    <div
+      className={
+        'instrument ' +
+        (full ? 'fullscreen ' : '') +
+        (compact ? 'compact ' : '') +
+        (latest.current.hands && !style.tips && !flat ? 'with-hands' : '')
+      }
+      ref={parent}
+    >
+      <div className="instrument-tools">
+        <div className="tools-left">
+          {title && <span className="scene-label">{title}</span>}
+          {!flat && (
+            <button className="frost" onClick={viewMode} title="Switch perspective">
+              {top ? <Scan /> : <Box />}
+              {top ? 'Top view' : '3D view'}
+            </button>
+          )}
+          <button
+            className={'frost notes-btn ' + (style.notes && !shortcuts ? 'selected' : '')}
+            aria-label="Notes · Toggle note names"
+            aria-pressed={style.notes && !shortcuts}
+            title="Show note names on all keys"
+            onClick={() => {
+              visual({ notes: shortcuts || !style.notes })
+              setShortcuts(false)
+            }}
+          >
+            <Music2 />
+            Notes
+          </button>
+          <div className="hand-control">
+            <button
+              className={'frost ' + (latest.current.hands ? 'selected' : '')}
+              aria-pressed={latest.current.hands}
+              onClick={() => {
+                ;(onHands ?? setLocalHands)(!latest.current.hands)
+              }}
+            >
+              <Hand />
+              Hands
+            </button>
+            <button
+              className={'frost hand-options ' + (latest.current.hands ? 'selected' : '')}
+              aria-expanded={appearance}
+              aria-label="Hand and key appearance"
+              title="Hand size, transparency and note labels"
+              onClick={() => {
+                setAppearance(!appearance)
+                if (!appearance) (onHands ?? setLocalHands)(true)
+              }}
+            >
+              <ChevronDown />
+            </button>
+          </div>
+        </div>
+        <div className="tools-right">
+          {full && (
+            <>
+              <button className="frost icon" aria-label="Zoom out" onClick={() => zoom(-0.08)}>
+                <ZoomOut />
+              </button>
+              <button className="frost icon" aria-label="Zoom in" onClick={() => zoom(0.08)}>
+                <ZoomIn />
+              </button>
+            </>
+          )}
+          <button
+            className={'frost icon ' + (shortcuts ? 'selected' : '')}
+            title="Computer key labels"
+            aria-label="Computer key labels"
+            aria-pressed={shortcuts}
+            onClick={() => {
+              setShortcuts(!shortcuts)
+              if (!shortcuts && style.notes) visual({ notes: false })
+            }}
+          >
+            <Keyboard />
+          </button>
+          <button
+            className="frost icon"
+            aria-label="Reset view"
+            title="Reset view"
+            onClick={() => {
+              view.current = { ...baseView }
+              setTop(false)
+              refresh()
+            }}
+          >
+            <RotateCcw />
+          </button>
+          <button
+            className="frost icon"
+            aria-label={full ? 'Exit full screen' : 'Full screen'}
+            title="Full screen"
+            onClick={() => setFull(!full)}
+          >
+            {full ? <Minimize /> : <Maximize />}
+          </button>
+        </div>
+      </div>
+      {appearance && <HandMenu close={() => setAppearance(false)} />}
+      <div className="scene-stage">
+        <div className="device-wrap">
+          {loading && <div className="loading-device">Preparing your OP-1…</div>}
+          <canvas
+            className="device"
+            ref={ref}
+            tabIndex={0}
+            aria-label="Playable original OP-1. Use A S D F G for C D E F G. Drag the background to rotate. Drag encoders up or down."
+            onPointerDown={start}
+            onPointerMove={move}
+            onLostPointerCapture={stop}
+            onPointerUp={stop}
+            onPointerCancel={stop}
+            onPointerLeave={() => setTip('')}
+            onContextMenu={(e) => e.preventDefault()}
+          />
+          <div
+            className="assist-keys"
+            role="toolbar"
+            aria-label="Instrument controls. Use arrow keys to move, Enter to play."
+          >
+            {parts.map((p, i) => {
+              const name =
+                p.key === undefined ? m.describe(p.id) : label(p.key + LOW + m.octave * 12, m.kind, true)
+              return (
+                <button
+                  key={p.id}
+                  aria-label={'Instrument ' + name}
+                  tabIndex={focusKey === i ? 0 : -1}
+                  onClick={() => {
+                    press(p.id, 99, true)
+                    press(p.id, 99, false)
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === 'ArrowLeft' ||
+                      e.key === 'ArrowRight' ||
+                      e.key === 'Home' ||
+                      e.key === 'End'
+                    ) {
+                      e.preventDefault()
+                      const index =
+                        e.key === 'Home'
+                          ? 0
+                          : e.key === 'End'
+                            ? parts.length - 1
+                            : mod(i + (e.key === 'ArrowLeft' ? -1 : 1), parts.length)
+                      setFocusKey(index)
+                      e.currentTarget.parentElement?.querySelectorAll('button')[index]?.focus()
+                    } else if (knob(p.id) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                      e.preventDefault()
+                      m.turn(p.id === 'volume' ? 4 : +p.id[1], e.key === 'ArrowUp' ? 1 : -1)
+                    }
+                  }}
+                >
+                  {name}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <div className="scene-info">
+          {onHelp && (
+            <button className="mini-link" onClick={onHelp}>
+              <BookOpen />
+              Controls
+            </button>
+          )}
+          {guide.move ? (
+            <div className="screen-mode">
+              <button
+                className="mini-link"
+                onClick={() => tryStep(example ? guide.move : undefined)}
+                aria-pressed={example}
+                aria-label="Show example screen"
+              >
+                {example ? 'Example screen' : 'My screen'}
+                <RotateCcw />
+              </button>
+              {example && (
+                <button
+                  className="mini-link"
+                  aria-label="Enlarge example screen"
+                  onClick={() => panel('example')}
+                >
+                  <Scan />
+                </button>
+              )}
+            </div>
+          ) : (
+            <span>
+              {tip ||
+                m.message ||
+                (guide.hide ? 'Playing by ear' : flat ? 'Top view' : 'Drag background to rotate')}
+            </span>
+          )}
+          {flat && !guide.move && (
+            <span className="mini-link">
+              <EyeOff />
+              WebGL off
+            </span>
+          )}
+        </div>
+      </div>
+      {guide.move && <GuideStrip />}
+      {review && <HandStudy phrase={playableHands(review)} freeze={frozen} setFreeze={freeze} />}
+      {children}
+    </div>
+  )
+}

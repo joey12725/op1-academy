@@ -1,0 +1,97 @@
+[
+  {
+    "slug": "quick-guide",
+    "title": "Quick start",
+    "summary": "Find a sound, change the speed and put a short idea on tape. Back up an existing reel before experimenting."
+  },
+  {
+    "slug": "hardware-overview",
+    "title": "Hardware overview",
+    "summary": "Use a data-capable mini-USB cable. The line input and headphone output are separate 3.5 mm sockets. Keep the speaker volume low while setting up."
+  },
+  {
+    "slug": "layout",
+    "title": "Panel layout",
+    "summary": "The four main modes sit below the screen. Four color-coded encoders change jobs with each screen. T1 to T4 select pages or tracks."
+  },
+  {
+    "slug": "musical-keyboard",
+    "title": "Playing the keys",
+    "summary": "The 24 small keys run from F through E twice. Find C just left of a pair of raised black keys. The arrows shift octaves while playing a synth."
+  },
+  {
+    "slug": "main-modes",
+    "title": "Four main modes",
+    "summary": "Synth and Drum are instruments. Tape captures audio into four mono tracks. Mixer balances tape tracks and shapes the full output."
+  },
+  {
+    "slug": "synthesizer-mode",
+    "title": "Synthesizer",
+    "summary": "Keys 1–8 recall sounds. Shift with a slot opens the sound browser. T1 opens the engine, T2 the envelope, T3 the effect, T4 the LFO. Shift with T1, T3 or T4 opens the matching list."
+  },
+  {
+    "slug": "drum-mode",
+    "title": "Drum kits",
+    "summary": "In Drum, each of 24 keys has its own sound or slice. Factory roles include kick on the first white key and snare on the second. User kits can differ. The drum sampler holds up to 12 seconds."
+  },
+  {
+    "slug": "sequencers",
+    "title": "Six sequencers",
+    "summary": "Hold Shift and press Sequencer, turn blue to choose and confirm with Sequencer. Endless stores a line, Pattern a grid, Finger triggers patterns. Arpeggio, Sketch and Tombola transform what you play. Synth and Drum remember separate settings."
+  },
+  {
+    "slug": "tape-mode",
+    "title": "Tape recording and editing",
+    "summary": "The original has one six-minute, four-track tape. Recording adds to existing material. There is no general undo. Lift removes the selected audio. Drop puts the buffer onto the target track. Save a copy first. In Tape, 4, 5 and 6 are Break, Reverse and Chop."
+  },
+  {
+    "slug": "mixer",
+    "title": "Mixer and master",
+    "summary": "On T1 set each track level with its matching encoder. Hold Shift for pan. T2 affects the entire mix, T3 applies a master effect and T4 shapes the final output. There is no separate EQ for each track."
+  },
+  {
+    "slug": "tempo",
+    "title": "Tempo, click and sync",
+    "summary": "Tempo sets the clock. Tap a pulse or turn blue to set beats per minute. Free, Beat Match and Sync control how the tape and clock relate. Check your clock source before trying to sync."
+  },
+  {
+    "slug": "help",
+    "title": "Help and diagnostics",
+    "summary": "Hold Help with a key to identify it. If there is no sound, check volume, active mode, patch, octave, sequencer and mixer mutes before changing your tape."
+  },
+  {
+    "slug": "recording-external-sources",
+    "title": "Audio input and sampling",
+    "summary": "Shift + Mic opens input selection. Choose the mic, line, radio, USB on recent firmware or the internal output for resampling. Use headphones to prevent feedback. A synth sample lasts up to 6 seconds and a drum sample up to 12."
+  },
+  {
+    "slug": "song-rendering-and-connectivity",
+    "title": "Album, USB and MIDI",
+    "summary": "Album records the stereo master to side A or B. Shift + COM opens connection modes. T1 returns to the normal OP-1. Use T3 for Disk when backing up files. Normal operation can send and receive MIDI notes. Check the channel, typically 1. USB audio was added in OS 243."
+  },
+  {
+    "slug": "shift-key",
+    "title": "Shift combinations",
+    "summary": "Hold Shift while pressing a button or turning an encoder for its secondary action. On the virtual panel, tap Shift once to latch it. Check the on-screen highlight."
+  },
+  {
+    "slug": "lfo",
+    "title": "Modulators",
+    "summary": "An LFO repeats a change in a parameter. Use T4 to inspect the modulation and Shift + T4 to choose a type. Try a held sound and compare it with the modulation bypassed."
+  },
+  {
+    "slug": "exercises",
+    "title": "Listening exercises",
+    "summary": "Rebuild a sound by ear. Start with the attack and decay, then adjust the source and effects. Test one change at a time at similar loudness."
+  },
+  {
+    "slug": "te-boot",
+    "title": "Firmware and recovery",
+    "summary": "Back up the disk before service or updates. Use only the official original OP-1 files and instructions. Some boot options erase recordings."
+  },
+  {
+    "slug": "reference",
+    "title": "Reference tables",
+    "summary": "Compare synth engines, effect controls, LFO destinations and keyboard shortcuts. Some early guide sections predate later firmware additions."
+  }
+]

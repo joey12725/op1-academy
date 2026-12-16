@@ -1,0 +1,59 @@
+# Play on the original OP-1
+
+This guide is for the mini-USB OP-1 with an orange encoder. Use the [original manual](https://teenage.engineering/guides/op-1/original) for physical controls. Some songs in the video library use the Field. Their musical ideas carry over, and their key combinations may differ.
+
+## First connection
+
+1. Start Academy and open [127.0.0.1:4317](http://127.0.0.1:4317/) in desktop Chrome or Edge. Plug the OP-1 directly into the computer with a mini-USB **data** cable. Connect headphones and start with the volume low.
+2. On the OP-1, press **Shift + Album/COM**, then **T1** for normal OP-1 mode. This lets the OP-1 play its own sounds. The [connectivity chapter](https://teenage.engineering/guides/op-1/original/song-rendering-and-connectivity) explains normal, controller and Disk modes.
+3. Open **Connect OP-1 → MIDI → Enable MIDI** and allow access. Choose the OP-1 as input. Play a physical key. A badge should show the incoming MIDI number and channel. The default hardware channel is 1.
+4. At the normal octave, use **Set lowest key** and play the leftmost white key. In the drum mapping, select **Kick** and tap the key that actually makes your low thud. Repeat for **Snare** and your sharp sound. Kits differ, and you can remap all 24 keys.
+5. To audition Academy's notes on the instrument, select the OP-1 output, choose a matching sound on the hardware and try **Send test note**. Then enable **Send demos to hardware**. **Stop all notes** clears held notes. Leave simulator monitoring off if you're already hearing the physical instrument.
+
+**What you get so far** is note input, timing and optional note playback. Notes alone don't reveal the active physical sound, encoder positions, edits or Tape recording.
+
+## Record the actual sound
+
+[OS 243 and later](https://teenage.engineering/downloads/op-1/original) support USB audio on the original model. Check the manufacturer's release page before changing firmware. You can also run the OP-1 output into the line input of an audio interface.
+
+1. In **Connect OP-1**, open the audio tab. Choose **Allow and list audio inputs**. The browser may call this microphone access even when you want a USB instrument.
+2. Set **Music and sampling** to the OP-1 or interface. Leave **Spoken questions** on a separate microphone. Choose **Check level** and play a few notes. If the meter reacts to talking instead, the selected input is probably the room mic.
+3. In **Jam**, start a recording, play four bars, stop and replay it. Listen for the sound you picked on the hardware. Name the take and save it. Check the input again whenever the cable changes.
+4. To use external audio inside the virtual four-track recorder, switch on **Route input to virtual Tape** separately. Stop it from the live input indicator when done. Use headphones and avoid routing the computer output back into the same recording input.
+
+If USB audio is missing, choose an interface, use a mic or import an existing recording. **Virtual OP-1** records Academy's own sound. MIDI monitoring can drive it from the hardware keys.
+
+## Learn to play in time
+
+Use **Settings → Calibrate timing** with the same keyboard and headphones you plan to use. Tap along and listen for a steady space between hits. The calibration reflects both the device path and your tendency to anticipate a click. Recheck when changing outputs. Wired headphones usually make this easier.
+
+Try one untimed pass to locate the keys, then switch to a moving pulse. Continue counting through a miss. In a timing report, a cluster consistently to one side is different from hits spreading out over the bar. A microphone-only recording can suggest where sound attacks land, without identifying specific keys.
+
+## Play a backing part on the real instrument
+
+For a synth melody over drums, keep the browser drums running while playing the hardware synth. To put the beat on OP-1 Tape instead, first back up anything valuable, then choose **Play a part on my OP-1** in the beat studio.
+
+- Select drums, bass or chords and the length. Match the hardware sound and tempo. Turn off its sequencer. Audition the mapped notes first.
+- Select an empty track and region on the hardware. Choose **Count in & send notes**. Count four clicks, then start **REC + Play** on the next one. Stop recording on the OP-1 when the pass ends. Academy sends notes. You control recording on the real Tape.
+- Play it back and try a new part over it. Rehearse the start a few times. The pass and the practice timer use a count-in. They have no way to inspect the current hardware playhead.
+
+**Channels and clock** contains a separate optional clock for virtual Tape. Test it on an empty passage. For Academy to follow the OP-1, put the hardware in Beat Match. For the other direction, choose Sync on the OP-1. See [Tempo](https://teenage.engineering/guides/op-1/original/tempo). Use only one clock source. Tempo estimation and start/stop follow are experimental.
+
+## Three different backups
+
+| Material | How to protect it |
+| --- | --- |
+| Physical OP-1 | Stop playback. Use Shift + Album/COM, then T3 for Disk. Copy all folders to a dated backup on your computer. Eject the disk before returning to T1. Practice Lift and Drop on a copy. There is no general hardware undo. |
+| Virtual Tape | Use **Jam → Tape → Files & backup** for the local backup slot. Export individual tracks or a rendered performance to keep outside the browser. A simulator undo cannot recover a physical edit. |
+| Academy recordings | In **My takes**, clear any filters and choose **Back up or restore**. Save the ZIP outside the browser. It includes the matching audio, note events, progress and piece plans. Export Tape and sampler material separately. |
+
+Browser storage belongs to a particular profile and address. Clearing site data, switching ports, using private browsing or running out of space can make work unavailable. A recording in the preview is still unsaved. The camera video is temporary.
+
+AIFF export is experimental. Audition any file on your computer first. Keep your original files and use an unused destination when testing a transfer on hardware. Academy never mounts or writes to your OP-1's disk.
+## Make a kit from the radio
+
+Try **Jam → Sample → Record from → Practice radio**. Tune with the green encoder or press it to seek the next station. Arm the sampler, hold a key through one interesting sound, then release. Take one dry attack, a tiny piece of background noise and a pitched tail. Play them as kick, hat and hook.
+
+For a longer pass, use **Jam → Tape → Route radio to Tape**. Choose an unused track and start an overdub. Turn the tuner slowly across the edge of a station. End the overdub and stop the radio to hear the recording alone. The practice radio plays five generated signals locally and requires no microphone permission. It also works as the external signal for the Element LFO.
+
+On the physical OP-1, use **Shift + Mic** to choose the radio and green to tune. In Tape or Mixer, Mic toggles the external input. See [Recording external sources](https://teenage.engineering/guides/op-1/original/recording-external-sources). Use recordings you have permission to share when releasing your music.

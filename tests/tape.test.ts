@@ -1,0 +1,297 @@
+import { describe, it, expect } from 'vitest'
+import { Tape, tapeRange, extractTrack, cutRegion, insertRegion, segmentAt } from '../src/audio/tape'
+import { decodeAIFF, saveMidi, wave } from '../src/audio/files'
+
+const input = (n: number) => Float32Array.from({ length: n }, (_, i) => Math.sin(i * 0.43) * 0.44)
+function render(t: Tape, n: number, data?: Float32Array, rate = t.rate) {
+  const left = new Float32Array(n),
+    right = new Float32Array(n)
+  t.render(data, left, right, rate)
+  return { left, right }
+}
+function difference(a: Float32Array, b: Float32Array) {
+  if (a.length !== b.length) return Infinity
+  let max = 0
+  for (let i = 0; i < a.length; i++) max = Math.max(max, Math.abs(a[i] - b[i]))
+  return max
+}
+describe('Tape regions and audio', () => {
+  it('preserves joins and splits at an exact boundary', () => {
+    const parts = insertRegion([{ start: 3, end: 5 }], 1, 3)
+    expect(parts).toHaveLength(2)
+    expect(segmentAt(parts, 3)).toEqual(parts[1])
+    expect(cutRegion(parts, 1.5, 4)).toEqual([
+      { start: 1, end: 1.5 },
+      { start: 4, end: 5 },
+    ])
+    expect(insertRegion(parts, 2, 4)).toEqual([{ start: 1, end: 5 }])
+  })
+  it.each([44100, 48000])('records successive samples once at %i Hz', (rate) => {
+    const t = new Tape(rate),
+      a = input(17920)
+    t.control({ set: { playing: true, recording: true } })
+    for (let j = 0; j < a.length; j += 128) render(t, 128, a.subarray(j, j + 128))
+    t.control({ set: { playing: false } })
+    const { end } = tapeRange(t.snapshot())
+    expect(end).toBeCloseTo(a.length / rate, 6)
+    expect(difference(a, extractTrack(t.snapshot(), 0, 0, end))).toBeLessThan(0.00001)
+  })
+  it('layers new audio through several repeats without changing loop length', () => {
+    const t = new Tape(44100)
+    const data = input(4410)
+    t.control({ set: { playing: true, recording: true, loop: true, inPoint: 0, outPoint: 0.1 } })
+    render(t, data.length, data)
+    render(t, data.length, data)
+    t.control({ set: { playing: false } })
+    const got = extractTrack(t.snapshot(), 0, 0, 0.1)
+    expect(
+      difference(
+        got,
+        data.map((n) => n * 2),
+      ),
+    ).toBeLessThan(0.00001)
+    expect(Math.max(...t.state.regions[0].map((r) => r.end))).toBeCloseTo(0.1, 7)
+  })
+  it('lifts only the selected region, drops on a different track and supports simulator undo', () => {
+    const t = new Tape(8000),
+      a = input(8000)
+    t.control({ import: a })
+    t.control({ set: { position: 0.4 }, edit: 'split' })
+    expect(t.state.regions[0]).toHaveLength(2)
+    t.control({ edit: 'lift' })
+    expect(t.state.regions[0]).toEqual([{ start: 0, end: 0.4 }])
+    expect(t.read(0, 3900)).toBe(0)
+    t.control({ set: { track: 1, position: 2 }, edit: 'drop' })
+    expect(difference(extractTrack(t.snapshot(), 1, 2, 2.6), a.slice(3200))).toBe(0)
+    t.control({ edit: 'undo' })
+    expect(t.read(1, 16750)).toBe(0)
+    expect(t.read(0, 10)).toBe(a[10])
+  })
+  it('keeps a recoverable copy of recorded blocks for one edit', () => {
+    const t = new Tape(8000)
+    const a = input(17500)
+    t.control({ import: a })
+    t.control({ set: { playing: true, recording: true } })
+    render(t, a.length, a)
+    t.control({ set: { playing: false } })
+    t.control({ edit: 'undo' })
+    expect(difference(a, extractTrack(t.snapshot(), 0, 0, a.length / t.rate))).toBe(0)
+  })
+  it('pans, mutes, reverses and breaks without changing the stored samples', () => {
+    const t = new Tape(8000)
+    t.control({ import: input(4000) })
+    t.control({ set: { position: 0.1, playing: true, pans: [-1, 0, 0, 0], reverse: true } })
+    const { left, right } = render(t, 10)
+    expect(right.every((v) => !v)).toBe(true)
+    expect(left[1]).toBeCloseTo(t.read(0, 799), 6)
+    t.control({ set: { break: true } })
+    expect(render(t, 8).left.every((v) => !v)).toBe(true)
+    t.control({ set: { break: false, mute: [true, false, false, false] } })
+    expect(render(t, 8).left.every((v) => !v)).toBe(true)
+    expect(t.read(0, 799)).not.toBe(0)
+  })
+  it('handles a saved tape at a different device sample rate', () => {
+    const t = new Tape(8000)
+    t.control({ import: input(8000) })
+    const next = new Tape(16000)
+    next.control({ load: structuredClone(t.snapshot()) })
+    next.control({ set: { playing: true } })
+    const { left } = render(next, 600, undefined, 16000)
+    expect(left[56] * Math.SQRT2).toBeCloseTo(t.read(0, 28), 6)
+  })
+})
+describe('Take export and original OP-1 import', () => {
+  it('interleaves stereo PCM, clamping overs', async () => {
+    const bytes = await wave([Float32Array.of(-1, 0), Float32Array.of(1.5, 0.5)], 44100).arrayBuffer()
+    const v = new DataView(bytes)
+    expect(v.getUint16(22, true)).toBe(2)
+    expect(v.getUint32(24, true)).toBe(44100)
+    expect(v.getUint32(40, true)).toBe(8)
+    expect([44, 46, 48, 50].map((i) => v.getInt16(i, true))).toEqual([-32767, 32767, 0, 16384])
+  })
+  it('reads an uncompressed big-endian AIFF and rejects short PCM', () => {
+    const bytes = new Uint8Array(60)
+    const tag = (offset: number, v: string) => bytes.set(new TextEncoder().encode(v), offset)
+    tag(0, 'FORM')
+    tag(8, 'AIFFCOMM')
+    tag(38, 'SSND')
+    const v = new DataView(bytes.buffer)
+    v.setUint32(4, 52)
+    v.setUint32(16, 18)
+    v.setUint16(20, 1)
+    v.setUint32(22, 3)
+    v.setUint16(26, 16)
+    v.setUint16(28, 0x400e)
+    v.setUint32(30, 0xac440000)
+    v.setUint32(42, 14)
+    v.setInt16(54, -32768)
+    v.setInt16(56, 0)
+    v.setInt16(58, 16384)
+    expect(decodeAIFF(bytes.buffer)).toEqual({ mono: Float32Array.of(-1, 0, 0.5), rate: 44100 })
+    expect(() => decodeAIFF(bytes.slice(0, -1).buffer)).toThrow()
+  })
+  it('writes MIDI tempo, drum channel, duration and final stop', async () => {
+    const out = new Uint8Array(
+      await saveMidi([{ note: 53, velocity: 0.5, length: 0.5, time: 0 }], 120, true).arrayBuffer(),
+    )
+    expect(new TextDecoder().decode(out.slice(0, 4))).toBe('MThd')
+    expect([...out.slice(22)]).toEqual([
+      0, 255, 81, 3, 7, 161, 32, 0, 153, 53, 64, 131, 96, 137, 53, 0, 0, 255, 47, 0,
+    ])
+  })
+})
+describe('Tape as a sampler and hand-cranked recorder', () => {
+  it('respects each sampler limit, normalizes loud sums and leaves the source intact on Copy All', () => {
+    const t = new Tape(100)
+    const block = new Float32Array(900).fill(0.75)
+    t.control({ import: block })
+    t.control({ set: { track: 1, mute: [true, false, false, false] } })
+    t.control({ import: block })
+    t.control({ edit: 'copyAll' })
+    const short = t.memory(6),
+      long = t.memory(12)
+    if (short?.type !== 'audio' || long?.type !== 'audio') throw Error('Expected lifted PCM')
+    expect(short.truncated).toBe(true)
+    expect(short.mono.length).toBe(600)
+    expect(short.mono[0]).toBe(1)
+    expect(long.truncated).toBe(false)
+    expect(long.mono).toHaveLength(900)
+    expect(t.read(0, 0)).toBe(0.75)
+    expect(t.read(1, 0)).toBe(0.75)
+    t.control({ edit: 'liftAll' })
+    expect(t.read(0, 0)).toBe(0)
+    expect(t.read(1, 0)).toBe(0)
+    t.control({ edit: 'drop' })
+    expect(t.read(1, 0)).toBe(0.75)
+  })
+  it('restores a complete virtual sound from an isolated data take and invalidates it on editing', async () => {
+    const { patchFor } = await import('../src/instrument/patches')
+    const t = new Tape(100),
+      patch = patchFor('synth', 1)
+    t.control({ sound: { patch, kind: 'synth', slice: patch.slices[0] } })
+    t.control({ edit: 'drop' })
+    t.control({ edit: 'lift' })
+    expect(t.memory(6)).toMatchObject({
+      type: 'sound',
+      sound: { fromTape: true, patch: { name: patch.name } },
+    })
+    t.control({ edit: 'drop' })
+    t.control({ set: { position: 0.5 } })
+    t.control({ edit: 'split' })
+    t.control({ edit: 'lift' })
+    expect(t.memory(6)?.type).toBe('audio')
+  })
+  it('records only while blue moves, reverses, and disarms on Stop', () => {
+    const t = new Tape(1000)
+    t.control({ set: { manual: true, playing: true, recording: true } })
+    render(t, 200, input(200))
+    expect(t.state.position).toBe(0)
+    t.control({ crank: 0.24 })
+    render(t, 200, input(200))
+    expect(t.state.position).toBeCloseTo(0.24, 6)
+    expect(t.read(0, 99)).not.toBe(0)
+    t.control({ crank: -0.08 })
+    render(t, 100, input(100))
+    expect(t.state.position).toBeCloseTo(0.16, 6)
+    t.control({ set: { playing: false } })
+    expect(t.state.manual).toBe(false)
+    expect(t.state.regions[0][0].end).toBeCloseTo(0.24, 6)
+    expect(t.snapshot().state.recording).toBe(false)
+  })
+  it('holds the tape during Break and keeps time under a looped Break', () => {
+    const t = new Tape(100)
+    t.control({ set: { playing: true, break: true } })
+    render(t, 100)
+    expect(t.state.position).toBe(0)
+    t.control({ set: { loop: true, outPoint: 1 } })
+    render(t, 175)
+    expect(t.state.position).toBe(0.75)
+  })
+  it('locks Chop to the supplied sixteenth-note duration', () => {
+    const t = new Tape(1000)
+    t.control({ import: input(400) })
+    t.control({ set: { playing: true, stutter: true, chopDuration: 0.15 } })
+    const { left } = render(t, 400)
+    expect(difference(left.slice(0, 150), left.slice(150, 300))).toBeLessThan(0.00001)
+  })
+})
+it('blends two temporary mixes without modifying either original', async () => {
+  const { blendMemos } = await import('../src/instrument/memo')
+  const { defaultMix } = await import('../src/audio/engine')
+  const a = { mix: defaultMix(), volumes: [80, 0, 90, 80], pans: [-1, 0, 0, 1] }
+  const b = { mix: defaultMix(), volumes: [20, 80, 90, 80], pans: [1, 1, 0, 1] }
+  b.mix.eq = [0, 10, 30, 60]
+  const sum = blendMemos(a, b)
+  expect(sum.volumes).toEqual([50, 40, 90, 80])
+  expect(sum.pans).toEqual([0, 0.5, 0, 1])
+  expect(sum.mix.eq).toEqual([25, 30, 40, 30])
+  expect(a.mix.eq).toEqual([50, 50, 50, 0])
+})
+describe('One-loop track combination', () => {
+  function example() {
+    const t = new Tape(100)
+    t.control({ import: new Float32Array(100).fill(0.4), sampleRate: 100 })
+    t.control({ set: { track: 1, position: 0 } })
+    t.control({ import: new Float32Array(100).fill(0.2), sampleRate: 100 })
+    t.control({ set: { loop: true, inPoint: 0, outPoint: 1, track: 3 } })
+    return t
+  }
+  it('follows a live mute and a level move, ignores external input, stops and preserves the originals', () => {
+    const t = example()
+    t.control({ bounce: true })
+    expect(t.state.bouncing).toBe(true)
+    render(t, 30, new Float32Array(30).fill(0.9))
+    t.control({ set: { mute: [false, true, false, false] } })
+    render(t, 30)
+    t.control({ set: { volumes: [40, 80, 80, 80] } })
+    render(t, 40)
+    expect(t.state).toMatchObject({
+      playing: false,
+      recording: false,
+      bouncing: false,
+      position: 0,
+      mute: [false, true, false, true],
+    })
+    expect(t.state.regions[3]).toEqual([{ start: 0, end: 1 }])
+    for (const [i, v] of [
+      [0, 0.6],
+      [29, 0.6],
+      [30, 0.4],
+      [59, 0.4],
+      [60, 0.2],
+      [99, 0.2],
+    ])
+      expect(t.read(3, i)).toBeCloseTo(v * Math.SQRT1_2)
+    expect(t.read(0, 62)).toBeCloseTo(0.4)
+    expect(t.read(1, 62)).toBeCloseTo(0.2)
+    render(t, 100)
+    expect(t.read(3, 0)).toBeCloseTo(0.6 * Math.SQRT1_2)
+    t.control({ edit: 'undo' })
+    expect(t.state.regions[3]).toHaveLength(0)
+    expect(t.state.mute).toEqual([false, false, false, false])
+    expect(t.read(3, 0)).toBe(0)
+  })
+  it('rejects occupied, inaudible or moving destinations and cannot be redirected mid-pass', () => {
+    const t = example()
+    t.control({ set: { track: 1 } })
+    t.control({ bounce: true })
+    expect(t.state.message).toMatch(/empty space/)
+    t.control({ set: { track: 2, mute: [true, true, false, false] } })
+    t.control({ bounce: true })
+    expect(t.state.message).toMatch(/Unmute/)
+    t.control({ set: { mute: [false, false, false, false], playing: true } })
+    t.control({ bounce: true })
+    expect(t.state.bouncing).toBe(false)
+    t.control({ set: { playing: false } })
+    t.control({ bounce: true })
+    t.control({ set: { track: 1, position: 0.1 } })
+    t.control({ set: { loop: false } })
+    t.control({ edit: 'clear' })
+    expect(t.state).toMatchObject({ track: 2, position: 0, bouncing: true, loop: true })
+    render(t, 23)
+    t.control({ set: { playing: false } })
+    expect(t.state.regions[2][0].end).toBeCloseTo(0.23)
+    expect(t.state.bouncing).toBe(false)
+    expect(t.snapshot().state.bouncing).toBe(false)
+  })
+})

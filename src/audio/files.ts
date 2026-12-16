@@ -1,0 +1,160 @@
+import { clamp } from '../lib/music'
+export function pcmHeader(size: number, channelCount: number, rate: number) {
+  const bytes = new ArrayBuffer(44)
+  const v = new DataView(bytes)
+  const put = (pos: number, s: string) => [...s].forEach((c, i) => v.setUint8(pos + i, c.charCodeAt(0)))
+  put(0, 'RIFF')
+  v.setUint32(4, size + 36, true)
+  put(8, 'WAVEfmt ')
+  v.setUint32(16, 16, true)
+  v.setUint16(20, 1, true)
+  v.setUint16(22, channelCount, true)
+  v.setUint32(24, rate, true)
+  v.setUint32(28, rate * channelCount * 2, true)
+  v.setUint16(32, 2 * channelCount, true)
+  v.setUint16(34, 16, true)
+  put(36, 'data')
+  v.setUint32(40, size, true)
+  return bytes
+}
+export function wave(channels: Float32Array[], rate: number) {
+  const n = channels[0].length,
+    size = n * channels.length * 2,
+    bytes = new ArrayBuffer(size + 44)
+  new Uint8Array(bytes).set(new Uint8Array(pcmHeader(size, channels.length, rate)))
+  const v = new DataView(bytes)
+  let o = 44
+  for (let i = 0; i < n; i++)
+    for (const data of channels) {
+      v.setInt16(o, Math.round(clamp(data[i], -1, 1) * 32767), true)
+      o += 2
+    }
+  return new Blob([bytes], { type: 'audio/wav' })
+}
+// Original OP-1 DISK exports are often AIFF. Decode the linear PCM directly where the browser cannot.
+export function decodeAIFF(file: ArrayBuffer) {
+  const v = new DataView(file)
+  const tag = (at: number) => String.fromCharCode(...new Uint8Array(file, at, 4))
+  if (file.byteLength < 12 || tag(0) !== 'FORM' || !['AIFF', 'AIFC'].includes(tag(8)))
+    throw new Error('Expected an AIFF file.')
+  let channels = 0,
+    frames = 0,
+    bits = 0,
+    rate = 0,
+    offset = 0,
+    soundEnd = 0,
+    little = false
+  for (let i = 12; i + 8 <= v.byteLength;) {
+    const n = v.getUint32(i + 4)
+    if (i + n + 8 > file.byteLength) throw new Error('Incomplete AIFF chunk.')
+    if (tag(i) === 'COMM') {
+      if (n < (tag(8) === 'AIFC' ? 22 : 18)) throw new Error('Incomplete AIFF format.')
+      channels = v.getUint16(i + 8)
+      frames = v.getUint32(i + 10)
+      bits = v.getUint16(i + 14)
+      rate = Math.round(v.getUint32(i + 18) * 2 ** (v.getUint16(i + 16) - 16383 - 31))
+      if (tag(8) === 'AIFC') {
+        if (!['NONE', 'sowt', 'twos'].includes(tag(i + 26))) throw new Error('Use uncompressed AIFF.')
+        little = tag(i + 26) === 'sowt'
+      }
+    }
+    if (tag(i) === 'SSND') {
+      if (n < 8) throw new Error('Incomplete audio chunk.')
+      offset = i + 16 + v.getUint32(i + 8)
+      soundEnd = i + 8 + n
+    }
+    i += 8 + n + (n % 2)
+  }
+  if (
+    !offset ||
+    !frames ||
+    ![8, 16, 24, 32].includes(bits) ||
+    channels < 1 ||
+    channels > 8 ||
+    rate < 8000 ||
+    rate > 192000 ||
+    (frames * channels * bits) / 8 + offset > soundEnd
+  )
+    throw new Error('Unsupported AIFF header.')
+  const mono = new Float32Array(frames)
+  for (let j = 0; j < frames; j++)
+    for (let k = 0; k < channels; k++) {
+      let value = 0
+      for (let s = 0; s < bits / 8; s++)
+        value = value * 256 + v.getUint8(offset + (little ? bits / 8 - s - 1 : s))
+      offset += bits / 8
+      mono[j] += (value >= 2 ** (bits - 1) ? value - 2 ** bits : value) / 2 ** (bits - 1) / channels
+    }
+  return { mono, rate }
+}
+export async function decode(c: BaseAudioContext, file: Blob) {
+  const data = await file.arrayBuffer()
+  if (new TextDecoder().decode(data.slice(0, 4)) === 'FORM') return decodeAIFF(data)
+  const b = await c.decodeAudioData(data)
+  const mono = b.getChannelData(0).slice()
+  for (let ch = 1; ch < b.numberOfChannels; ch++) {
+    const right = b.getChannelData(ch)
+    for (let i = 0; i < mono.length; i++) mono[i] += right[i]
+  }
+  if (b.numberOfChannels > 1) for (let i = 0; i < mono.length; i++) mono[i] /= b.numberOfChannels
+  return { mono, rate: b.sampleRate }
+}
+export function saveMidi(
+  notes: { note: number; time: number; length: number; velocity: number }[],
+  bpm: number,
+  drums = false,
+) {
+  const division = 480,
+    tick = (seconds: number) => Math.round(((seconds * bpm) / 60) * division)
+  const bytes = (n: number, len: number) =>
+    Array.from({ length: len }, (_, i) => (n >> ((len - i - 1) * 8)) & 255)
+  const vlq = (n: number) => {
+    const b = [n & 127]
+    while ((n >>= 7)) b.unshift((n & 127) | 128)
+    return b
+  }
+  const track = [0, 255, 81, 3, ...bytes(Math.round(60000000 / bpm), 3)]
+  let pos = 0
+  const events = notes
+    .flatMap((n) => [
+      { tick: Math.max(0, tick(n.time)), note: n.note, v: clamp(Math.round(n.velocity * 127), 1, 127) },
+      { tick: Math.max(0, tick(n.time)) + Math.max(1, tick(n.length)), note: n.note, v: 0 },
+    ])
+    .sort((a, b) => a.tick - b.tick || a.v - b.v)
+  for (const event of events) {
+    track.push(
+      ...vlq(event.tick - pos),
+      (event.v === 0 ? 128 : 144) + (drums ? 9 : 0),
+      clamp(event.note, 0, 127),
+      event.v,
+    )
+    pos = event.tick
+  }
+  track.push(0, 255, 47, 0)
+  return new Blob(
+    [
+      new Uint8Array([
+        77,
+        84,
+        104,
+        100,
+        0,
+        0,
+        0,
+        6,
+        0,
+        0,
+        0,
+        1,
+        ...bytes(division, 2),
+        77,
+        84,
+        114,
+        107,
+        ...bytes(track.length, 4),
+        ...track,
+      ]),
+    ],
+    { type: 'audio/midi' },
+  )
+}

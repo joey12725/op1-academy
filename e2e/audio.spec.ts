@@ -1,0 +1,34 @@
+import { expect, test } from '@playwright/test'
+import { build } from 'vite'
+import { resolve } from 'node:path'
+import type { renderProbes } from './render-sound'
+
+test('render every voice, drum pad, modulation and effect in Chromium', async ({ page }) => {
+  const output = await build({
+    configFile: false,
+    logLevel: 'silent',
+    build: {
+      write: false,
+      lib: { entry: resolve('e2e/render-sound.ts'), name: 'probe', formats: ['iife'] },
+    },
+  })
+  const bundle = Array.isArray(output) ? output[0] : output
+  if (!('output' in bundle)) throw Error('Missing audio test bundle')
+  const chunk = bundle.output.find((part) => part.type === 'chunk')
+  if (!chunk) throw Error('Missing audio probe')
+  await page.addScriptTag({ content: chunk.code })
+  const result = await page.evaluate(() =>
+    (window as unknown as { probe: { renderProbes: typeof renderProbes } }).probe.renderProbes(),
+  )
+  for (const v of result.voices) {
+    expect(v.finite, v.name).toBeTruthy()
+    expect(v.level, v.name).toBeGreaterThan(0.001)
+  }
+  for (const fx of result.rack) {
+    expect(fx.finite, fx.name).toBeTruthy()
+    expect(fx.tone, fx.name).toBeGreaterThan(0.003)
+    if (['Spring', 'Grid', 'Delay'].includes(fx.name)) expect(fx.tail, fx.name).toBeGreaterThan(0.0003)
+  }
+  expect(result.lower.down).toBeGreaterThan(result.lower.up * 25)
+  expect(result.upper.up).toBeGreaterThan(result.upper.down * 25)
+})

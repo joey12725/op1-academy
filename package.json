@@ -1,0 +1,56 @@
+{
+  "name": "op1-academy",
+  "version": "0.1.0",
+  "description": "An interactive music school and playable studio for the original OP-1.",
+  "scripts": {
+    "test": "vitest run tests",
+    "dev": "node server/index.mjs --dev",
+    "build": "tsc --noEmit && vite build && node scripts/notices.mjs",
+    "start": "node server/index.mjs",
+    "check": "tsc --noEmit",
+    "format": "prettier --write src server tests scripts e2e playwright.config.ts vite.config.ts",
+    "guide": "node scripts/cache-guide.mjs",
+    "test:e2e": "npm run build && playwright test",
+    "practice": "npm run build && npm start"
+  },
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "fflate": "0.8.4",
+    "htmlparser2": "12.0.0",
+    "jose": "6.3.1",
+    "lucide-react": "1.92.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "zod": "4.6.7",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "prettier": "3.10.3",
+    "typescript": "7.0.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joey12725/op1-academy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/joey12725/op1-academy/issues"
+  },
+  "homepage": "https://github.com/joey12725/op1-academy#readme"
+}

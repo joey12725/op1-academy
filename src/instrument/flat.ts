@@ -1,0 +1,99 @@
+import { parts, body, drawCap, drawPlate, partAt, round, circle, canvas, byId } from './layout'
+import type { Model } from './model'
+import { drawDisplay } from './display'
+import { exampleScreen } from './exampleScreen'
+import { machine } from './machine'
+
+export function flatModel(el: HTMLCanvasElement): Model {
+  const ctx = el.getContext('2d')!,
+    screen = canvas(640, 320),
+    lcd = screen.getContext('2d')!
+  let w = 1,
+    h = 1,
+    scale = 1
+  return {
+    resize(width, height) {
+      w = width
+      h = height
+      el.width = width * 2
+      el.height = height * 2
+    },
+    update(state, t) {
+      scale = Math.min(w / 19.7, h / 7.52) * state.zoom
+      const c = ctx
+      c.setTransform(2, 0, 0, 2, 0, 0)
+      c.clearRect(0, 0, w, h)
+      c.translate(w / 2, h / 2)
+      c.scale(scale, scale)
+      c.translate(-8.87, -3)
+      c.save()
+      c.shadowColor = '#1a243653'
+      c.shadowBlur = scale * 0.78
+      c.shadowOffsetY = scale * 0.7
+      round(c, body.x, body.y + 0.13, body.w, body.h, 0.26, '#a4a6a8')
+      c.restore()
+      drawPlate(c)
+      drawDisplay(lcd, t, exampleScreen(state.example))
+      c.drawImage(screen, 4.02, 0.025, 3.96, 1.95)
+      for (const part of parts) {
+        if (part.type === 'display') continue
+        const { x, y, type, id } = part,
+          knob = type === 'encoder',
+          white = type === 'white',
+          r = white ? 0.34 : knob || type === 'volume' ? 0.36 : 0.32,
+          hh = white ? r * 2 + 1 : r * 2
+        const mark = part.key !== undefined ? state.marks.get(part.key) : undefined
+        const pressed = state.pressed.has(part.id)
+        c.save()
+        c.translate(x, y + (pressed ? 0.055 : 0))
+        if (knob) {
+          circle(c, 0, 0, 0.56, '#dededc')
+          circle(c, 0, -0.022, 0.52, '#f1f1ef')
+        }
+        if (pressed || state.lit.includes(id) || mark?.active) {
+          c.lineWidth = 0.05
+          round(
+            c,
+            -r - 0.06,
+            -hh / 2 - 0.06,
+            r * 2 + 0.12,
+            hh + 0.12,
+            r + 0.06,
+            'transparent',
+            mark?.color ?? '#ff652e',
+          )
+        }
+        round(c, -r, -hh / 2 + 0.055, 2 * r, hh, r, '#96999f')
+        round(c, -r, -hh / 2, 2 * r, hh, r, '#f7f7f7')
+        c.clip()
+        c.translate(-r, -hh / 2)
+        c.scale((2 * r) / 100, hh / (white ? 247 : 100))
+        drawCap(
+          c,
+          part,
+          mark,
+          (knob ? machine.angles[+id[1]] : type === 'volume' ? machine.angles[4] : 0) +
+            (state.dial?.id === id ? state.dial.angle : 0),
+        )
+        c.restore()
+      }
+      for (const cue of state.gestures) {
+        const p = byId.get(cue.key)
+        if (!p) continue
+        const x = p.x + (cue.angle !== undefined ? (cue.finger === 1 ? -1 : 1) * 0.47 : 0)
+        c.save()
+        c.globalAlpha = cue.weight
+        circle(c, x, p.y, 0.38, cue.error ? '#e95322' : '#212327')
+        c.font = 'bold .42px Arial'
+        c.textAlign = 'center'
+        c.fillStyle = 'white'
+        c.fillText(String(cue.finger), x, p.y + 0.13)
+        c.restore()
+      }
+    },
+    pick(x, y) {
+      return partAt(((x - 0.5) * w) / scale + 8.87, ((y - 0.5) * h) / scale + 3)?.id
+    },
+    destroy() {},
+  }
+}

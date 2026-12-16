@@ -1,0 +1,59 @@
+# Verification and contributions
+
+## Run the checks
+
+From a clean checkout, install dependencies with `npm ci`. Use a current Node.js release, at least 22.12.
+
+```sh
+npm run check
+npm test
+npx playwright install chromium firefox webkit
+npm run test:e2e
+```
+
+On Linux, browser engines may need additional packages from [Playwright's installation guide](https://playwright.dev/docs/browsers). To run the portable cases after building, set an environment variable for the test process.
+
+```sh
+ACADEMY_BROWSER=firefox npx playwright test
+ACADEMY_BROWSER=webkit npx playwright test
+```
+
+In PowerShell, set `$env:ACADEMY_BROWSER = 'firefox'` or `'webkit'` first, then run `npx playwright test`. Remove it with `Remove-Item Env:ACADEMY_BROWSER`. Use `CHROMIUM_PATH` or `WEBKIT_PATH` to select a specific executable. Tests use a built server on port 4397 by default. `ACADEMY_TEST_PORT` changes that port.
+
+Browser tests launch with an isolated configuration, block external page requests and use local fixtures. The Chromium suite uses simulated microphones, webcams and MIDI ports. It includes Web Audio rendering, lesson transitions, cue fading, sampler and Tape edits, privacy checks on review attachments, narrow screens, keyboard access and accessibility scans. Browser engine coverage on Linux does not establish that every operating system, physical driver or browser version behaves identically.
+
+Unit tests cover curriculum consistency, pitch and timing, finger exchanges, gestures, state transitions, effects, sequencers, arrangement, backups, file conversion and provider boundaries. Provider tests use synthetic requests and tokens. Running the automated suites requires no provider secrets, real accounts or musical instrument.
+
+## Manual checks before a hardware session
+
+1. Follow [hardware setup](hardware.md). Confirm a single physical key produces one note in and that a sent note plays on the expected sound. Check for a stuck note after Stop or unplugging.
+2. Capture USB audio, listen for doubling or clipping and check that microphone selection for dictation is independent.
+3. On a spare loop, compare a hardware sequencer pass with the guide at slow tempo. Check divisions, directions, hold behavior and how the sequence starts again.
+4. Back up before moving a file onto the device. Check sample tuning, one-shot boundaries, all 24 drum slices, reverse and note mapping. Retain the untouched original.
+5. Check drift in each clock direction over a few bars. Record the OS version, browser, audio route and tempo with any discrepancy.
+6. Run a lesson without a network connection after initial setup. Then, if you have a provider, test a short synthetic phrase with a known answer. Use consenting participants and keep the camera pointed down at keys for gesture checks.
+
+## Known differences
+
+- The simulator models the original OP-1 and its major modes. It does not execute firmware. DSP, envelope and filter curves, screen art, patch presets, radio, motion inputs and advanced sequencer behaviors are interpretations. Accessory, boot, storage and service functions are outside the virtual instrument.
+- Tape uses browser audio and storage. Virtual edit recovery, backup and track export are teaching conveniences. Disk mode, device recording and hardware backups remain manual. AIFF patch interchange and MIDI clock are experimental.
+- Fingerings combine authored score markings with generated suggestions for imported and teacher phrases. The skin follows a procedural skeleton. Unusual spans, controller layouts or overlapping hands can look awkward. Use the fingertip view or turn off hands if an example doesn't fit.
+- Timing from key events and audio attacks is an estimate. Recordings of more than one part can obscure beat detection. A camera review includes a short selection of stills. It cannot establish the finger responsible for every note.
+- External model access depends on provider capabilities. A plan sign-in flow still requires an eligible real account. A successful token test does not verify end-to-end sign-in on another account. The [teacher page](teacher.md) describes the exact data sent.
+- The Library includes video IDs, published chapters, original prompts and links to creator notes. Some references were checked from public metadata, thumbnails and creator descriptions only. There has been no complete playback review of every video. A blocked player should never prevent a lesson.
+
+## Where to work
+
+| Area | Entry point |
+| --- | --- |
+| Course, lesson material and independent projects | [src/course](../src/course) |
+| Practice, Jam, teacher and local portfolio | [src/components](../src/components) |
+| Instrument state, model, hands and displays | [src/instrument](../src/instrument) |
+| Sequencing, sampling, arranging and performance tools | [src/studio](../src/studio) |
+| Voices, effects, recording and Tape worklets | [src/audio](../src/audio) |
+| Timing, MIDI, backup and interaction state | [src/lib](../src/lib) |
+| Loopback service, account flow and provider connections | [server](../server) |
+
+To rebuild the optional hand assets, download the Blender archive in the [credits](../THIRD_PARTY_NOTICES.md), extract its human base mesh scene, and use a Python environment with `bpy` and `numpy`. The shipped assets were prepared with Python 3.13, bpy 5.3.1 and NumPy 2.5.5. Run `python scripts/prepare-hands.py /path/to/scene.blend` from the repository root. The browser only needs the two included GLBs.
+
+For a lesson change, include something a learner can hear, a decision they can make and a way to repeat it without prompts. For a hardware correction, name the original model, firmware version and relevant guide chapter. Submit minimal synthetic fixtures. Keep real recordings, API keys, OAuth grants and browser traces out of commits and public issue reports.

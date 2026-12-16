@@ -1,0 +1,263 @@
+import { lazy, Suspense, useEffect } from 'react'
+import {
+  AudioLines,
+  BookOpen,
+  Cable,
+  Disc3,
+  Layers3,
+  Music2,
+  Radio,
+  Settings,
+  Square,
+  X,
+} from 'lucide-react'
+import { ReturnCard } from './components/Return'
+import { Practice } from './components/Session'
+import { Course } from './components/Course'
+import { MyTakes, ReviewDialog, CameraDialog, RecordingBar } from './components/Takes'
+import { Logo } from './components/Icons'
+import { closeTapeInput, useDevices, toggleTapeInput } from './lib/devices'
+import { AttachDialog } from './components/Attach'
+import { machine, useMidi } from './instrument/machine'
+import { capture, useCapture } from './audio/record'
+import { recentKeys } from './lib/keyHistory'
+import { checkProviders, stopSpeech, useTutor } from './lib/teacher'
+import { useUI, ui, notify, panel, navigate, setupGlobalKeys } from './lib/ui'
+import { useBook } from './lib/progress'
+const Dialogs = lazy(() => import('./components/Dialogs').then((m) => ({ default: m.Dialogs })))
+const Library = lazy(() => import('./components/Library').then((m) => ({ default: m.Library })))
+const VideoDialog = lazy(() => import('./components/Library').then((m) => ({ default: m.VideoDialog })))
+const Jam = lazy(() => import('./components/Jam').then((m) => ({ default: m.Jam })))
+const nav = [
+  ['practice', 'Practice', AudioLines],
+  ['course', 'Course', Layers3],
+  ['jam', 'Jam', Radio],
+  ['library', 'Library', BookOpen],
+  ['takes', 'My takes', Disc3],
+] as const
+function Header() {
+  const page = useUI((s) => s.page),
+    midi = useMidi()
+  return (
+    <header className="app-header">
+      <div className="header-inner">
+        <button className="brand" aria-label="OP1 Academy home" onClick={() => navigate('practice')}>
+          <Logo />
+          <span>OP1 Academy</span>
+        </button>
+        <nav aria-label="Main">
+          {nav.map(([id, name, Icon]) => (
+            <button
+              key={id}
+              className={page === id ? 'active' : ''}
+              aria-current={page === id ? 'page' : undefined}
+              onClick={() => {
+                if (page !== id) navigate(id)
+              }}
+            >
+              <Icon />
+              {name}
+            </button>
+          ))}
+        </nav>
+        <div className="connections">
+          <button className={'connect ' + (midi.input ? 'linked' : '')} onClick={() => panel('connect')}>
+            <Cable />
+            {midi.input ? (
+              <>
+                <i className="online" />
+                Connected
+              </>
+            ) : (
+              'Connect OP-1'
+            )}
+          </button>
+          <button
+            className="icon settings-btn"
+            aria-label="Settings"
+            title="Settings"
+            onClick={() => panel('settings')}
+          >
+            <Settings />
+          </button>
+        </div>
+      </div>
+    </header>
+  )
+}
+function Overlays() {
+  const { modal, notice, teacherPrompt, page } = useUI()
+  const c = useCapture()
+  const tapeInput = useDevices((s) => s.tapeStream)
+  const tapeRadio = useDevices((s) => s.radio)
+  const isClip = c.options?.guide === 'Camera clip' || c.options?.guide === 'Astra sample'
+  useEffect(() => {
+    if (!c.preview || !['Astra sample', 'Camera clip', 'Hand check'].includes(c.preview.meta.guide)) return
+    if (!useUI.getState().modal) ui({ modal: 'review', reviewId: undefined })
+  }, [c.preview?.meta.id])
+  const showBar =
+    c.busy &&
+    c.mode !== 'opening' &&
+    (isClip ||
+      c.options?.camera ||
+      c.options?.guide === 'Cues' ||
+      c.options?.guide === 'By ear' ||
+      c.options?.lesson === 'album')
+  return (
+    <>
+      {teacherPrompt && (page === 'practice' || page === 'jam') && (
+        <div className="experiment">
+          <Music2 />
+          <span>{teacherPrompt}</span>
+          <button
+            className="icon"
+            aria-label="Dismiss suggestion"
+            onClick={() => ui({ teacherPrompt: undefined })}
+          >
+            <X />
+          </button>
+        </div>
+      )}
+      {tapeInput && (
+        <div className="tape-input-live">
+          <span className="red-dot" />
+          {tapeRadio ? 'Radio to Tape' : 'Tape input live'}
+          <button className="text-link" onClick={closeTapeInput}>
+            <Square />
+            Stop
+          </button>
+        </div>
+      )}
+      {showBar && !modal && (
+        <div className="record-floating">
+          <RecordingBar />
+        </div>
+      )}
+      {notice && (
+        <div className="toast" role="status">
+          {notice}
+          <button aria-label="Dismiss" className="small-icon" onClick={() => ui({ notice: undefined })}>
+            <X />
+          </button>
+        </div>
+      )}
+      <Suspense
+        fallback={
+          <div className="toast" role="status">
+            Opening…
+          </div>
+        }
+      >
+        {modal === 'record' || modal === 'film' || modal === 'import' ? (
+          <AttachDialog key={modal} mode={modal} />
+        ) : modal === 'review' ? (
+          <ReviewDialog />
+        ) : modal === 'camera' ? (
+          <CameraDialog />
+        ) : modal === 'video' ? (
+          <VideoDialog />
+        ) : modal ? (
+          <Dialogs key={modal} id={modal} />
+        ) : null}
+      </Suspense>
+    </>
+  )
+}
+export function App() {
+  const page = useUI((s) => s.page)
+  const reduced = useBook((s) => s.preferences.reduceMotion)
+  useEffect(() => {
+    const cleanup = setupGlobalKeys()
+    const stop = () => {
+      if (useDevices.getState().radio) closeTapeInput()
+      recentKeys.clear()
+      stopSpeech()
+      document.querySelectorAll<HTMLMediaElement>('audio,video').forEach((e) => e.pause())
+    }
+    window.addEventListener('stop-players', stop)
+    const hide = () => {
+      if (document.hidden) {
+        recentKeys.clear()
+        if (useDevices.getState().radio) closeTapeInput()
+      }
+    }
+    document.addEventListener('visibilitychange', hide)
+    const trim = setInterval(() => recentKeys.trim(performance.now()), 10_000)
+    // Subscribe with the keyboard itself, before lazy Jam and Coach panels mount.
+    const unsub = machine.listen((e) => {
+      const page = useUI.getState().page
+      if (!document.hidden && (page === 'jam' || page === 'practice')) recentKeys.push(e)
+      if (e.down && useTutor.getState().speaking) stopSpeech()
+    })
+    machine.onMedia = (id) => {
+      if (id === 'audioInput') {
+        if (useDevices.getState().tapeStream || useDevices.getState().opening) closeTapeInput()
+        else if (machine.settings.input[0] === 3) void toggleTapeInput(true)
+        else if (machine.settings.input[0] === 4) {
+          if (useUI.getState().page !== 'jam' || useUI.getState().jam !== 'tape')
+            navigate('jam', { jam: 'tape' })
+          requestAnimationFrame(() => {
+            const bounce = document.querySelector<HTMLDetailsElement>('.tape-bounce')
+            if (bounce) {
+              bounce.open = true
+              bounce.scrollIntoView({ block: 'center' })
+            }
+          })
+          notify('Output to input · Choose a free track to combine one loop.')
+        } else panel('connect')
+      } else if (id === 'album' && capture.recording && machine.albumRecording) {
+        void capture.finish().then(() => panel('album'))
+        machine.albumRecording = false
+        machine.emit()
+      } else panel(id)
+    }
+    void checkProviders().then(() => {
+      const result = new URL(location.href).searchParams.get('signin')
+      if (result) {
+        history.replaceState(null, '', location.pathname + location.hash)
+        if (result === 'ok') {
+          panel('settings')
+          notify('Connected to ChatGPT.')
+        } else notify('Could not complete ChatGPT sign-in. Check Settings and try again.')
+      }
+    })
+    return () => {
+      cleanup()
+      unsub()
+      clearInterval(trim)
+      recentKeys.clear()
+      if (useDevices.getState().opening || useDevices.getState().tapeStream) closeTapeInput()
+      document.removeEventListener('visibilitychange', hide)
+      window.removeEventListener('stop-players', stop)
+    }
+  }, [])
+  useEffect(() => {
+    document.documentElement.classList.toggle('reduced-motion', reduced)
+  }, [reduced])
+  return (
+    <>
+      <Header />
+      <ReturnCard />
+      <Suspense
+        fallback={
+          <main className="page" role="status">
+            Opening {page === 'jam' ? 'the studio' : 'the library'}…
+          </main>
+        }
+      >
+        {page === 'practice' ? (
+          <Practice />
+        ) : page === 'course' ? (
+          <Course />
+        ) : page === 'jam' ? (
+          <Jam />
+        ) : page === 'library' ? (
+          <Library />
+        ) : (
+          <MyTakes />
+        )}
+      </Suspense>
+      <Overlays />
+    </>
+  )
+}
