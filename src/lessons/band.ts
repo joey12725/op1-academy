@@ -1,4 +1,4 @@
-import type { Companion, Passage } from './types'
+import type { Companion, Passage, LessonSource, ScorePlan } from './types'
 import { type SongPart, type MidiSong, instrumentName, suggestedRole } from './midi'
 import { type PartSettings, choices, drumRole, section, beatRound } from './passage'
 import { type Patch, patchFor } from '../instrument/patches'
@@ -11,7 +11,7 @@ export type BandSettings = { lesson: string; parts: number[]; level: number; off
 
 // Include a sounding pad or bass tied across the left bar line. A drum
 // struck in the previous bar should never be played again on beat one.
-function passageNotes(part: SongPart, from: number, until: number) {
+export function passageNotes(part: SongPart, from: number, until: number) {
   const notes: Hit[] = []
   for (const n of part.notes) {
     if (n.beat >= until) break
@@ -173,7 +173,7 @@ export function savedSong(record: import('./types').PersonalStudy, track: number
     name: (source.part?.split(' · ')[0] || lineRole).slice(0, 84),
     hits,
     program: source.program ?? 0,
-    part: other.length,
+    part: source.scorePlan?.track ?? other.length,
   }
   const parts: SongPart[] = [...other, lead].map((p, i) => {
     const notes = p.hits
@@ -224,7 +224,47 @@ export function savedSong(record: import('./types').PersonalStudy, track: number
       role: focused.role,
       base: Math.max(0, (source.bar ?? 1) - 1),
       start: source.start ?? 0,
+      original: source.scorePlan
+        ? {
+            plan: source.scorePlan,
+            tracks: [...other, lead].map((p) => p.part),
+            offset: source.scorePlan.offset + target.transpose,
+            join: source.join,
+          }
+        : undefined,
     },
+  }
+}
+// Saved bars can be a compact subset in a different key and order.
+// Convert those local part numbers back to the original score's addresses.
+export type OriginalParts = {
+  plan: ScorePlan
+  tracks: number[]
+  offset: number
+  join?: LessonSource['join']
+}
+export function recoverAddress(
+  value: { target: Passage; source: LessonSource },
+  from: OriginalParts,
+  pick: PartSettings,
+) {
+  const { source, target } = value
+  const plan = from.plan
+  const track = from.tracks[pick.track]
+  if (track === undefined) return
+  source.companions = source.companions?.map((p) => ({ ...p, part: from.tracks[p.part] }))
+  source.scorePlan = {
+    ...plan,
+    track,
+    grid: pick.grid === 2 || pick.grid === 3 || pick.grid === 4 ? pick.grid : 0,
+    reduction: pick.reduction,
+    offset: from.offset,
+    keys: target.kind === 'drum' ? 0 : from.offset + target.transpose - 12 * target.octave,
+  }
+  const join = from.join
+  if (join) {
+    if (pick.first >= join.barsA) source.bar = join.barB + pick.first - join.barsA
+    else if (pick.first + pick.bars > join.barsA) source.join = { ...join, barsA: join.barsA - pick.first }
   }
 }
 export const bandNames = (parts: Companion[]) =>

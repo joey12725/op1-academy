@@ -36,6 +36,24 @@ For a score with several instruments, Academy suggests up to two other parts sou
 
 The keyboard adaptation can change the key of the whole group. All pitched instruments move by the same amount. Drum sounds stay on their kit keys. Each part uses a suggested Academy sound. Practice playback keeps a steady tempo. Backups include these short note sequences. Only the part being taught goes to the lesson writer. If you explicitly share a recording that includes backing, Astra can hear the mix.
 
+## Keep playing into the next section
+
+Open a saved score lesson and choose **Connect another section**. You can also find it in **Listen back**. The next two bars are a starting point. If they repeat the music you already know, listen for a change in the backing or choose **Find the next change**. **Choose a different section** lets you try a jump to a chorus. The app marks the jump as your own arrangement.
+
+![Preparing to play the opening of Porchlight into a new section with the other instruments](images/connect.webp)
+
+Try one transition in a twenty-minute visit.
+
+1. **Listen for two minutes.** Play **Everyone**, then **Without me**. Hum where the second section starts. **Save & practice** creates a new lesson. The previous one stays in My lessons with its takes.
+2. **Learn B for five minutes.** Tap the rhythm on one key, then add the pitches. If your part starts after a rest, count all the way to your first note.
+3. **Practice the join for three minutes.** Start at the end of A. Keep the pulse into B. A bar of clicks separates repeats. An audio-only setup starts with a single pass. Turn on the loop when you're ready.
+4. **Play for eight minutes.** Choose **Play A into B** and play through the ending. Try it once more without the lights. In **Make it yours**, keep playing over several passes. The bar strip shows the next change. Try recording a second version where you change only the last ending.
+5. **Listen back for two minutes.** Pick the take you want to hear again. On another visit, try the change from memory with one less backing instrument.
+
+A continuous line can grow from two bars to four, six and eight in 4/4. The practice window holds up to 32 quarter notes, 96 attacks and 192 notes per backing instrument. Longer takes can repeat the window. When it fills up, the next exercise starts from the end of the previous one. **Start fresh from B** gives you a shorter exercise when there are too many notes. A jump between nonadjacent sections also continues from B. The original keyboard position and edited notes carry forward. A line that needs another keyboard position or time signature works better as a separate study.
+
+Academy keeps up to three opened scores in memory while the tab is open. A saved lesson includes the chosen bars and a local fingerprint of the file. After reloading, adding more bars reopens the catalog arrangement or asks you to choose the same file again. The fingerprint stays local. Existing lessons from before this feature still play. To extend one, start with a fresh selection from its original score.
+
 ## Learn from a video or recording
 
 1. Paste a YouTube link or open a Library workshop and choose **Make a lesson from this**. Preview it and find one gesture. Stop before the part changes. A video from another instrument works too.

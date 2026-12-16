@@ -19,6 +19,8 @@ import { useTutor } from '../lib/teacher'
 import { useBook } from '../lib/progress'
 import { study, ui, navigate } from '../lib/ui'
 import { label, clamp } from '../lib/music'
+import { KeepPlaying } from './ContinueSong'
+import { sectionNames } from './connect'
 import { VideoMoment } from './VideoMoment'
 import { HearBand } from './SongParts'
 import { useListen } from './listen'
@@ -336,8 +338,7 @@ export function Review({
           {s.source.catalog?.credit && <span> · {s.source.catalog.credit}</span>}
           {s.source.part && (
             <p>
-              {s.source.part} · {s.source.meter} · bar {s.source.bar} · {s.source.bars}{' '}
-              {s.source.bars === 1 ? 'bar' : 'bars'}
+              {s.source.part} · {s.source.meter} · {sectionNames(s.source)}
             </p>
           )}
         </div>
@@ -368,6 +369,9 @@ export function Review({
       </div>
       <Timeline
         value={working}
+        split={
+          s.source.join && s.source.bars ? (working.beats * s.source.join.barsA) / s.source.bars : undefined
+        }
         select={select}
         index={index}
         fraction={player.playing ? player.fraction : undefined}
@@ -697,6 +701,7 @@ export function Review({
             {changes ? 'Save & practice' : memory ? 'Start over' : 'Start lesson'}
             <ArrowRight />
           </button>
+          {!changes && <KeepPlaying record={s} />}
           {changes && (
             <>
               <button type="button" className="chip" onClick={() => save(false)}>

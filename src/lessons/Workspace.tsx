@@ -3,6 +3,7 @@ import { ChevronRight, Plus, Search, Music2 } from 'lucide-react'
 import { Sheet } from '../components/Sheet'
 import { useBook } from '../lib/progress'
 import { evidence } from './types'
+import { ContinueSong } from './ContinueSong'
 import { newStudy, openWorkshop, reviewStudy, type Workspace as Location } from './launch'
 import { useShelf } from './shelf'
 import { Review } from './Review'
@@ -100,7 +101,9 @@ function MyLessons() {
 }
 export default function Workspace({ screen }: { screen: Location }) {
   const record = useShelf((s) =>
-    screen.page === 'review' ? s.studies.find((r) => r.id === screen.id) : undefined,
+    screen.page === 'review' || screen.page === 'connect'
+      ? s.studies.find((r) => r.id === screen.id)
+      : undefined,
   )
   return (
     <Sheet
@@ -108,14 +111,18 @@ export default function Workspace({ screen }: { screen: Location }) {
       title={
         screen.page === 'create'
           ? 'Create a lesson'
-          : screen.page === 'review' && record
-            ? 'Lesson studio'
-            : 'My lessons'
+          : screen.page === 'connect' && record
+            ? 'Connect two sections'
+            : screen.page === 'review' && record
+              ? 'Lesson studio'
+              : 'My lessons'
       }
       close={() => openWorkshop()}
     >
       {screen.page === 'create' ? (
         <CreateLesson seed={screen.seed} fromChat={screen.fromChat} />
+      ) : screen.page === 'connect' && record ? (
+        <ContinueSong key={record.id} record={record} />
       ) : screen.page === 'review' && record ? (
         <Review
           key={record.id + record.savedAt}

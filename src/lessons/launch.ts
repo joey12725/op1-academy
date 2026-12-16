@@ -5,6 +5,7 @@ import { stopSpeech } from '../lib/teacher'
 import { lessonRequest, type RequestSeed } from './request'
 export type Workspace =
   | { page: 'shelf' }
+  | { page: 'connect'; id: string }
   | { page: 'create'; seed: RequestSeed; fromChat?: boolean }
   | { page: 'review'; id: string; clip?: Blob; fresh?: boolean }
 export const useWorkspace = create<{ screen?: Workspace }>(() => ({}))

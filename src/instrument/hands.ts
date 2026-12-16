@@ -395,11 +395,11 @@ export function makeHand(hand: Hand, invalidate: () => void = () => {}) {
         const { g, goal } = target ?? {}
         const across =
           i === 0
-            ? (pair ? 0.026 - 0.011 * spacing : thumbUnder ? 0.045 : 0.051) - tuck * 0.039
+            ? (pair ? 0.056 - 0.035 * spacing : thumbUnder ? 0.048 : 0.054) - tuck * 0.039
             : restingX[i]
         const restDepth =
           i === 0
-            ? (pair ? 0.099 - 0.006 * spacing : 0.108) + tuck * 0.005
+            ? (pair ? 0.107 - 0.012 * spacing : 0.108) + tuck * 0.005
             : pinch
               ? 0.129 - (i - 1) * 0.004
               : control
@@ -412,7 +412,7 @@ export function makeHand(hand: Hand, invalidate: () => void = () => {}) {
         const tip = v(
           wrist.x + shiftX(across, restDepth),
           (error ? 1.62 : pinch ? 1.24 : 0.99) +
-            [0.06, -0.04, 0.06, 0.11, 0.11][i] +
+            [-0.13, -0.04, 0.06, 0.11, 0.11][i] +
             tuck * [-0.21, 0.28, 0.25, 0.16, 0.12][i],
           wrist.z - restDepth * scale + (i ? 0.25 : 0.12) * spacing,
         )

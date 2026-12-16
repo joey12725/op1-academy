@@ -28,6 +28,8 @@ Unit tests cover curriculum consistency, pitch and timing, finger exchanges, ges
 
 [Song backing tests](../tests/song-band.test.ts) use a two-bar figure that needs a three-semitone move to fit the original keys. They check that the bass follows it, that unpitched hits stay in place, that ties, meter and offsets survive, and that a single dry take still lines up after the count-in is removed. The browser test uses a simulated MIDI output and goes all the way from finding the phrase by ear through leaving out one part on virtual Tape.
 
+[Transition tests](../tests/connect.test.ts) check register, preserved edits, repeated bars, held notes, gaps, click resets and recovery of the exact instrument when continuing from a saved part. A browser scenario builds an eight-bar melody in small steps, isolates the change, then plays through once. Another records a 16-bar performance and reopens it after reload.
+
 ## Manual checks before a hardware session
 
 1. Follow [hardware setup](hardware.md). Confirm a single physical key produces one note in and that a sent note plays on the expected sound. Check for a stuck note after Stop or unplugging.

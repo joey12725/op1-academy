@@ -151,6 +151,84 @@ function plan(hits: Hit[]) {
   return result.reverse().flat()
 }
 
+// For an unmarked solo line, plan each hand through the entire phrase.
+// A cheap hand change at a leap must not send the left wrist across
+// the right, or make a resting hand hover over the other hand's notes.
+function melody(hits: Hit[]) {
+  if (
+    !hits.length ||
+    hits.some(
+      (h, i) =>
+        h.finger || h.hand || h.swap || (i > 0 && hits[i - 1].beat + hits[i - 1].length > h.beat + 0.01),
+    )
+  )
+    return plan(hits)
+  const xs = hits.map((h) => x(h.note))
+  const range = [...new Set(xs)].sort((a, b) => a - b)
+  const lo = range[0],
+    hi = range.at(-1)!
+  let split = -Infinity,
+    best = Infinity
+  // Short tunes and a one-octave scale are comfortable on a single hand.
+  if (hi - lo > 7) {
+    for (let i = 1; i < range.length; i++) {
+      const l = range[i - 1],
+        r = range[i]
+      const width = Math.max(l - lo, hi - r)
+      let cost = width + Math.max(0, width - 5) ** 2 * 2 - 0.5 * (r - l)
+      for (let j = 1; j < xs.length; j++) {
+        const gap = Math.abs(xs[j] - xs[j - 1])
+        if (xs[j] < r !== xs[j - 1] < r) cost += 0.22 + Math.max(0, 2 - gap) * 0.5
+        else cost += Math.max(0, gap - 4) ** 2 * 0.6
+      }
+      if (cost < best) {
+        best = cost
+        split = r
+      }
+    }
+  }
+  const fingers = new Map<Hit, Hit>()
+  for (const hand of ['L', 'R'] as const) {
+    const own = hits.filter((h) => x(h.note) < split === (hand === 'L'))
+    if (!own.length) continue
+    const positions = own.map((h) => x(h.note))
+    const center = (Math.max(...positions) + Math.min(...positions)) / 2
+    let previous: { score: number; note: Hit; last?: number }[] = []
+    const path: number[][] = []
+    for (const h of own) {
+      const row = Array.from({ length: 5 }, (_, i) => {
+        const note = { ...h, hand, finger: i + 1 }
+        const wrist = x(h.note) - (i - 2) * (hand === 'R' ? 1 : -1)
+        const place = Math.abs(wrist - center)
+        const height = blacks.includes(keyIndex(h.note)) ? (i === 0 ? 2.5 : i === 4 ? 1.2 : 0) : 0
+        const inner = hand === 'L' ? Math.max(...positions) - x(h.note) : x(h.note) - Math.min(...positions)
+        const crowd = Number.isFinite(split) && inner < 1 ? Math.max(0, i - 1) * 0.72 : 0
+        const cost = height + crowd + Math.abs(i - 1) * 0.12 + Math.min(3, place) * 0.33
+        let last = -1,
+          score = Infinity
+        for (const [index, before] of previous.entries()) {
+          const travel = movement([before.note], [note])
+          const distance = Math.max(0, h.beat - before.note.beat - before.note.length)
+          const combined = before.score + travel / Math.max(1, 1 + distance * 0.6)
+          if (combined < score) {
+            last = index
+            score = combined
+          }
+        }
+        return { note, score: cost + (last < 0 ? 0 : score), last }
+      })
+      path.push(row.map((r) => r.last))
+      previous = row
+    }
+    let f = previous.reduce((i, r, j) => (r.score < previous[i].score ? j : i), 0)
+    for (let j = own.length - 1; j >= 0; j--) {
+      fingers.set(own[j], { ...own[j], hand, finger: f + 1 })
+      f = path[j][f]
+    }
+  }
+  return hits.map((h) => fingers.get(h)!)
+}
+
 const cache = new WeakMap<Phrase, Phrase>()
 export function playableHands(phrase: Phrase): Phrase {
   const cached = cache.get(phrase)
@@ -167,7 +245,7 @@ export function playableHands(phrase: Phrase): Phrase {
     ? phrase.hits
     : phrase.kind === 'drum'
       ? drumFingers(phrase.hits)
-      : plan(phrase.hits)
+      : melody(phrase.hits)
   // Missing a feasible grip must never remove the music. The keys still
   // play, and a different voicing can make a hand demo possible later.
   const result = supplied || hits.length !== phrase.hits.length ? phrase : { ...phrase, hits }

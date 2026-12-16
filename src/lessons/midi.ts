@@ -19,7 +19,14 @@ export type SongPart = {
 }
 export type Bar = { beat: number; length: number; meter: string }
 type Tempo = { beat: number; micros: number; time: number }
-export type MidiSong = { parts: SongPart[]; bars: Bar[]; tempo: Tempo[]; seconds: number; ppq: number }
+export type MidiSong = {
+  digest?: string
+  parts: SongPart[]
+  bars: Bar[]
+  tempo: Tempo[]
+  seconds: number
+  ppq: number
+}
 const bad = () => Error('This is not a complete Standard MIDI File. Try another .mid or .midi arrangement.')
 const large = () => Error('This song is too large. Choose a MIDI excerpt with fewer tracks or bars.')
 function name(bytes: Uint8Array) {

@@ -7,7 +7,7 @@ import { engine } from '../audio/engine'
 import { machine, type PerformanceEvent } from '../instrument/machine'
 import { patchFor } from '../instrument/patches'
 import { midi, type MidiRoute } from './midi'
-import { forNextPass } from './practice'
+import { forNextPass, passClock } from './practice'
 import { assess, type Score } from './scoring'
 import { clamp, mod, type Hit, type Phrase, type Played, type Voice } from './music'
 import { harmony } from '../course/harmony'
@@ -31,6 +31,7 @@ export type SessionOptions = {
   offset?: number
   loop?: boolean
   maxPasses?: number
+  countBetween?: boolean
   click?: boolean
   backing?: Backing
   song?: BandSettings
@@ -47,6 +48,8 @@ export type SessionOptions = {
   onEnd?: (score?: Score) => void
   onPass?: (score: Score) => void
 }
+const reset = (o: SessionOptions) => (o.loop && o.countBetween ? (o.count ?? 0) : 0)
+const cycleBeats = (o: SessionOptions) => o.phrase.beats + reset(o)
 type Queued = Hit & {
   patch?: Patch
   role: 'companion' | 'target' | 'click' | 'bass' | 'drums' | 'riser' | 'chord'
@@ -230,8 +233,8 @@ export class Transport {
     const o = (this.options = { ...this.options, ...update })
     const beat = ((this.scheduledUntil - this.audioStart) * o.bpm) / 60
     this.queue = this.buildQueue(o)
-    this.cycle = Math.max(0, Math.floor(beat / o.phrase.beats))
-    const index = this.queue.findIndex((q) => q.beat + this.cycle * o.phrase.beats > beat)
+    this.cycle = Math.max(0, Math.floor((beat + reset(o)) / cycleBeats(o)))
+    const index = this.queue.findIndex((q) => q.beat + this.cycle * cycleBeats(o) > beat)
     this.index = index === -1 ? this.queue.length : index
     this.schedule()
     this.emit()
@@ -253,14 +256,14 @@ export class Transport {
       if (this.index >= this.queue.length) {
         if (!o.loop || this.cycle + 1 >= (o.maxPasses ?? Infinity)) return
         this.cycle++
-        this.index = this.queue.findIndex((n) => n.beat >= 0)
+        this.index = this.queue.findIndex((n) => n.beat >= -reset(o))
         if (this.index < 0) {
           this.queue = []
           return
         }
       }
       const n = this.queue[this.index]
-      const at = this.audioStart + (n.beat + this.cycle * o.phrase.beats) * unit
+      const at = this.audioStart + (n.beat + this.cycle * cycleBeats(o)) * unit
       if (at > this.scheduledUntil) return
       this.index++
       if (at < engine.time - 0.075) continue
@@ -332,20 +335,21 @@ export class Transport {
       o.onStart?.(recordAt - engine.time)
     }
     this.runBeat = beat
-    this.beat = beat < 0 ? Math.max(-(o.count ?? 0), beat) : o.loop ? mod(beat, beats) : beat
-    if (beat >= beats * (o.loop ? (o.maxPasses ?? Infinity) : 1)) {
+    const phase = passClock(beat, beats, reset(o), o.loop ? (o.maxPasses ?? Infinity) : 1)
+    this.beat = beat < 0 ? Math.max(-(o.count ?? 0), beat) : o.loop ? phase.position : beat
+    if (phase.finished) {
       if (o.mode === 'play') this.score = assess(o.phrase, this.played, o.bpm)
       this.finish()
       return
     }
-    if (beat >= (this.passes + 1) * beats && o.loop) {
+    if (phase.pass > this.passes && o.loop) {
       if (o.mode === 'play') {
         this.score = assess(o.phrase, this.played, o.bpm)
         o.onPass?.(this.score)
         this.played = this.nextPass
         this.nextPass = []
       }
-      this.passes = Math.floor(beat / beats)
+      this.passes = phase.pass
     }
     this.emit()
     this.frame = requestAnimationFrame(this.animate)
@@ -359,9 +363,12 @@ export class Transport {
       e.at -
       this.startTime -
       (this.mode === 'calibrate' ? 0 : midi.prefs.latency) -
-      (this.passes * o.phrase.beats * 60000) / o.bpm
+      (this.passes * cycleBeats(o) * 60000) / o.bpm
     if (e.down) {
       if (at < -220) return
+      // Input can reach us just before the animation clock rolls over.
+      if (reset(o) && at >= (o.phrase.beats * 60000) / o.bpm && at < (cycleBeats(o) * 60000) / o.bpm - 220)
+        return
       if (this.mode === 'wait') {
         const i = o.phrase.hits.findIndex(
           (h, i) => !this.waitDone.has(i) && h.beat === this.waitAt && h.note === e.note,
@@ -383,19 +390,19 @@ export class Transport {
         o.loop &&
         this.passes + 1 < (o.maxPasses ?? Infinity) &&
         this.mode === 'play' &&
-        forNextPass(o.phrase, e.note, at, o.bpm)
+        (reset(o) ? at >= (cycleBeats(o) * 60000) / o.bpm - 220 : forNextPass(o.phrase, e.note, at, o.bpm))
       const target = carry ? this.nextPass : this.played
       if (target.length < 512)
         target.push({
           note: e.note,
-          at: carry ? at - (o.phrase.beats * 60000) / o.bpm : at,
+          at: carry ? at - (cycleBeats(o) * 60000) / o.bpm : at,
           id: e.id,
           velocity: e.velocity,
         })
     } else {
       const next = this.nextPass.findLast((v) => v.id === e.id && v.duration === undefined)
       const n = next ?? this.played.findLast((v) => v.id === e.id && v.duration === undefined)
-      if (n) n.duration = clamp(at - n.at - (next ? (o.phrase.beats * 60000) / o.bpm : 0), 0, 60000)
+      if (n) n.duration = clamp(at - n.at - (next ? (cycleBeats(o) * 60000) / o.bpm : 0), 0, 60000)
     }
     if (this.mode === 'play') this.score = assess(o.phrase, this.played, o.bpm, at)
     this.emit()

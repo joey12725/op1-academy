@@ -240,6 +240,27 @@ export function section(song: MidiSong, pick: PartSettings) {
     beats: beatRound(right - first.beat),
   }
 }
+export function scoreReference(song: MidiSong, p: SongPart, left: number, right: number) {
+  const hits = notesIn(p, left, right)
+  const start = secondsAt(song.tempo, left)
+  const end = secondsAt(song.tempo, right)
+  return hits.length && hits.length <= 192 && end - start <= 180
+    ? {
+        drum: p.drum,
+        seconds: end - start,
+        notes: hits.map((n) => {
+          const onset = secondsAt(song.tempo, left + n.beat)
+          return {
+            note: n.note,
+            at: Math.max(0, onset - start),
+            gate: Math.max(0.01, Math.min(end, secondsAt(song.tempo, left + n.beat + n.length)) - onset),
+            level: n.velocity / 127,
+          }
+        }),
+      }
+    : undefined
+}
+
 export function arrangePart(song: MidiSong, pick: PartSettings, src: LessonSource) {
   const { p, bars, first, right, hits, beats } = section(song, pick)
   const bpm = bpmAt(song.tempo, first.beat)
@@ -279,6 +300,19 @@ export function arrangePart(song: MidiSong, pick: PartSettings, src: LessonSourc
   }
   const source: LessonSource = {
     ...src,
+    ...(song.digest
+      ? {
+          scorePlan: {
+            digest: song.digest,
+            track: pick.track,
+            total: song.bars.length,
+            reduction: pick.reduction,
+            grid: pick.grid === 2 || pick.grid === 3 || pick.grid === 4 ? pick.grid : 0,
+            keys: target.kind === 'drum' ? 0 : target.transpose - 12 * target.octave,
+            offset: 0,
+          },
+        }
+      : {}),
     bpm: +bpm.toFixed(2),
     meter: first.meter,
     program: p.program,
@@ -291,25 +325,7 @@ export function arrangePart(song: MidiSong, pick: PartSettings, src: LessonSourc
     start,
     end,
     anchors: bars.map((b) => secondsAt(song.tempo, b.beat)),
-    reference:
-      hits.length <= 192 && end - start <= 180
-        ? {
-            drum: p.drum,
-            seconds: end - start,
-            notes: hits.map((n) => {
-              const onset = secondsAt(song.tempo, first.beat + n.beat)
-              return {
-                note: n.note,
-                at: Math.max(0, onset - start),
-                gate: Math.max(
-                  0.01,
-                  Math.min(end, secondsAt(song.tempo, first.beat + n.beat + n.length)) - onset,
-                ),
-                level: n.velocity / 127,
-              }
-            }),
-          }
-        : undefined,
+    reference: scoreReference(song, p, first.beat, right),
     changes,
   }
   return { source, target }

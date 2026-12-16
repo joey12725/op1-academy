@@ -183,3 +183,24 @@ describe('Fingering for music without a score', () => {
     expect(revised.hits.map((h) => h.beat)).toEqual([0, 0, 0])
   })
 })
+it('keeps resting wrists on their own sides across a wide melody and preserves the positions in the join', () => {
+  const tune = [53, 60, 65, 76, 72, 67, 60, 65, 67, 63, 60, 60, 65, 67, 70, 65]
+  const input: Phrase = {
+    kind: 'synth',
+    beats: 16,
+    hits: tune.map((note, beat) => ({ beat, note, length: 0.75 })),
+  }
+  const line = playableHands(input).hits
+  expect(line.map((n) => n.note)).toEqual(tune)
+  expect(line[3].hand).toBe('R')
+  expect(line[0].hand).toBe('L')
+  expect(Math.max(...line.filter((h) => h.hand === 'L').map((h) => h.note))).toBeLessThan(
+    Math.min(...line.filter((h) => h.hand === 'R').map((h) => h.note)),
+  )
+  for (let beat = 4; beat < 12; beat += 0.05) {
+    const cues = gestures({ hits: line, beat, bpm: 110, mistake: false })
+    const left = cues.filter((g) => g.hand === 'L').map((g) => Number(g.key.slice(1)))
+    const right = cues.filter((g) => g.hand === 'R').map((g) => Number(g.key.slice(1)))
+    expect(Math.max(...left)).toBeLessThan(Math.min(...right))
+  }
+})

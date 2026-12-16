@@ -52,17 +52,18 @@ export function updateTarget(work: StudyWork, target: Passage): StudyWork {
   }
   if (target.bpm !== work.target.bpm && !changes.includes('Practice tempo changed.'))
     changes.push('Practice tempo changed.')
+  const source = { ...work.source, changes: changes.slice(-16) }
+  if (changed && source.join) source.join = { ...source.join, repeated: false }
   const alternate = schoolPatch(target, target.alternate)
   return {
     ...work,
     target,
-    source: { ...work.source, changes: changes.slice(-16) },
+    source,
     outline: {
       ...work.outline,
       ...(changed && work.author === 'Local'
         ? {
-            ...makeLocal({ question: '', role: work.role, prepared: { target, source: work.source } })
-              .outline,
+            ...makeLocal({ question: '', role: work.role, prepared: { target, source } }).outline,
             title: work.outline.title,
           }
         : {}),

@@ -2,20 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, ExternalLink, FileMusic, Search } from 'lucide-react'
 import { api } from '../lib/teacher'
 import { clamp, timeText } from '../lib/music'
-import { bandOptions, savedSong } from './band'
+import { bandOptions, savedSong, recoverAddress, type OriginalParts } from './band'
 import { ChooseBand } from './SongParts'
 import { firstBar, arrangePart, type PartSettings } from './passage'
 import {
   rankedParts,
   instrumentName,
-  parseMidi,
   secondsAt,
   suggestedRole,
   type MidiSong,
   type PartRole,
   midiLimit,
 } from './midi'
-import { parseScore } from './score'
+import { openScore, loadScore } from './scoreFile'
 import { publicLink, type LessonSource } from './types'
 import type { Prepared } from './author'
 import { Comparison, Timeline } from './common'
@@ -33,7 +32,7 @@ type Match = {
 type Selected = {
   song: MidiSong
   source: LessonSource
-  saved?: { track: number; role: PartRole; base: number; start: number }
+  saved?: { track: number; role: PartRole; base: number; start: number; original?: OriginalParts }
 }
 type Update = (p?: Prepared) => void
 const reduction = (role: PartRole) =>
@@ -151,6 +150,7 @@ function PartPicker({
         value.source.changes.unshift('From your saved bars at the lesson tempo.')
       }
       if (others.length) value.source.companions = others
+      if (saved?.original) recoverAddress(value, saved.original, pick)
       return { value }
     } catch (err) {
       return { error: err instanceof Error ? err.message : 'Try another part.' }
@@ -215,40 +215,57 @@ function PartPicker({
           </select>
         </label>
       </div>
-      <div className="my-density" title="Drag to a bar. Taller marks have more notes.">
-        <svg viewBox="0 0 640 66" preserveAspectRatio="none" aria-hidden="true">
-          {shape.map((n, i) => {
-            const h = 2 + 60 * Math.sqrt(n / max)
-            return (
-              <rect
-                key={i}
-                x={(640 * i) / shape.length}
-                y={64 - h}
-                width={(638 / shape.length) * 0.85}
-                height={h}
-                rx={1.4}
-                fill={n ? '#7e96b0' : '#d7dce0'}
-              />
-            )
-          })}
-          <rect
-            x={(640 * pick.first) / bars}
-            y={0}
-            width={Math.max(3, (640 * pick.bars) / bars)}
-            height={66}
-            fill="#ff632a"
-            fillOpacity=".68"
+      {chosen && (
+        <>
+          {' '}
+          <ChooseBand
+            target={chosen.target}
+            parts={chosen.source.companions ?? []}
+            player={player}
+            change={select}
+            {...band}
           />
-        </svg>
-        <input
-          type="range"
-          aria-label="Find a passage by bar"
-          min={1}
-          max={bars}
-          value={pick.first + 1}
-          onChange={(e) => update({ first: +e.target.value - 1 })}
-        />
-      </div>
+          {!chosen.source.companions && (
+            <Comparison value={chosen.target} source={chosen.source} player={player} />
+          )}
+        </>
+      )}
+      {bars > 2 && (
+        <div className="my-density" title="Drag to a bar. Taller marks have more notes.">
+          <svg viewBox="0 0 640 66" preserveAspectRatio="none" aria-hidden="true">
+            {shape.map((n, i) => {
+              const h = 2 + 60 * Math.sqrt(n / max)
+              return (
+                <rect
+                  key={i}
+                  x={(640 * i) / shape.length}
+                  y={64 - h}
+                  width={(638 / shape.length) * 0.85}
+                  height={h}
+                  rx={1.4}
+                  fill={n ? '#7e96b0' : '#d7dce0'}
+                />
+              )
+            })}
+            <rect
+              x={(640 * pick.first) / bars}
+              y={0}
+              width={Math.max(3, (640 * pick.bars) / bars)}
+              height={66}
+              fill="#ff632a"
+              fillOpacity=".68"
+            />
+          </svg>
+          <input
+            type="range"
+            aria-label="Find a passage by bar"
+            min={1}
+            max={bars}
+            value={pick.first + 1}
+            onChange={(e) => update({ first: +e.target.value - 1 })}
+          />
+        </div>
+      )}
       <div className="my-bar-fields">
         <label>
           Start bar
@@ -330,17 +347,14 @@ function PartPicker({
       {chosen && (
         <>
           <Timeline value={chosen.target} fraction={player.playing ? player.fraction : undefined} />
-          <p className="small">
-            Is this the part you remember? Move along the strip to try a different passage.
-          </p>
-          <ChooseBand
-            target={chosen.target}
-            parts={chosen.source.companions ?? []}
-            player={player}
-            change={select}
-            {...band}
-          />
-          <Comparison value={chosen.target} source={chosen.source} player={player} />
+          {bars > 2 && (
+            <p className="small">
+              Is this the part you remember? Move along the strip to try a different passage.
+            </p>
+          )}
+          {chosen.source.companions && (
+            <Comparison value={chosen.target} source={chosen.source} player={player} />
+          )}
           {chosen.source.changes.length > 0 && (
             <p className="my-caution">{chosen.source.changes.join(' ')}</p>
           )}
@@ -350,20 +364,7 @@ function PartPicker({
   )
 }
 export async function arrangement(m: Match, signal: AbortSignal) {
-  const score = m.catalog === 'score'
-  const response = await fetch(score ? '/api/score-file' : '/api/midi-file', {
-    method: 'POST',
-    signal,
-    headers: { 'X-Academy': '1', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ number: m.id }),
-  })
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({}))
-    throw Error(err.error || 'Could not open the arrangement. Try another or choose your own MIDI.')
-  }
-  const file = await response.arrayBuffer()
-  if (file.byteLength > midiLimit) throw Error('Use a MIDI or score file under 4 MB.')
-  return score ? parseScore(file) : parseMidi(file)
+  return loadScore(m.id, m.catalog === 'score', signal)
 }
 export function SongPicker({
   seed,
@@ -450,7 +451,7 @@ export function SongPicker({
       if (f.size > midiLimit) throw Error('Choose a MIDI or score file up to 4 MB.')
       const raw = await f.arrayBuffer()
       const score = /\.sequence$/i.test(f.name)
-      const song = score ? parseScore(raw) : parseMidi(raw)
+      const song = await openScore(raw, score)
       signal.throwIfAborted()
       select({
         song,

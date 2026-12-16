@@ -5,6 +5,8 @@ import { type Passage, type StudyWork, workSchema } from './types'
 import { schoolPatch } from './passage'
 import { pulseGrid } from '../lib/meter'
 import { label } from '../lib/music'
+import { sectionPlan, sectionNames } from './sections'
+import { beatRound } from './passage'
 import type { Plan } from './author'
 export function makeLocal({ role, prepared }: Plan): StudyWork {
   const { target, source } = prepared
@@ -73,7 +75,7 @@ export function makeLocal({ role, prepared }: Plan): StudyWork {
         'then land on ' +
         name(-1) +
         '. Keep the rhythm when you change one note.'
-  return workSchema.parse({
+  const work = workSchema.parse({
     role,
     author: 'Local',
     source,
@@ -83,7 +85,13 @@ export function makeLocal({ role, prepared }: Plan): StudyWork {
       title: source.title.slice(0, 83) + ' · ' + role + (source.bar ? ' · bar ' + source.bar : ''),
       skill: role + ' by ear',
       idea: intro,
-      listen: 'Listen for the first ' + name(0) + '. Tap along and keep the pulse through a gap.',
+      listen: drums
+        ? name(0) + ' opens the pattern. Can you tap its rhythm alone?'
+        : role === 'Chords'
+          ? 'Hum the lowest note. When does it move?'
+          : count === 1
+            ? 'How long does the sound hang in the air? Tap where it starts.'
+            : 'Hum the opening. Does the next note go up, down or stay put?',
       tryIt,
       takeA: choices[0],
       takeB: choices[1],
@@ -111,6 +119,37 @@ export function makeLocal({ role, prepared }: Plan): StudyWork {
             ? 'envelope'
             : 'endless',
       genre: 0,
+    },
+  })
+  return connectedOutline(work)
+}
+function connectedOutline(work: StudyWork) {
+  const { source, target, role } = work
+  const section = sectionPlan(work)
+  if (!section) return work
+  const { split, repeated } = section
+  const landing = target.hits.find((h) => h.beat >= split)!
+  const gap = beatRound(landing.beat - split)
+  const where = label(landing.note, target.kind, true)
+  const cue =
+    gap > 0.01 ? 'Count through the space before ' + where + '.' : 'Land on ' + where + ' as B begins.'
+  return workSchema.parse({
+    ...work,
+    outline: {
+      ...work.outline,
+      title: source.title.slice(0, 68) + ' · ' + role + ' · ' + sectionNames(source),
+      skill: 'Connect two sections',
+      idea: 'Keep a steady pulse as one idea ends and the next begins. Leave the band playing through a missed note.',
+      listen: repeated
+        ? 'Your part repeats. Can you hear a change behind it?'
+        : 'Hum where B comes in. What tells you it is about to start?',
+      tryIt: cue + ' Practice B, then loop the join. Play both without stopping.',
+      identity: cue + ' Listen for the change under your part.',
+      takeA: 'Play A into B and keep going through the repeats. Recover on the next pulse if you miss.',
+      takeB:
+        'Change only the very last ending. Would you rather hear a short answer or an empty last beat?',
+      transfer:
+        'Try the same transition without the guide. Change the speed a little or leave one instrument out.',
     },
   })
 }

@@ -68,7 +68,29 @@ export const companion = z
     p.hits.every((h, i) => h.beat + h.length <= 32.00001 && (!i || p.hits[i - 1].beat <= h.beat)),
   )
 export type Companion = z.infer<typeof companion>
+// A score locator is enough to reopen the exact track. The original file
+// stays in memory in this tab and never becomes part of the lesson backup.
+const scorePlan = z.object({
+  digest: z.string().regex(/^[0-9a-f]{64}$/),
+  track: z.int().min(0).max(65535),
+  total: z.int().min(1).max(10000),
+  reduction: z.enum(['top', 'low', 'full', 'core']),
+  grid: z.union([z.literal(0), z.literal(2), z.literal(3), z.literal(4)]),
+  // Starting key from the original score to this part's 24 physical keys.
+  keys: z.int().min(-127).max(127),
+  // Derived lessons may start from a previously transposed backing part.
+  offset: z.int().min(-127).max(127),
+})
+export type ScorePlan = z.infer<typeof scorePlan>
+const join = z.object({
+  previous: personalId,
+  barsA: z.int().min(1).max(31),
+  barB: z.int().min(1).max(10000),
+  repeated: z.boolean(),
+})
 export const sourceSchema = z.object({
+  scorePlan: scorePlan.optional(),
+  join: join.optional(),
   companions: z
     .array(companion)
     .min(1)

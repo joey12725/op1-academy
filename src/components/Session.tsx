@@ -1,3 +1,13 @@
+import { RunStrip, SectionPractice } from '../lessons/SectionPractice'
+import {
+  type PracticeSection,
+  performanceBars,
+  phraseWindow,
+  sectionPlan,
+  sectionRange,
+  transitionTip,
+} from '../lessons/sections'
+import { KeepPlaying } from '../lessons/ContinueSong'
 import { ShapeSong } from '../lessons/ShapeSong'
 import { PlayBand, type PracticeMix } from '../lessons/SongParts'
 import { pulseGrid, silentBar } from '../lib/meter'
@@ -138,7 +148,11 @@ function Study({
   const [metronome, setClick] = useState(true)
   const grid = pulseGrid(l.phrase.meter)
   const companions = personal?.source.companions
-  const [range, setRange] = useState(-1)
+  const join = personal && !custom && !creative ? sectionPlan(personal) : undefined
+  const [section, setSection] = useState<PracticeSection>(() =>
+    join && stage === 1 ? (join.repeated ? 'join' : 'B') : -1,
+  )
+  const { from: range, beats: span } = sectionRange(section, grid.bar, join)
   const fromScore = personal?.source.kind === 'midi' || personal?.source.kind === 'score'
   const songControls = !!companions && !custom && (stage === 1 || stage === 2)
   const song = useMemo(
@@ -179,7 +193,9 @@ function Study({
   const [onlyAudio, setOnlyAudio] = useState(false)
   const [standard, setStandard] = useState(true)
   const songBars = companions || fromScore ? Math.max(1, Math.round(l.phrase.beats / grid.bar)) : 0
-  const [bars, setBars] = useState(songBars || (l.project === 5 ? 0 : 4))
+  const [bars, setBars] = useState(() =>
+    join ? performanceBars(join, machine.tempo) : songBars || (l.project === 5 ? 0 : 4),
+  )
   const [genre, setGenre] = useState(l.genre)
   useEffect(() => {
     tutor({ band: { backing, genre, song } })
@@ -212,21 +228,28 @@ function Study({
       : undefined
   const former = formerIds ? book.takes.filter((t) => formerIds.has(t.lesson)) : []
   const prompt = takeMode === 0 ? l.takeA : l.takeB
-  const maxSecs = l.project === 5 ? 120 : 90
+  const maxSecs = l.project === 5 || join ? 120 : 90
   const base = useMemo(() => custom ?? (stage === 0 ? warmup(l, warm) : l.phrase), [l, warm, custom, stage])
-  const phrase = useMemo(
-    () =>
-      range < 0
-        ? base
-        : {
-            ...base,
-            beats: grid.bar,
-            hits: base.hits
-              .filter((h) => h.beat >= range && h.beat < range + grid.bar)
-              .map((h) => ({ ...h, beat: h.beat - range })),
-          },
-    [range, base, grid.bar],
-  )
+  const phrase = useMemo(() => phraseWindow(base, range, span), [base, range, span])
+  const chooseSection = (next: PracticeSection) => {
+    setSection(next)
+    setScore(undefined)
+    setOffset(0)
+    setTries(0)
+    setHidden(false)
+    setOne(false)
+    if (next === 'join') setLoop(!book.preferences.audioId || !!midi.input)
+    else if (next === -1 && join) setLoop(false)
+  }
+  const joinTip =
+    score &&
+    join &&
+    !unchecked &&
+    section !== 'B' &&
+    section !== 'A' &&
+    (section === 'join' || section === -1)
+      ? transitionTip(phrase, join.split - Math.max(0, range), score)
+      : undefined
   const ghost = (stage === 0 && warm === 1) || l.id === 'p1-4'
   const isCreate = stage === 2,
     isKeep = stage === 3
@@ -241,7 +264,18 @@ function Study({
   const faded = t.options?.maxPasses === 4 && t.mode === 'play'
   const hints = demo || t.mode === 'wait' ? 'full' : prompts(hidden, one, faded, t.passes)
   const quiet = ghost && t.mode === 'play' && silentBar(t.beat, grid.bar)
-  const response = score ? feedback(score, phrase, tries - 1, lastEar) : undefined
+  const resultAdvice = score ? feedback(score, phrase, tries - 1, lastEar) : undefined
+  const response =
+    join && section !== -1 && resultAdvice?.action === 'create'
+      ? {
+          ...resultAdvice,
+          text:
+            section === 'join'
+              ? 'You carried the change by ear. Start at the beginning now, and play through the ending.'
+              : 'You know that section by ear. Try the last bar of A into the beginning of B.',
+          label: section === 'join' ? 'Play through once' : 'Practice the transition',
+        }
+      : resultAdvice
   const noKeys = !!score && !score.matched && !score.extra
   const tryAudio = noKeys && !!book.preferences.audioId
   const firstHint = response?.action === 'ear' && !one && !lastEar && !loop
@@ -278,7 +312,7 @@ function Study({
   useEffect(() => {
     if (custom) {
       setScore(undefined)
-      setRange(-1)
+      setSection(-1)
       setHidden(false)
     }
   }, [custom])
@@ -354,6 +388,7 @@ function Study({
       count: mode === 'play' ? pulseGrid(target.meter).bar : 0,
       click: metronome,
       loop: repeat,
+      countBetween: !!join && section === 'join' && repeat,
       maxPasses: repeat && book.preferences.autoFade ? 4 : undefined,
       chordOffset: Math.max(0, range),
       song,
@@ -469,7 +504,8 @@ function Study({
         void begin('play', false, { byEar: true })
         break
       case 'create':
-        goStage(2)
+        if (join && section !== -1) chooseSection(section === 'join' ? -1 : 'join')
+        else goStage(2)
         break
       case 'again':
         if (lastEar) {
@@ -797,6 +833,15 @@ function Study({
                   <Tempo />
                 </div>
               </div>
+              {join && stage === 1 && (
+                <SectionPractice
+                  plan={join}
+                  which={section}
+                  choose={chooseSection}
+                  disabled={doing || cap.busy}
+                  tip={joinTip}
+                />
+              )}
               {songControls && (
                 <PlayBand
                   parts={companions}
@@ -817,6 +862,14 @@ function Study({
                     </button>
                   </div>
                   <p>{prompt}</p>
+                  {join && (
+                    <RunStrip
+                      p={join}
+                      bars={bars}
+                      position={doing && t.mode === 'jam' ? t.beat : undefined}
+                      change={takeMode === 1}
+                    />
+                  )}
                   {!inStudio && mission === undefined && (
                     <Invention
                       lesson={l}
@@ -862,7 +915,17 @@ function Study({
                       onChange={(e) => setBars(+e.target.value)}
                     >
                       {(songBars
-                        ? [...new Set([songBars, songBars * 2, 4, 8, 16, 0])].filter((n) => n <= 32)
+                        ? [
+                            ...new Set([
+                              songBars,
+                              songBars * 2,
+                              ...(join ? [performanceBars(join, machine.tempo), bars] : []),
+                              4,
+                              8,
+                              16,
+                              0,
+                            ]),
+                          ].filter((n) => n <= 32)
                         : [4, 8, 16, 0]
                       ).map((n) => (
                         <option key={n} value={n}>
@@ -1078,14 +1141,21 @@ function Study({
                       <select
                         className="select"
                         aria-label="Practice section"
-                        value={range}
+                        value={section}
                         disabled={doing}
                         onChange={(e) => {
-                          setRange(+e.target.value)
-                          setScore(undefined)
+                          const v = e.target.value
+                          chooseSection(v === 'A' || v === 'B' || v === 'join' ? v : +v)
                         }}
                       >
                         <option value={-1}>Whole phrase</option>
+                        {join && stage === 1 && (
+                          <>
+                            {join.hasA && <option value="A">A alone</option>}
+                            <option value="B">B alone</option>
+                            <option value="join">Loop the join</option>
+                          </>
+                        )}
                         {Array.from({ length: Math.ceil(base.beats / grid.bar) }, (_, i) => (
                           <option
                             key={i}
@@ -1168,6 +1238,7 @@ function Study({
                 remember, or go back and record a take.
               </p>
             )}
+            {personal && <KeepPlaying record={personal} />}
             {personal && companions && <ShapeSong record={personal} takes={member} />}
             {former.length > 0 && (
               <details>

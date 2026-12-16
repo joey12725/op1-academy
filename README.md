@@ -39,6 +39,8 @@ Type **“Teach me the drums from Take On Me by a-ha”** in Astra chat, paste a
 
 If the song has separate parts, switch between **Everyone**, **Just my part** and **Without me** as it plays. Fill the gap, record your own answer, then send your take and up to three supporting parts to Arrange. You can pull out a part for one section and hear the difference on virtual Tape.
 
+Choose **Connect another section** to [learn a transition](docs/personal-lessons.md#keep-playing-into-the-next-section). Practice the end of A into the start of B, play the whole passage without stopping, then try a longer take with your own ending.
+
 Each lesson starts by ear. Hear the reference and the OP-1 version, edit notes, explore two suggested sounds, play slowly, then change one detail. **Course → My lessons** keeps your work in this browser. MIDI files and local score lessons also work without a teacher account. [Make and save a personal lesson](docs/personal-lessons.md).
 
 ![A personal lesson opens with a listening question and a tape player for tapping the rhythm](docs/images/listen.webp)

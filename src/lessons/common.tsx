@@ -48,12 +48,14 @@ export function AudioChoice({
 }
 export function Timeline({
   value,
+  split,
   select,
   index,
   fraction,
   offset = 0,
 }: {
   value: Passage
+  split?: number
   select?: (index: number) => void
   index?: number
   fraction?: number
@@ -74,6 +76,16 @@ export function Timeline({
         viewBox="0 0 640 92"
         preserveAspectRatio="none"
       >
+        {!!split && (
+          <rect
+            x={(640 * split) / beats}
+            y="0"
+            width={(640 * (beats - split)) / beats}
+            height="92"
+            rx="4"
+            fill="#e1f0ff"
+          />
+        )}
         {Array.from({ length: Math.ceil(beats / pulse) }, (_, i) => i * pulse).map((i) => (
           <line
             key={i}
@@ -85,6 +97,17 @@ export function Timeline({
             strokeWidth={i % bar ? 1 : 2}
           />
         ))}
+        {!!split && (
+          <line
+            x1={(640 * split) / beats}
+            x2={(640 * split) / beats}
+            y1="0"
+            y2="92"
+            stroke="#0a6cb7"
+            strokeWidth="2"
+            strokeDasharray="5 4"
+          />
+        )}
         {hits.map((n, i) => (
           <rect
             key={i}

@@ -32,3 +32,11 @@ export function forNextPass(phrase: Phrase, note: number, at: number, bpm: numbe
     }
   return Math.abs(next + first - at) < Math.abs(at - last)
 }
+// Looping a transition is a drill. Count the learner back in instead of
+// teaching the backwards jump as a second transition. The reset is outside
+// the scored phrase and there is no count at the very end.
+export function passClock(beat: number, beats: number, rest: number, passes: number) {
+  const stride = beats + rest
+  const pass = Math.max(0, Math.floor((beat + rest) / stride))
+  return { pass, position: beat - pass * stride, finished: beat >= passes * stride - rest }
+}

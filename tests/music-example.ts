@@ -129,7 +129,7 @@ export function soloLine(keys = [60, 64, 67, 72, 67, 64, 62, 60]) {
 }
 // Two bars at 150 BPM. Its 23-semitone melody can only fit with a
 // non-octave move, and the fifth track deliberately doubles that line.
-export function ensembleFile() {
+export function ensembleFile(full = false) {
   const chunk = (name: string, bytes: number[]) => [
     ...Array.from(name, (c) => c.charCodeAt(0)),
     0,
@@ -149,7 +149,9 @@ export function ensembleFile() {
       192 + channel,
       program,
     ]
-    for (const [i, n] of notes.entries())
+    const extra = name === 'Lead' ? [64, 60, 57, 57, 62, 64, 67, 62] : notes.slice().reverse()
+    const line = full ? [...notes, ...extra, ...extra, ...notes] : notes
+    for (const [i, n] of line.entries())
       bytes.push(i ? 24 : 0, 144 + channel, n, 96, 72, 128 + channel, n, 0)
     bytes.push(24, 255, 47, 0)
     return chunk('MTrk', bytes)
