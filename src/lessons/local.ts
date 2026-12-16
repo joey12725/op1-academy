@@ -80,7 +80,7 @@ export function makeLocal({ role, prepared }: Plan): StudyWork {
     author: 'Local',
     source,
     target,
-    screens: [],
+    screens: prepared.screens ?? [],
     outline: {
       title: source.title.slice(0, 83) + ' · ' + role + (source.bar ? ' · bar ' + source.bar : ''),
       skill: role + ' by ear',
@@ -106,11 +106,13 @@ export function makeLocal({ role, prepared }: Plan): StudyWork {
         ' for contrast. Which makes the starts of the notes clearer?',
       transfer:
         'On your next visit, try the same rhythm over a new groove. Change one sound and play without a guide.',
-      adaptation: source.keyed
-        ? 'The keys and timing come from your take. Check the sound against the recording.'
-        : source.kind === 'midi' || source.kind === 'score'
-          ? 'This is one part of an arrangement. The sound is an Academy suggestion.'
-          : 'Estimated from the selected line. Check both pitch and timing against your recording.',
+      adaptation: prepared.example
+        ? 'Play the same notes and rhythm as the example in chat. Try a different OP-1 sound on your second pass.'
+        : source.keyed
+          ? 'The keys and timing come from your take. Check the sound against the recording.'
+          : source.kind === 'midi' || source.kind === 'score'
+            ? 'This is one part of an arrangement. The sound is an Academy suggestion.'
+            : 'Estimated from the selected line. Check both pitch and timing against your recording.',
       recipe: drums
         ? 'pattern'
         : role === 'Arrangement'

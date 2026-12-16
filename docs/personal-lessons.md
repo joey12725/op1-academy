@@ -11,6 +11,16 @@ Try one of these in chat.
 
 The studio proposes Melody, Bass, Drums, Chords, Sound or Arrangement. Change it if the part you care about is different. **Create & save with Astra** makes the lesson and saves it in this browser. You can close the conversation and return to **Course → My lessons**. If you were just asking a question, choose **Just answer in chat**.
 
+## Keep something Astra played
+
+Ask for a short playable example. When you hear something worth keeping, choose **Make this a lesson** beneath that reply. For the most recent answer, you can also type “Turn that into a lesson.”
+
+1. Check the question and reply. Choose **Hear example** to check the keys and rhythm. For a drum grid, listen for one bar including swing. Backing tracks and drops stay separate.
+2. Keep the part or change the focus. Switching between drums and synth asks for a fresh part. **Remove chat example** detaches the exchange completely.
+3. Choose **Save locally without AI** for a playable example, or **Create & save with Astra** for tailored coaching. Only the displayed text and selected notes accompany your request. Earlier recordings and camera frames stay out. The screen demonstrations are added locally.
+
+A text reply with no notes gives Astra an idea for a new study. It cannot recover an earlier audio attachment. To teach a particular recording, choose it under **Video or audio**.
+
 ## Learn one part of a song
 
 1. Check the title and artist and press **Find arrangements**. The service searches [BitMidi](https://bitmidi.com/) and, when needed, [Online Sequencer](https://onlinesequencer.net/). **Also search Online Sequencer** finds alternatives. If you already have a public BitMidi or Online Sequencer link, paste it into chat or the song title field and choose **Open this score**. You can also import a Standard MIDI file or a public score exported as a `.sequence` file.

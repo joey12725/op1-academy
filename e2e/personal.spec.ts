@@ -1441,3 +1441,102 @@ test('@portable one wrong key can be heard in context, corrected locally and che
   await expect(d.getByLabel('OP-1 key', { exact: true })).toHaveValue('65')
   expect(calls).toHaveLength(1)
 })
+test('@portable save the exact chat example with its screens without sharing the previous recording', async ({
+  ready: p,
+}) => {
+  const requests = await teacher(p, false)
+  const hits = [
+    { beat: 0, note: 62, length: 0.45 },
+    { beat: 1.5, note: 65, length: 0.4 },
+    { beat: 3, note: 60, length: 0.3 },
+  ]
+  const visual = { screen: 'Nitro', from: 10, turn: 'blue', values: [55, 12, 40, 0] }
+  const answer = 'Keep the offbeat note. Give the last one a short tail.'
+  const question = 'Can you demonstrate a line that leaves space for the drums?'
+  await p.route('**/api/teacher', (r) =>
+    r.fulfill({
+      json: {
+        reply: answer,
+        visual,
+        action: {
+          type: 'demo',
+          label: 'Listen for the gap',
+          phrase: { kind: 'synth', beats: 4, hits },
+          bpm: 102,
+        },
+      },
+    }),
+  )
+  const input = p.getByLabel('Ask Astra', { exact: true })
+  await input.fill(question)
+  await input.press('Enter')
+  const button = p.getByRole('button', { name: 'Make this a lesson', exact: true })
+  await expect(button).toBeVisible()
+  await button.click()
+  const d = sheet(p)
+  await expect(d).toContainText('3 notes · 102 BPM')
+  await expect(d).toContainText('Nitro')
+  await click(p, 'Hear example')
+  await expect(choose(p, 'Stop example')).toBeVisible()
+  await click(p, 'Drums')
+  await expect(d).toContainText('Astra will write a new part')
+  await expect(choose(p, 'Save locally without AI')).toHaveCount(0)
+  await click(p, 'Melody')
+  await click(p, 'Remove chat example')
+  await expect(d).not.toContainText(answer)
+  await expect(choose(p, 'Save locally without AI')).toHaveCount(0)
+  await p.keyboard.press('Escape')
+  await expect(d).toHaveCount(0)
+  await ask(p, 'Can you turn that into a lesson?')
+  await expect(d).toContainText('3 notes · 102 BPM')
+  expect(requests).toEqual([])
+  await click(p, 'Create & save with Astra')
+  await expect(choose(p, 'Start lesson')).toBeVisible()
+  expect(requests).toHaveLength(1)
+  expect(requests[0]).toMatchObject({
+    question: 'Can you turn that into a lesson?',
+    example: { question, answer },
+    target: { kind: 'synth', bpm: 102, hits },
+  })
+  for (const key of ['audio', 'frames', 'movement', 'history']) expect(requests[0][key]).toBeUndefined()
+  await click(p, 'Start lesson')
+  await expect(p.locator('h1')).toContainText(invented.outline.title)
+  await p.reload()
+  await expect(p.locator('h1')).toContainText(invented.outline.title)
+  await expect(p.locator('.loading-device')).toHaveCount(0)
+  await noOverflow(p, 'Saved chat lesson')
+})
+
+test('@portable the chat drum grid becomes a saved exercise with no lesson API call', async ({
+  ready: p,
+}) => {
+  const requests = await teacher(p, false)
+  await p.route('**/api/teacher', (r) =>
+    r.fulfill({
+      json: {
+        reply: 'Stay with the kick at the start.',
+        action: {
+          type: 'groove',
+          genre: 'Pocket',
+          label: 'Pocket swap',
+          bpm: 85,
+          swing: 65,
+          rows: { kick: 'x.......x.......', snare: '....x.......x...', hat: '...............x' },
+        },
+      },
+    }),
+  )
+  const input = p.getByLabel('Ask Astra', { exact: true })
+  await input.fill('Show me a variation of my beat.')
+  await input.press('Enter')
+  await btn(p, 'Make this a lesson').click()
+  await expect(choose(p, 'Drums')).toHaveAttribute('aria-pressed', 'true')
+  await expect(sheet(p)).toContainText('5 hits · 85 BPM')
+  await click(p, 'Save locally without AI')
+  await expect(choose(p, 'Start lesson')).toBeVisible()
+  await click(p, 'Start lesson')
+  await expect(p.locator('h1')).toContainText('Pocket swap')
+  await p.reload()
+  await expect(p.locator('h1')).toContainText('Pocket swap')
+  expect(requests).toEqual([])
+})

@@ -1323,3 +1323,24 @@ details[open] > summary.band-title::after {
   width: auto;
   min-width: 114px;
 }
+.chat-example {
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.chat-example > p {
+  margin: 0;
+}
+.chat-example > p b {
+  margin-right: 6px;
+}
+.chat-to-lesson {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin-top: 8px;
+}
+.chat-to-lesson svg {
+  width: 15px;
+  height: 15px;
+}

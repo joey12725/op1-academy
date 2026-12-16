@@ -17,7 +17,8 @@ import { SongPicker } from './SongPicker'
 import { saveStudy, previewReference } from './shelf'
 import { partRoles } from './midi'
 import { openWorkshop, myLessons } from './launch'
-import { useListen } from './listen'
+import { useListen, playable } from './listen'
+import { prepareExample } from './fromChat'
 import {
   removeLinks,
   roleFrom,
@@ -34,7 +35,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
   const [tab, select] = useState(seed.tab),
     [role, choose] = useState(seed.role)
   const [description, write] = useState(seed.question)
-  const [fixed, lockRole] = useState(!!seed.take || !!seed.source)
+  const [fixed, lockRole] = useState(!!seed.take || !!seed.source || !!seed.chat)
   const [origin, setOrigin] = useState(seed)
   const pasted = tab === 'describe' ? youtubeLink(description) : undefined
   const song = tab === 'describe' && description ? lessonRequest(description) : undefined
@@ -71,8 +72,10 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
   const config = useTutor((s) => s.config)
   const question = removeLinks(description)
   const mark = origin.bookmark ?? origin.source?.bookmark
-  const selected: Prepared | undefined =
-    tab === 'describe'
+  const chat = tab === 'describe' ? origin.chat : undefined
+  const selected: Prepared | undefined = chat
+    ? prepareExample(chat, role)
+    : tab === 'describe'
       ? question
         ? { source: { kind: 'request', title: question.slice(0, 140), changes: [] } }
         : undefined
@@ -135,7 +138,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
       if (!study.audioRef) previewReference(study.family, prepared.preview)
       if (fromChat) {
         postLesson(context.current, study, question)
-        tutor({ draft: '' })
+        if (useTutor.getState().draft.trim() === seed.question || !chat) tutor({ draft: '' })
       }
       openWorkshop({ page: 'review', id: study.id, clip: prepared.preview, fresh: true })
     } catch (e) {
@@ -235,6 +238,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
               aria-pressed={role === r}
               key={r}
               onClick={() => {
+                if (chat) listener.stop()
                 lockRole(true)
                 choose(r)
               }}
@@ -243,6 +247,62 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
             </button>
           ))}
         </div>
+        {chat && (
+          <section aria-label="From this conversation" className="my-moment chat-example">
+            <div className="between wrap">
+              <strong>{chat.title}</strong>
+              <button
+                type="button"
+                className="mini-link"
+                onClick={() => {
+                  listener.stop()
+                  report('')
+                  lockRole(false)
+                  setOrigin({ ...origin, chat: undefined })
+                }}
+              >
+                Remove chat example
+              </button>
+            </div>
+            {chat.words.question && (
+              <p>
+                <b>You</b> {chat.words.question}
+              </p>
+            )}
+            <p>
+              <b>Astra</b> {chat.words.answer}
+            </p>
+            {media && (
+              <div className="row wrap">
+                <button
+                  className="chip"
+                  type="button"
+                  onClick={() => listener.play('chat', playable(media))}
+                >
+                  <Headphones /> {listener.playing === 'chat' ? 'Stop example' : 'Hear example'}
+                </button>
+                <span>
+                  {media.hits.length} {media.kind === 'drum' ? 'hits' : 'notes'} · {media.bpm} BPM
+                </span>
+              </div>
+            )}
+            {listener.problem && <p role="alert">{listener.problem}</p>}
+            {chat.target && !media ? (
+              <p className="my-caution">
+                That example uses {chat.target.kind === 'drum' ? 'drums' : 'synth'}. For this focus Astra
+                will write a new part using only the conversation.
+              </p>
+            ) : (
+              <p className="small">
+                {prepared?.source.changes[0]}{' '}
+                {prepared?.screens?.length
+                  ? 'Screens to keep · ' + prepared.screens.map((s) => s.recipe || s.screen).join(' → ')
+                  : ''}
+              </p>
+            )}
+            <span className="small">Recordings and pictures stay out of this request.</span>
+          </section>
+        )}
         {tab === 'song' && reference?.preview && (
           <section className="my-moment">
             <div className="between wrap">
@@ -337,7 +397,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
             )}
           </div>
         )}
-        {tab === 'describe' && (
+        {tab === 'describe' && !chat && (
           <div className="my-examples">
             <span>Try an idea</span>
             {(
@@ -367,6 +427,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
           <span>
             {[
               question ? 'Your request' : 'Your focus',
+              ...(chat ? ['displayed chat text'] : []),
               ...(media ? [media.hits.length + ' selected notes'] : []),
               ...(prepared.audio ? ['selected audio'] : []),
               ...(prepared.frames?.length ? [prepared.frames.length + ' stills'] : []),
@@ -376,7 +437,9 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
       )}
       {!config?.teacher && (
         <p className="my-caution">
-          Set up Astra for custom coaching. A MIDI part or a clear solo line also works locally.{' '}
+          {chat && media
+            ? 'You can practice this example locally or set up Astra for custom coaching.'
+            : 'Set up Astra for custom coaching. A MIDI part or a clear solo line also works locally.'}{' '}
           <button
             type="button"
             className="mini-link"
@@ -413,7 +476,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
                 Create &amp; save with Astra <ArrowRight />
               </button>
             )}
-            {fromChat && config?.teacher && question && !selection?.preview && (
+            {fromChat && config?.teacher && question && !selection?.preview && !chat && (
               <button
                 className="chip"
                 type="button"

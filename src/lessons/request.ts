@@ -13,6 +13,7 @@ export type RequestSeed = {
   videoTitle?: string
   bookmark?: LessonSource['bookmark']
   source?: LessonSource
+  chat?: import('./fromChat').ChatExample
   take?: Take
   savedBars?: { record: import('./types').PersonalStudy; track: number }
 }

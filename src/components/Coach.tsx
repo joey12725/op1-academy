@@ -212,8 +212,8 @@ function SoundCard({ note }: { note: number }) {
     </button>
   )
 }
-import { lessonRequest } from '../lessons/request'
-import { newStudy, openWorkshop, reviewStudy } from '../lessons/launch'
+import { chatRequest, fromReply } from '../lessons/fromChat'
+import { openWorkshop, reviewStudy } from '../lessons/launch'
 import { BookPlus } from 'lucide-react'
 export function Coach({
   intro,
@@ -291,7 +291,7 @@ export function Coach({
   const send = async (q: string) => {
     setPrompt(false)
     setExtras(false)
-    const lesson = !keys && lessonRequest(q)
+    const lesson = !keys && chatRequest(q, conversation, machine.tempo)
     if (lesson && !busy && !cap.busy && !talking) {
       openWorkshop({ page: 'create', seed: lesson, fromChat: true })
       return
@@ -480,6 +480,22 @@ export function Coach({
                   : v.action.label}
               </button>
             )}
+            {v.role === 'coach' &&
+              !v.studyId &&
+              (v.action || v.visual || v.example || i === conversation.length - 1) && (
+                <button
+                  type="button"
+                  className="mini-link chat-to-lesson"
+                  disabled={talking || cap.busy || busy}
+                  onClick={() => {
+                    const seed = fromReply(conversation, i, machine.tempo)
+                    if (seed) openWorkshop({ page: 'create', seed, fromChat: true })
+                  }}
+                >
+                  <BookPlus />
+                  Make this a lesson
+                </button>
+              )}
           </div>
         ))}
         {busy && (
@@ -524,7 +540,13 @@ export function Coach({
             <button
               className="chip"
               disabled={talking || cap.busy || busy}
-              onClick={() => newStudy(draft, true)}
+              onClick={() =>
+                openWorkshop({
+                  page: 'create',
+                  seed: chatRequest(draft, conversation, machine.tempo, true)!,
+                  fromChat: true,
+                })
+              }
             >
               <BookPlus />
               Create lesson

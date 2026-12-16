@@ -1,3 +1,4 @@
+import { keepScreens, type ChatExample } from './fromChat'
 import { api } from '../lib/teacher'
 import type { ScreenSpec } from '../instrument/movie'
 import { dataURL, type CameraFrame } from '../audio/signal'
@@ -9,6 +10,8 @@ import { removeLinks } from './request'
 
 export type Prepared = {
   source: LessonSource
+  example?: ChatExample['words']
+  screens?: ScreenSpec[]
   target?: Passage
   audio?: Blob
   frames?: CameraFrame[]
@@ -45,6 +48,7 @@ async function send<T>({ question, role, prepared, prior }: Plan, signal: AbortS
   const request = {
     action: listen ? 'listen' : prior ? 'revise' : 'create',
     question: text,
+    example: prepared.example,
     role,
     source: {
       kind: source.kind,
@@ -103,7 +107,7 @@ export async function author(request: Plan, signal: AbortSignal) {
     source,
     target,
     outline: result.outline,
-    screens: result.screens,
+    screens: keepScreens(prepared.screens, result.screens),
   })
   if (!work.success)
     throw Error('This plan needs a shorter passage or a different sound. Your selection is still here.')

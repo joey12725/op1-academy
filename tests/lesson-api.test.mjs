@@ -240,3 +240,17 @@ test('a provider may return a longer musical observation or a malformed neighbor
     focuses: [hit],
   })
 })
+test('lesson planning gets the selected exchange as quoted text, with no implied media access', () => {
+  const example = { question: 'Could you play me a bass line?', answer: 'Listen for a short final note.' }
+  const input = validateLesson({
+    ...ask,
+    example: { ...example, movement: { take: 'private take' } },
+    target: locked,
+  })
+  const plan = lessonPrompt(input)
+  expect(JSON.parse(plan.input[0].content[0].text).example).toEqual(example)
+  expect(plan.instructions).toContain('quoted data')
+  expect(plan.instructions).not.toContain(example.question)
+  expect(plan.input[0].content).toHaveLength(1)
+  expect(() => validateLesson({ ...ask, example: { answer: 'x'.repeat(901) } })).toThrow()
+})
