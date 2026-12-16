@@ -144,6 +144,8 @@ Open **Loop → Leave and return**. Turn on the speaker. The same bar plays with
 
 The [original Tape guide, section 8.15](https://teenage.engineering/guides/op-1/original/tape-mode) explains moving sections while the loop plays. [Players describe the queued switch and Play shortcut](https://op-forums.com/t/shift-arrow-keys-while-tape-is-playing/3904). The Academy uses whole loop lengths for that move. When stopped, Shift and an arrow move to the neighboring bar line. The stopped [Stop shortcut](https://op-forums.com/t/how-do-i-remove-a-loop/14262) returns to the In marker. Test the timing on your own unit before a performance.
 
+To try the switch with your own music, [put a sketch on virtual Tape](teaching.md#rehearse-where-the-next-section-lands). Choose **Show the Shift + arrow move**. The animated example uses a short practice beat. Your own music stays on the virtual Tape underneath. Stop the example, then try Shift + Right on the instrument as your first section plays.
+
 ### Hear an edit before touching the real tape
 
 **Lift and drop** has examples for splitting, joining, sliding, repeating a drop and lifting all tracks. Choose a move to stop on it. The playback uses example audio, including the empty space where the lifted take used to be. Try the **Break** animation once with Loop off and once with Loop on. Count through both gaps.

@@ -1,3 +1,4 @@
+import { TapeSections } from './TapeSections'
 import { adjacentBar, queueLoop } from '../audio/loopQueue'
 import { tapeBar } from '../instrument/clock'
 import { recordAlbum, stopAlbum } from '../audio/album'
@@ -251,6 +252,9 @@ function Timeline() {
 export function TapeLab() {
   const m = useMachine(),
     s = m.tape
+  useEffect(() => {
+    engine.start()
+  }, [])
   const [bars, setBars] = useState(4)
   const [tab, setTab] = useState<'track' | 'mix' | 'album'>('track')
   useEffect(() => {
@@ -322,6 +326,7 @@ export function TapeLab() {
       ) : (
         <>
           <Timeline />
+          {tab === 'track' && <TapeSections />}
           <div className="row wrap">
             <button
               className="icon"

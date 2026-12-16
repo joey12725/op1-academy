@@ -226,3 +226,63 @@ test('return from a video to the active arrangement and sampling workshops', asy
   await expect(btn(p, 'Back to lesson')).toBeVisible()
   await expect(p.locator('.lab-panel')).toContainText(/Drum sampler|Record sample/)
 })
+test('@portable play my sketch on four tape tracks, queue the breakdown, listen and undo', async ({
+  ready: p,
+}) => {
+  await btn(p, 'I have a loop').click()
+  await p.locator('.arrange-stages button').nth(1).click()
+  await btn(p, 'Low notes').click()
+  await p.locator('.arrange-stages button').nth(2).click()
+  await p.locator('.section-transfer summary').click()
+  await btn(p, 'Add sketch to virtual Tape').click()
+  await expect(p.getByLabel('Backing location')).toHaveValue('tape')
+  await expect(p.locator('.section-transfer')).not.toHaveAttribute('open', '')
+  await expect(p.locator('.section-labels')).toContainText('T3 Low notes')
+  await btn(p, 'Play sections').click()
+  await btn(p, 'Loop section 2 · Leave').click()
+  await expect(btn(p, 'Loop section 2 · Leave')).toContainText('Up next')
+  await btn(p, 'Stop Tape').click()
+  await btn(p, 'Show the Shift + arrow move').click()
+  await expect(p.locator('.section-example canvas')).toBeVisible()
+  await btn(p, 'Open Tape').click()
+  await expect(p.locator('.take-region')).toHaveCount(11)
+  await btn(p, 'Undo edit').click()
+  await expect(p.locator('.take-region')).toHaveCount(0)
+  await expect(p.locator('.tape-sections')).toHaveCount(0)
+})
+test('load the saved sections on a new visit before the first note', async ({ ready: p }) => {
+  await btn(p, 'I have a loop').click()
+  await p.locator('.arrange-stages button').nth(2).click()
+  await p.locator('.section-transfer summary').click()
+  await btn(p, 'Add sketch to virtual Tape').click()
+  await expect(p.locator('.section-labels')).toContainText('T3 Low notes')
+  await expect
+    .poll(() =>
+      p.evaluate(
+        () =>
+          new Promise<number>((resolve, reject) => {
+            const open = indexedDB.open('op1-academy')
+            open.onerror = () => reject(open.error)
+            open.onsuccess = () => {
+              const db = open.result
+              const count = db.transaction('media').objectStore('media').count('tape')
+              count.onsuccess = () => {
+                db.close()
+                resolve(count.result)
+              }
+              count.onerror = () => reject(count.error)
+            }
+          }),
+      ),
+    )
+    .toBe(1)
+  await p.reload()
+  await btn(p, 'Arrange').click()
+  await p.locator('.arrange-stages button').nth(2).click()
+  await expect(p.getByLabel('Backing location')).toHaveValue('tape')
+  await expect(p.locator('.section-labels')).toContainText('T3 Low notes')
+  await btn(p, 'Play sections').click()
+  await btn(p, 'Loop section 3 · Return').click()
+  await expect(btn(p, 'Loop section 3 · Return')).toContainText('Up next')
+  await btn(p, 'Stop Tape').click()
+})

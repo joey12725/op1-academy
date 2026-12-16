@@ -1,4 +1,5 @@
 import { clamp, type Voice } from '../lib/music'
+import { printBuffers, type PrintedTape, type TapeLayout } from './tapeLayout'
 import { clearsQueue, queueLoop } from './loopQueue'
 import { MasterBus } from './master'
 import { HeldLine } from './heldLine'
@@ -103,6 +104,7 @@ export class Engine {
   private tapeNode?: AudioWorkletNode
   private queue: TapeMessage[] = []
   private pendingMemory: ((clip: TapeMemory | null) => void)[] = []
+  private pendingLayout: ((layout: TapeLayout) => void)[] = []
   private pendingAppend: ((message: string) => void)[] = []
   private pendingExports: ((r: Reel) => void)[] = []
   private saving?: ReturnType<typeof setTimeout>
@@ -213,6 +215,7 @@ export class Engine {
         this.onTape?.(this.tape)
       }
       if (data.reel) this.pendingExports.shift()?.(data.reel)
+      if (data.layout) this.pendingLayout.shift()?.(data.layout)
       if ('appendResult' in data) this.pendingAppend.shift()?.(data.appendResult)
       if ('clip' in data) this.pendingMemory.shift()?.(data.clip)
       if (data.dirty) {
@@ -235,6 +238,23 @@ export class Engine {
       await mediaStore('tape', reel).catch(() =>
         this.onError?.('Tape could not be saved. Export your audio before leaving.'),
       )
+  }
+  async tapeLayout() {
+    this.start()
+    await this.ready
+    if (!this.tapeNode) throw new Error('Virtual Tape needs AudioWorklet in this browser.')
+    return new Promise<TapeLayout>((resolve) => {
+      this.tapeNode!.port.postMessage({ layout: true })
+      this.pendingLayout.push(resolve)
+    })
+  }
+  async printTape(print: PrintedTape) {
+    if (!this.tapeNode) throw new Error('Virtual Tape is unavailable.')
+    const status = await new Promise<string>((resolve) => {
+      this.tapeNode!.port.postMessage({ print }, printBuffers(print))
+      this.pendingAppend.push(resolve)
+    })
+    if (status) throw new Error(status)
   }
   async appendTape(parts: NonNullable<TapeMessage['append']>) {
     this.start()

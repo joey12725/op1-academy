@@ -1,7 +1,7 @@
 import { clamp, mod } from '../lib/music'
 import type { TapeState } from './tape'
 
-export type LoopMove = -1 | 1 | 'jump' | 'cancel'
+export type LoopMove = -1 | 1 | 'jump' | 'cancel' | LoopWindow
 export type LoopWindow = { start: number; end: number }
 
 /** A Shift-arrow press during playback moves a pair of brackets by
@@ -11,6 +11,20 @@ export function queueLoop(s: TapeState, move: LoopMove): Partial<TapeState> {
   if (move === 'cancel' || !s.loop || !s.playing || s.manual || s.bouncing) return { queued: undefined }
   const length = s.outPoint - s.inPoint
   if (length < 0.00999) return { queued: undefined }
+  if (typeof move === 'object') {
+    // A UI tap can arrive after Stop, a seek, or a change of brackets.
+    const { start, end } = move
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start < 0 ||
+      end > s.duration + 1e-6 ||
+      Math.abs(end - start - length) > 1e-6 ||
+      s.recording
+    )
+      return {}
+    return { queued: Math.abs(s.inPoint - start) < 1e-6 ? undefined : { start, end } }
+  }
   if (move === 'jump') {
     if (!s.queued) return {}
     const { start, end } = s.queued

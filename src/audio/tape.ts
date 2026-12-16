@@ -1,3 +1,11 @@
+import {
+  blockSize as block,
+  remainingTape,
+  printError,
+  printedRegions,
+  type TapeForm,
+  type PrintedTape,
+} from './tapeLayout'
 import { queueLoop, clearsQueue, type LoopMove, type LoopWindow } from './loopQueue'
 import { clamp, mod, type Voice } from '../lib/music'
 import type { Patch, Slice } from '../instrument/patches'
@@ -21,6 +29,7 @@ export type TapeState = {
   level: number
   loop: boolean
   queued?: LoopWindow
+  form?: TapeForm
   inPoint: number
   outPoint: number
   break: boolean
@@ -56,7 +65,6 @@ export const tapeState = (): TapeState => ({
   peaks: [0, 0, 0, 0],
   message: '',
 })
-const block = 16384
 type Track = Map<number, Float32Array>
 export type Reel = { state: TapeState; rate: number; data: Track[] }
 export type Edit =
@@ -66,6 +74,8 @@ export type TapeMessage = {
   readMemory?: 6 | 12
   crank?: number
   loopMove?: LoopMove
+  layout?: boolean
+  print?: PrintedTape
   set?: Partial<TapeState>
   edit?: Edit
   delta?: number
@@ -279,6 +289,7 @@ export class Tape {
       this.data = [new Map(), new Map(), new Map(), new Map()]
       s.regions = [[], [], [], []]
       s.position = 0
+      s.form = undefined
       s.message = 'Tape cleared'
       return
     }
@@ -342,11 +353,44 @@ export class Tape {
   control(m: TapeMessage) {
     const s = this.state
     s.message = ''
+    if (m.print) {
+      const { form, tracks, loop } = m.print
+      const problem = printError(m.print, remainingTape(s, this.rate))
+      if (problem) {
+        s.message = problem
+        return
+      }
+      // Rendering and resampling are complete. Attach just the new blocks
+      // at the end of Tape as one reversible operation.
+      this.remember()
+      for (const [i, data] of tracks.entries()) {
+        for (const [n, chunk] of data) this.data[i].set(n, chunk)
+        s.regions[i] = s.regions[i].concat(printedRegions(form.parts, i))
+      }
+      const first = form.parts[0],
+        last = loop === 'all' ? form.parts.at(-1)! : first
+      Object.assign(s, {
+        form,
+        inPoint: first.start,
+        outPoint: last.end,
+        position: first.start,
+        queued: undefined,
+        loop: true,
+        track: first.tracks[0] ?? 0,
+        speed: 1,
+        reverse: false,
+        break: false,
+        stutter: false,
+        manual: false,
+      })
+      this.dirty = true
+      return
+    }
     if (m.append) {
       // Keep a Disk selection together and leave an actual gap after previous recordings.
       // Recheck on the audio thread so the UI's cached position can never authorize an overwrite.
       const parts = m.append
-      const end = Math.max(0, ...s.regions.flat().map((r) => r.end))
+      const end = remainingTape(s, this.rate).end
       const at = end === 0 ? 0 : Math.ceil((end + 0.05) * this.rate) / this.rate
       const length = Math.round((parts[0]?.mono.length * this.rate) / parts[0]?.rate)
       if (s.playing || s.recording || s.bouncing) {
@@ -378,6 +422,8 @@ export class Tape {
       this.remember()
       for (const item of parts) this.paste(item.track, at, item.mono, item.rate)
       Object.assign(s, {
+        queued: undefined,
+        form: undefined,
         inPoint: at,
         outPoint: at + length / this.rate,
         position: at,

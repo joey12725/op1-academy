@@ -27,7 +27,7 @@ For a searchable personal copy of the [original instrument guide](https://teenag
 
 - **Nothing yet.** Tap the kick and snare in the first lesson. Play **Z X Z X** at a walking pace. Try leaving the last hit out. Record both versions and choose the one you want to hear again.
 - **An odd sound.** Choose **I have an odd sound**, record your own sound or try the built-in crate. Turn three different parts of one recording into a drum kit.
-- **A loop that goes nowhere.** Choose **I have a loop** or **Jam → Arrange**. Decide which sound you'll miss. Take it out, bring it back and play a new answer on the return. Try **Play the return** to practice that moment on the 3D instrument with your own audio. It works with a mixed recording, separate parts or virtual Tape.
+- **A loop that goes nowhere.** Choose **I have a loop** or **Jam → Arrange**. Decide which sound you'll miss. Take it out, bring it back and play a new answer on the return. Try **Play the return** to practice that moment on the 3D instrument with your own audio. It works with a mixed recording, separate parts or virtual Tape. In **Perform**, [put your sections on virtual Tape](docs/teaching.md#rehearse-where-the-next-section-lands) and switch them live.
 - **A question.** In a lesson or Jam, ask the teacher, attach a recording, or demonstrate with recent key presses. Review the material before you send. See [teacher setup and privacy](docs/teacher.md).
 - **A phrase that needs an answer.** Record a take, choose **Trade two bars**, then listen to your own bar and a variation. You get the last two bars. Try it locally or ask Astra for one change.
 

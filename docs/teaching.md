@@ -52,6 +52,17 @@ The arrangement missions start with listening. The curve comes after you hear th
 
 With a mixed recording, Academy treats the whole loop as one layer. Try a slice, gap, filter or new answer. With separate tracks, try taking the bass out alone. Rehearse only the transition at first, starting a bar early. Use two or four short cues to perform it on the OP-1. Play the finished recording back and mark what you heard, including surprises.
 
+### Rehearse where the next section lands
+
+In **Shape**, choose the part that leaves. In **Perform**, open **Play these sections on virtual Tape**. Choose **Add sketch to virtual Tape**. Separate parts stay on separate tracks. A mixed loop stays on one track. Listen with your Mixer settings in mind.
+
+1. Start **Play sections**. Nod four times to the beat. Count the first beat of each bar out loud.
+2. While Groove plays, tap Leave. The switch waits for the end of the loop. Give it another pass if you want more time.
+3. Tap Return during Leave, then play one new note as the groove comes back. Repeat with the same note half a beat earlier. Which feels more urgent?
+4. Stop, pick Groove and record a performance. Hide the cues and try the same move with Shift and the arrow keys. On the original OP-1, first prepare equal-length sections next to one another on a copy of your tape.
+
+The app places the new sections after your existing takes. **Open Tape → Undo edit** removes the last addition if you haven't made another edit. The section buttons are a practice aid in Academy. [Watch the equivalent moves on the original controls.](screens.md#get-out-of-a-short-groove)
+
 ## Progress without a score for taste
 
 A guided performance, playing by ear, choosing a variation and remembering it later answer different questions. Timing feedback can compare the note attacks with a grid. It cannot decide if a syncopation is interesting. Use the record of what you played, your own listening and feedback from someone you trust.

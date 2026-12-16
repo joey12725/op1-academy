@@ -1,3 +1,4 @@
+import { remainingTape } from './tapeLayout'
 import { Tape, type TapeMessage } from './tape'
 
 declare const sampleRate: number
@@ -12,9 +13,16 @@ class TapeProcessor extends AudioWorkletProcessor {
     super()
     this.port.onmessage = ({ data }: MessageEvent<TapeMessage>) => {
       const tape = this.recorder
+      if (data.layout) {
+        this.port.postMessage({ layout: remainingTape(tape.state, tape.rate) })
+        return
+      }
       tape.control(data)
       const state = tape.report()
-      this.port.postMessage({ state, ...(data.append ? { appendResult: state.message } : {}) })
+      this.port.postMessage({
+        state,
+        ...(data.append || data.print ? { appendResult: state.message } : {}),
+      })
       if (data.export) this.port.postMessage({ reel: tape.snapshot() })
       if (data.readMemory) {
         const clip = tape.memory(data.readMemory)

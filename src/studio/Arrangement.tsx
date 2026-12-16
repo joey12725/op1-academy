@@ -1,3 +1,4 @@
+import { SendToTape, TapeSections } from './TapeSections'
 import { pieceTakeTarget } from '../lib/pieceSession'
 import { addAnswer, withoutLayer } from './workshop'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -350,6 +351,10 @@ export function Arrangement() {
     multi = tracks > 1
   const location = p.location ?? (s.id === 'tape' ? 'tape' : 'sketch')
   const instrumentBpm = useSyncExternalStore(machine.subscribe, () => machine.tempo)
+  useEffect(() => {
+    // Reload a saved reel even when this is the first tool used on a new visit.
+    if (stage === 2 && location === 'tape') engine.start()
+  }, [stage, location])
   const liveBpm = location === 'sketch' ? tempoOf(s) : instrumentBpm
   const hardwareLoop = p.coldSource?.startsWith('hardware:')
   const passInput = useRef<HTMLInputElement>(null)
@@ -813,11 +818,28 @@ export function Arrangement() {
       return
     }
     if (onTape && !machine.tape.regions.some((r) => r.length)) {
-      warn('Record on virtual Tape first, or choose the sketch as your backing.')
-      return
+      try {
+        await engine.tapeLayout()
+      } catch (e) {
+        warn(captureError(e))
+        return
+      }
+      if (!active.current || cap.busy) return
+      if (!machine.tape.regions.some((r) => r.length)) {
+        warn('Record on virtual Tape first, or choose the sketch as your backing.')
+        return
+      }
     }
     const c = engine.start()
     let track: AudioBuffer | undefined
+    if (onTape) {
+      if (machine.tape.recording) {
+        warn('Stop the overdub on virtual Tape before starting a performance.')
+        return
+      }
+      if (machine.tape.playing) machine.stopTape()
+      if (!machine.isTape) machine.tap('tape')
+    }
     if (sketch) {
       try {
         const mono = arrange(s, p.sections)
@@ -1904,6 +1926,28 @@ export function Arrangement() {
               <option value="tape">On virtual Tape</option>
             </select>
           </label>
+          {!isLive && !p.hidden && location !== 'hardware' && p.mission !== 5 && (
+            <SendToTape
+              source={s}
+              sections={p.sections}
+              stop={() => {
+                stop()
+                transport.stop()
+              }}
+              disabled={busy || cap.busy}
+              shape={() => {
+                choose(1)
+                moveTo(1)
+              }}
+              ready={() => {
+                update({ location: 'tape' })
+                ui({ showArrangerKeys: true })
+                if (!machine.isTape) machine.tap('tape')
+                notify('Sections ready on virtual Tape. Record a live pass, or undo this edit in Tape.')
+              }}
+            />
+          )}
+          {!isLive && location === 'tape' && !p.hidden && <TapeSections inArranger />}
           {isLive ? (
             <div className="live-cue" role="status">
               <span>
@@ -1931,7 +1975,12 @@ export function Arrangement() {
                             nextCue.text
                           : 'Keep playing'}
               </b>
-              {!p.hidden && <Monitor sections={p.sections} at={Math.max(0, t.beat / 4)} />}
+              {!p.hidden &&
+                (location === 'tape' && machine.tape.form ? (
+                  <TapeSections live inArranger />
+                ) : (
+                  <Monitor sections={p.sections} at={Math.max(0, t.beat / 4)} />
+                ))}
             </div>
           ) : location === 'sketch' ? (
             <div className="studio-hint">
