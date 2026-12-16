@@ -501,6 +501,12 @@ function SettingsBody({ c, tab }: { c: ProviderStatus; tab: number }) {
         <>
           <strong>Instrument environment</strong>
           <PlaceChoices />
+          <Toggle
+            title="Include sound in Record my moves"
+            description="Capture the virtual OP-1 mix, including Tape, backing and any input you monitor. Sound stays in this browser."
+            active={p.moveSound}
+            change={(moveSound) => prefs({ moveSound })}
+          />
           <FactoryLibrary />
           <Toggle
             title="Show hand hints by default"

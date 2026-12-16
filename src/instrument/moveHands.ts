@@ -3,8 +3,16 @@ import { choreograph } from './fingering'
 import { dialIndex, type Contact } from './gripPlan'
 import { filmFrame, type ScreenFilm } from './screenFilm'
 
-/** Camera and legacy virtual clips only have samples. A sustained note is
- * a single gesture across the frames, even when another finger comes in. */
+/** The OLED is sampled, but a turn should not snap from one sampled angle
+ * to the next. Let the fingers and knob follow the same short trailing ramp. */
+export function recordedAngle(film: ScreenFilm, t: number, slot: number) {
+  let sum = 0
+  for (let i = 0; i < 6; i++) sum += filmFrame(film, t - i * 0.012).motion?.angles[slot] ?? 0
+  return sum / 6
+}
+
+/** A sustained note is one gesture across frames, even when another finger
+ * comes in. Gripping and then turning a knob is also one contact. */
 export function sampledContacts(film: ScreenFilm): Contact[] {
   const spans: Contact[] = []
   const held = new Map<string, Contact>()
@@ -16,15 +24,15 @@ export function sampledContacts(film: ScreenFilm): Contact[] {
     for (const id of held.keys()) if (!ids.has(id)) held.delete(id)
     for (const key of ids) {
       let item = held.get(key)
-      if (!item || !!item.turn !== (m.dial === key)) {
+      if (!item) {
         item = { key, from: f.at, until: f.at }
-        if (m.dial === key) {
-          const slot = dialIndex(key)
-          const start = film.frames[i - 1]?.motion?.angles[slot] ?? m.angles[slot] ?? 0
-          item.turn = (t) => clamp((filmFrame(film, t).motion?.angles[slot] ?? start) - start, -0.79, 0.79)
-        }
         held.set(key, item)
         spans.push(item)
+      }
+      if (m.dial === key && !item.turn) {
+        const slot = dialIndex(key)
+        const start = film.frames[i - 1]?.motion?.angles[slot] ?? m.angles[slot] ?? 0
+        item.turn = (t) => clamp(recordedAngle(film, t, slot) - start, -0.79, 0.79)
       }
       item.until = film.frames[i + 1]?.at ?? film.duration
     }

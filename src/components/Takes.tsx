@@ -1,3 +1,6 @@
+import type { PanelLoop } from '../instrument/screenFilm'
+import { MovePopup } from './MoveReview'
+import { SavedMoves } from './SavedMoves'
 import { pulseGrid } from '../lib/meter'
 import { simulatedInput } from '../audio/simulatedInput'
 import { ReplayVersion } from '../lessons/ReplayVersion'
@@ -842,6 +845,7 @@ export function TakeList({ takes, compare = false }: { takes: TakeMeta[]; compar
   )
 }
 export function MyTakes() {
+  const [recording, replay] = useState<PanelLoop>()
   const b = useBook(),
     c = useCapture()
   const [filter, setFilter] = useState('all')
@@ -870,6 +874,8 @@ export function MyTakes() {
         Recordings live in this browser. Download your favorites before clearing site data or changing
         computers.
       </p>
+      <SavedMoves open={replay} />
+      {recording && <MovePopup loop={recording} close={() => replay(undefined)} saved />}
       <FinishedPieces />
       <BackupPanel selection={takes} />
       {c.preview && <TakePreview />}

@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Film, Eye, Send, X, Plus } from 'lucide-react'
+import { engine } from '../audio/engine'
+import { useBook, prefs } from '../lib/progress'
+import { SaveMoves } from './SavedMoves'
+import { ChevronLeft, ChevronRight, Film, Eye, Send, X, Plus, Volume2, VolumeX } from 'lucide-react'
 import { useFilm, Controls } from './ScreenFilm'
 import { ScreenInstrument } from './ScreenInstrument'
 import { screenMovie } from '../instrument/movie'
@@ -11,10 +14,12 @@ import './move-review.css'
 
 export function MoveReview({
   initial,
+  saved,
   posted,
   close,
 }: {
   initial: PanelLoop
+  saved?: boolean
   posted: boolean
   close: () => void
 }) {
@@ -25,7 +30,40 @@ export function MoveReview({
   const [sending, send] = useState(false)
   const [error, warn] = useState('')
   const [question, edit] = useState('What changed here? Show me the next move and what to listen for.')
-  const clock = useFilm(loop)
+  const [audio, load] = useState<AudioBuffer>()
+  const [decoding, wait] = useState(false)
+  const [audible, sound] = useState(false)
+  const captureSound = useBook((s) => s.preferences.moveSound)
+  const clock = useFilm(loop, audible ? audio : undefined)
+  async function toggleSound() {
+    if (!film.sound || decoding) return
+    if (audible) return sound(false)
+    wait(true)
+    try {
+      const context = engine.listen()
+      if (!audio) {
+        const buffer = await context.decodeAudioData(film.sound.slice(0))
+        // A recorder may end slightly before the final captured frame.
+        // Keep that fraction of a second as silence on every repeat.
+        if (buffer.duration < film.duration) {
+          const padded = context.createBuffer(
+            buffer.numberOfChannels,
+            Math.ceil(film.duration * buffer.sampleRate),
+            buffer.sampleRate,
+          )
+          for (let i = 0; i < buffer.numberOfChannels; i++)
+            padded.getChannelData(i).set(buffer.getChannelData(i))
+          load(padded)
+        } else load(buffer)
+      }
+      sound(true)
+      clock.play(true)
+    } catch {
+      notify('Could not play the sound in this browser. The hand replay is still available.')
+    } finally {
+      wait(false)
+    }
+  }
   const { still } = clock
   const busy = useTutor((s) => s.busy),
     configured = useTutor((s) => !!s.config?.teacher)
@@ -156,6 +194,18 @@ export function MoveReview({
                 <b>{still.at.toFixed(2)} s</b> · {moveCaption(still)}
               </p>
               <div className="row wrap">
+                {film.sound && (
+                  <button
+                    className="chip"
+                    disabled={decoding}
+                    aria-pressed={audible}
+                    aria-label={audible ? 'Mute replay' : 'Listen to replay'}
+                    onClick={() => void toggleSound()}
+                  >
+                    {audible ? <Volume2 /> : <VolumeX />}
+                    {decoding ? 'Loading…' : audible ? 'Sound on' : 'Listen'}
+                  </button>
+                )}
                 <button
                   className="chip"
                   aria-label="Previous recorded frame"
@@ -228,7 +278,17 @@ export function MoveReview({
               </div>
             </div>
           </div>
+          {film.limitReached && (
+            <p role="status">
+              The panel recording reached its memory limit. You can save everything up to this point.
+            </p>
+          )}
+          {film.soundUnavailable && (
+            <p role="status">Sound capture was interrupted. The controls and display are intact.</p>
+          )}
+          {audible && clock.rate !== 1 && <small>Slowing the recording also lowers its pitch.</small>}
           <footer className="between wrap">
+            {!saved && <SaveMoves loop={loop} pause={() => clock.play(false)} />}
             {!posted ? (
               <button
                 className="chip"
@@ -259,8 +319,18 @@ export function MoveReview({
             </button>
           </footer>
           <p className="setting-hint">
-            Recorded from the simulator only. Replays are silent and leave the instrument untouched. Nothing
-            is shared until you review and send.
+            Replays leave the instrument untouched. Only the screen moments you review and send go to Astra.{' '}
+            {!film.sound && !captureSound && (
+              <button
+                className="text-link"
+                onClick={() => {
+                  prefs({ moveSound: true })
+                  notify('The next move recording will include the virtual mix.')
+                }}
+              >
+                Include the virtual mix next time
+              </button>
+            )}
           </p>
         </>
       )}
@@ -272,14 +342,16 @@ export function MovePopup({
   loop,
   close,
   posted = false,
+  saved,
 }: {
   loop: PanelLoop
   close: () => void
+  saved?: boolean
   posted?: boolean
 }) {
   return (
     <Sheet title="My OP-1 moves" wide close={close}>
-      <MoveReview initial={loop} posted={posted} close={close} />
+      <MoveReview initial={loop} posted={posted} saved={saved} close={close} />
     </Sheet>
   )
 }

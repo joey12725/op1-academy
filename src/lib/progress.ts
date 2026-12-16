@@ -74,6 +74,7 @@ export type TakeMeta = {
   project?: number
 }
 export type Prefs = {
+  moveSound: boolean
   lossless: boolean
   audioId: string
   micId: string
@@ -115,6 +116,7 @@ const initial: Journal = {
   lastVisit: 0,
   intro: true,
   preferences: {
+    moveSound: false,
     lossless: true,
     audioId: '',
     micId: '',

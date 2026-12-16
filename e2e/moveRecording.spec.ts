@@ -1,0 +1,77 @@
+import { test, expect, noOverflow, btn, tab } from './academy'
+
+test('a longer hand replay keeps the actual virtual mix and quick taps locally across a restart', async ({
+  ready: p,
+}) => {
+  test.slow()
+  const uploads: string[] = []
+  p.on('request', (r) => {
+    if (r.url().endsWith('/api/teacher')) uploads.push(r.url())
+  })
+  await btn(p, 'Settings').click()
+  const cfg = p.getByRole('dialog', { name: 'Settings' })
+  await cfg.getByRole('button', { name: 'Practice', exact: true }).click()
+  const sound = cfg.getByRole('switch', { name: /Include sound in Record my moves/ })
+  await expect(sound).toHaveAttribute('aria-checked', 'false')
+  await sound.click()
+  await p.keyboard.press('Escape')
+  await tab(p, 'Jam')
+  await btn(p, 'Synth').first().click()
+  await btn(p, 'Record virtual OP-1 moves').click()
+  await expect(btn(p, 'Stop and review my moves')).toBeVisible()
+  await p.keyboard.down('z')
+  await p.waitForTimeout(560)
+  await p.keyboard.up('z')
+  await p.waitForTimeout(7700)
+  await p.keyboard.press('x')
+  await p.keyboard.press('x')
+  await p.waitForTimeout(350)
+  await btn(p, 'Stop and review my moves').click()
+  const popup = p.getByRole('dialog', { name: 'My OP-1 moves' })
+  await expect(popup).toBeVisible()
+  await expect(popup.locator('.move-rail button[title*="G3"]')).toHaveCount(2)
+  await btn(p, 'Save replay').click()
+  await popup.getByLabel('Replay name').fill('First plucks')
+  await btn(p, 'Save to My takes').click()
+  await expect(popup.getByText('Saved in My takes')).toBeVisible()
+  // The stored sound must contain actual signal. No microphone or provider.
+  const result = await p.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const open = indexedDB.open('op1-academy')
+      open.onsuccess = () => resolve(open.result)
+    })
+    const read = (key: string) =>
+      new Promise<any>((resolve) => {
+        const req = db.transaction('media').objectStore('media').get(key)
+        req.onsuccess = () => resolve(req.result)
+      })
+    const [entry] = await read('panel-recordings.index')
+    const { film } = await read('panel-recording:' + entry.id)
+    db.close()
+    const c = new AudioContext()
+    const data = await c.decodeAudioData(film.sound)
+    const track = data.getChannelData(0)
+    let high = 0
+    for (const v of track) high = Math.max(high, Math.abs(v))
+    await c.close()
+    return { high, duration: film.duration, sound: data.duration, final: film.frames.at(-1).at }
+  })
+  expect(result.high).toBeGreaterThan(0.01)
+  expect(result.final).toBeGreaterThan(8)
+  expect(Math.abs(result.duration - result.sound)).toBeLessThan(0.5)
+  await p.reload()
+  await tab(p, 'My takes')
+  await btn(p, 'Watch First plucks').click()
+  await expect(popup).toBeVisible()
+  await btn(p, 'Listen to replay').click()
+  await expect(btn(p, 'Mute replay')).toBeVisible()
+  await btn(p, 'Recording speed 1×').click()
+  await btn(p, 'Pause recording loop').click()
+  await p.setViewportSize({ width: 370, height: 820 })
+  await noOverflow(p, 'saved hand replay')
+  await btn(p, 'Close screen viewer').click()
+  await btn(p, 'Delete replay First plucks').click()
+  await btn(p, 'Delete replay').click()
+  await expect(p.getByText('First plucks', { exact: true })).toHaveCount(0)
+  expect(uploads).toHaveLength(0)
+})

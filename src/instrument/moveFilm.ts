@@ -1,8 +1,10 @@
 import { byId } from './layout'
+import { maxMoveSeconds } from './displayProtocol.mjs'
 import { colorFor, LOW } from '../lib/music'
 import { currentNames } from './noteNames'
 import type { SceneState } from './model'
-import { moveHands } from './moveHands'
+import { moveHands, recordedAngle } from './moveHands'
+import { dialIndex } from './gripPlan'
 import { machine, type MachineAction } from './machine'
 import { drawDisplay } from './display'
 import { screenSettings } from './screenSettings'
@@ -49,11 +51,13 @@ const names: Record<string, string> = {
 export function moveCaption(frame: ScreenStill) {
   const m = frame.motion
   if (!m) return ''
-  const keys = m.down.map((id) =>
-    id.startsWith('n')
-      ? currentNames().noteName(LOW + Number(id.slice(1)) + 12 * m.octave)
-      : (names[id] ?? (id.startsWith('s') ? id.slice(1) : id.toUpperCase())),
-  )
+  const keys = m.down
+    .filter((id) => id !== m.dial)
+    .map((id) =>
+      id.startsWith('n')
+        ? currentNames().noteName(LOW + Number(id.slice(1)) + 12 * m.octave)
+        : (names[id] ?? (id.startsWith('s') ? id.slice(1) : id.toUpperCase())),
+    )
   if (m.dial) keys.push(names[m.dial] + (m.direction === 1 ? ' ↻' : ' ↺'))
   return [m.page, ...(keys.length ? [keys.join(' + ')] : [])].join(' · ')
 }
@@ -79,12 +83,13 @@ export function suggestedFrames(film: ScreenFilm, start = 0, end = film.duration
     : Array.from({ length: 6 }, (_, i) => choices[Math.round((i * (choices.length - 1)) / 5)])
 }
 
-/** Capture only the virtual display. The encoder/buttons are snapshots
- * for re-animation. Replaying never invokes the original operations. */
+/** Read the panel and its control edges. Never invoke a recorded operation
+ * on playback, even if it was an erase, a paste or a Tape overwrite. */
 export function captureMoves(
   onTick: (time: number) => void,
   onEnd: (result: ReturnType<typeof end>) => void,
   fail: (reason: string) => void,
+  audioSeconds?: () => number,
 ) {
   const canvas = document.createElement('canvas')
   canvas.width = 400
@@ -93,28 +98,36 @@ export function captureMoves(
   if (!ctx) throw Error('Could not open a display recorder.')
   const m = machine
   const started = performance.now()
+  // The output device clock can drift from wall time over a long take.
+  // Date knob gestures in wall time, but align the recorded edges to audio.
+  const position = (now: number) => audioSeconds?.() ?? (now - started) / 1000
   let raf = 0,
     stopped = false
   let dial: MachineAction | undefined
-  const taps = new Map<string, number>()
+  let pressed = ''
+  let lastDial = ''
+  // Some controller actions change the held state without notifying the
+  // display. Also catch those once the device has finished its action.
   const disconnect = m.actions((a) => {
     if (a.amount && (/^k[0-3]$/.test(a.id) || a.id === 'volume')) dial = a
-    else if (byId.has(a.id) && a.id !== 'display') taps.set(a.id, a.time)
+    queueMicrotask(change)
   })
+  const unsubscribe = m.subscribe(change)
   const reader = new ScreenRecorder('virtual', () => {
     drawDisplay(ctx, performance.now())
-    return canvas.toDataURL('image/jpeg', 0.95)
+    return canvas.toDataURL('image/jpeg', 0.88)
   })
   const clean = () => {
     stopped = true
     cancelAnimationFrame(raf)
     disconnect()
+    unsubscribe()
     document.removeEventListener('visibilitychange', hide)
   }
   function end() {
     clean()
     return {
-      film: reader.finish((performance.now() - started) / 1000),
+      film: reader.finish(position(performance.now())),
       spec: screenSettings(m)?.spec ?? { screen: m.kind === 'drum' ? 'Drum' : 'FM' },
     }
   }
@@ -129,48 +142,53 @@ export function captureMoves(
   function hide() {
     if (document.hidden) finish()
   }
-  const draw = () => {
+  function change() {
+    sample(true)
+  }
+  function sample(onlyEdges: boolean) {
     if (stopped) return
-    const now = performance.now()
-    const elapsed = (now - started) / 1000
-    const index = reader.frames.length
     try {
-      if (!reader.push(elapsed)) {
-        finish()
-        return
+      const now = performance.now()
+      // Still stop if the browser has suspended the output clock.
+      if (now - started > (maxMoveSeconds + 1) * 1000) return finish()
+      const elapsed = position(now)
+      const down = new Set<string>()
+      if (m.shift) down.add('shift')
+      for (const id of m.held) if (byId.has(id)) down.add(id)
+      for (const [id, note] of m.keys) down.add('n' + m.playingKeyIndex(id, note))
+      if (dial && now - dial.time > 205) dial = undefined
+      const held = [...down].join(',')
+      const turning = dial ? dial.id + ':' + Math.sign(dial.amount ?? 0) : ''
+      const edge = pressed !== held || turning !== lastDial
+      if (!edge && onlyEdges) return
+      const index = reader.frames.length
+      if (!reader.push(elapsed, edge)) return finish()
+      if (reader.frames.length === index) return
+      pressed = held
+      lastDial = turning
+      reader.frames[index].motion = {
+        down: [...down],
+        glow: [...new Set(m.activeControls)],
+        angles: m.angles.slice(),
+        dial: dial?.id,
+        direction: Math.sign(dial?.amount ?? 0),
+        octave: m.kind === 'drum' ? 0 : m.octave,
+        voice: m.kind,
+        page: screenSettings(m)?.spec.screen ?? names[m.page] ?? m.page,
+        lineIn: m.lineIn,
       }
-      if (reader.frames.length !== index) {
-        const down = new Set<string>()
-        if (m.shift) down.add('shift')
-        for (const id of m.held) if (byId.has(id)) down.add(id)
-        for (const [id, note] of m.keys) down.add('n' + m.playingKeyIndex(id, note))
-        // Keep a brief tap visible for one frame even at a low capture rate.
-        for (const [id, time] of taps) {
-          if (time >= (reader.frames[index - 1]?.at ?? 0) * 1000 + started || now - time < 95) down.add(id)
-          if (now - time >= 95) taps.delete(id)
-        }
-        if (dial && now - dial.time > 205) dial = undefined
-        reader.frames[index].motion = {
-          down: [...down],
-          glow: [...new Set(m.activeControls)],
-          angles: m.angles.slice(),
-          dial: dial?.id,
-          direction: Math.sign(dial?.amount ?? 0),
-          octave: m.kind === 'drum' ? 0 : m.octave,
-          voice: m.kind,
-          page: screenSettings(m)?.spec.screen ?? names[m.page] ?? m.page,
-          lineIn: m.lineIn,
-        }
-        onTick(elapsed)
-      }
-      raf = requestAnimationFrame(draw)
+      onTick(elapsed)
     } catch (err) {
       clean()
       fail(err instanceof Error ? err.message : 'Could not read the virtual display.')
     }
   }
+  const draw = () => {
+    sample(false)
+    if (!stopped) raf = requestAnimationFrame(draw)
+  }
   document.addEventListener('visibilitychange', hide)
-  raf = requestAnimationFrame(draw)
+  draw()
   return { finish, cancel: clean }
 }
 
@@ -198,6 +216,10 @@ export function movePose(
       })
   }
   const angles = m.angles.slice()
+  if (m.dial) {
+    const slot = dialIndex(m.dial)
+    angles[slot] = recordedAngle(film, t, slot)
+  }
   const gestures = hands ? moveHands(film, t) : []
   return {
     panel,

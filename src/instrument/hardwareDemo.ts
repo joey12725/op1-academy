@@ -45,7 +45,7 @@ function checkpoint(movie: Movie) {
   return { ...m, shift: false, keys: new Map<string, number>() }
 }
 
-function perform(phrase: Phrase, bpm: number, prior?: DisplayState): Movie {
+function perform(phrase: Phrase, bpm: number, prior?: DisplayState, recording = false): Movie {
   const kind = phrase.kind
   const m = blankScreen(
     kind,
@@ -56,7 +56,9 @@ function perform(phrase: Phrase, bpm: number, prior?: DisplayState): Movie {
   const shift = kind === 'synth' ? (prior?.octave ?? 0) : 0
   m.octave = shift
   if (prior?.kind === kind && instrument(prior)) m.tab = prior.tab
-  const lead = 0.62
+  // A normal audition gives the hand time to approach and release. Tape
+  // supplies its own lead-in. Only musical time belongs on the loop.
+  const lead = recording ? 0 : 0.62
   const q = 60 / bpm
   const contacts: Contact[] = []
   const score: ScreenNote[] = []
@@ -79,7 +81,9 @@ function perform(phrase: Phrase, bpm: number, prior?: DisplayState): Movie {
     })
     score.push({ at, gate, note: h.note + 12 * shift, strength: h.velocity ?? 0.75, patch: m.patch })
   }
-  const duration = Math.max(lead + phrase.beats * q, ...contacts.map((c) => c.until)) + 0.34
+  const duration = recording
+    ? phrase.beats * q
+    : Math.max(lead + phrase.beats * q, ...contacts.map((c) => c.until)) + 0.34
   return {
     title: kind === 'synth' ? 'Play the melody' : 'Play the beat',
     setup: m.patch.engine + ' · ' + bpm + ' BPM',
@@ -189,42 +193,65 @@ export function hardwareDemo(content: HardwareContent) {
   let before: DisplayState | undefined
   const patches: Partial<Record<Voice, Patch>> = {}
   const clips: Partial<Record<Voice, AudioBuffer>> = {}
+  const activeSequencers: Partial<Record<Voice, DisplayState['seq']>> = {}
 
   const fallback = clamp(content.bpm ?? content.steps.find((s) => s.bpm)?.bpm ?? 88, 35, 260)
-  const register = (phrase: Phrase, tempo: number) => {
+  const register = (phrase: Phrase, tempo: number, toTape: boolean) => {
     if (phrase.hits.length && phrase.hits.every((h) => inRange(h.note))) {
       const kind = phrase.kind
       let last = before
-      if (!last || last.kind !== kind || !instrument(last)) {
+      const seq = activeSequencers[kind]
+      if (!last || last.kind !== kind || (!instrument(last) && !seq)) {
         const ready = blankScreen(kind, phrase.hits[0].note, patches[kind])
+        if (seq) ready.seq = { ...seq }
         const key = kind === 'synth' ? 'Synth' : 'Drum'
         const begin = last ?? blankScreen(kind === 'synth' ? 'drum' : 'synth')
-        if (last?.page === 'seq' && last.seq.on) {
-          const off = { ...last, seq: { ...last.seq, on: false }, running: false }
-          add(
-            press('seq', 'Seq off', last, off),
-            'Set',
-            'Seq off',
-            'Switch the sequencer off to play the keys directly.',
-          )
-          last = off
-        }
-        add(press(kind, key, last ?? begin, ready), 'Find', key, 'Press ' + key + ' to play this part.')
+        add(press(kind, key, begin, ready), 'Find', key, 'Press ' + key + ' to play this part.')
         last = ready
       }
-      const movie = perform(phrase, tempo, { ...last, sampleAudio: clips[kind] })
+      // Each voice retains its own sequencer while Tape or the other
+      // instrument is selected. Open that page before switching it off.
+      if (seq) {
+        if (last.page !== 'seq') {
+          const find: DisplayState = { ...last, page: 'seq', seq: { ...seq }, running: false }
+          add(
+            press('seq', 'Seq', last, find),
+            'Find',
+            'Seq',
+            'Return to ' + seq.name + ' on the ' + kind + ' side.',
+          )
+          last = find
+        }
+        const off: DisplayState = {
+          ...last,
+          page: kind,
+          tab: 0,
+          seq: { ...seq, on: false },
+          running: false,
+        }
+        add(
+          press('seq', 'Seq off', last, off),
+          'Set',
+          'Seq off',
+          'Switch the sequencer off to play the keys directly.',
+        )
+        last = off
+        delete activeSequencers[kind]
+      }
+      const setup = { ...last, sampleAudio: clips[kind] }
+      const movie = perform(phrase, tempo, setup)
       add(movie, 'Play', movie.title, 'Listen once, then try it yourself. ' + movie.setup)
       before = checkpoint(movie)
       patches[kind] = before.patch
-      sequence = undefined
+      sequence = toTape ? perform(phrase, tempo, setup, true) : undefined
     }
   }
   // Consecutive music at the same tempo is ONE performance. Do not insert
   // a new approach, re-attack a held note or wait for a UI timer at bar lines.
   let playing: Phrase | undefined,
     tempo = fallback
-  const flush = () => {
-    if (playing) register(playing, tempo)
+  const flush = (toTape = false) => {
+    if (playing) register(playing, tempo, toTape)
     playing = undefined
   }
   const steps = content.steps.filter((step, i, all) => {
@@ -252,7 +279,7 @@ export function hardwareDemo(content: HardwareContent) {
       }
       continue
     }
-    flush()
+    flush(source.screen === 'Tape' && (!source.mode || ['record', 'overdub'].includes(source.mode)))
     const following = steps[i + 1]
     const nextPart = steps.slice(i + 1).find((s): s is PlayingPart => 'phrase' in s)
     const bpm = (tempo = source.bpm ?? tempo)
@@ -273,7 +300,8 @@ export function hardwareDemo(content: HardwareContent) {
       const track = (valid.track ?? reel.layers.length + 1) - 1
       if (track < 4) {
         const bars =
-          valid.bars ?? clamp(Math.round((sequence.run ?? sequence).duration / ((4 * 60) / bpm)), 1, 32)
+          valid.bars ??
+          clamp(Math.ceil((sequence.run ?? sequence).duration / ((4 * 60) / before.tempo) - 1e-6), 1, 32)
         const take = reel.write(before, sequence, track, bars, duration)
         add(take, 'Set', take.title, take.setup, source)
         before = checkpoint(take)
@@ -352,7 +380,10 @@ export function hardwareDemo(content: HardwareContent) {
           : movie.setup
       add(example, standalone(spec) ? 'Check' : 'Set', label, hint, spec)
       before = checkpoint(example)
-      if (screenGroups.Sequencers.includes(spec.screen)) sequence = example
+      if (screenGroups.Sequencers.includes(spec.screen)) {
+        sequence = example
+        activeSequencers[kind] = before.seq.on ? before.seq : undefined
+      }
     }
     if (instrument(ready) || m.page === 'seq') patches[kind] = before.patch
   }

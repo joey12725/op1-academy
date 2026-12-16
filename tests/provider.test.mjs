@@ -441,6 +441,8 @@ it('limits virtual panel reviews to selected ordered moments and treats them as 
   const a = { at: 0.72, caption: 'Sequencer list · Shift + Seq', frame: jpeg }
   const b = { at: 1.1, caption: 'Finger · F3 + G3', frame: jpeg + 'b' }
   const input = (moves) => ({ question: 'Why both patterns?', displayCheck: { moves } })
+  const late = { ...b, at: 179.75 }
+  expect(validateMedia(input([a, late])).displayCheck.moves[1]).toEqual(late)
   const req = validateMedia(input([a, b]))
   const body = prompt(req)
   const fields = body.input[0].content
@@ -461,7 +463,7 @@ it('limits virtual panel reviews to selected ordered moments and treats them as 
     [],
     [b, a],
     [b, b],
-    [{ ...b, at: 9 }],
+    [{ ...b, at: 180.01 }],
     [{ ...b, frame: 'https://example.org/1.jpg' }],
     [{ ...a, eventLog: [] }],
     Array.from({ length: 7 }, (_, i) => ({ ...a, at: i })),

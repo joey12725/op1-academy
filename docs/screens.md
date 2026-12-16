@@ -44,7 +44,7 @@ The next ordinary question can include the selected step in the latest walkthrou
 
 Try asking *“Show me with the hands on the OP-1. Choose String, shorten the pluck, play our melody, enter it into Endless and record two bars to T3. Loop it and add simple Pattern drums to T4.”*
 
-When the instrument is free, the demonstration opens in a single player. Watch the result first, then the hands on the controls. During the recording pass, the right hand holds the sequencer trigger while the left operates the transport. The example uses the beginning of empty Tape. On a real OP-1, back up your work and check for empty tape first. See the original [Tape guide](https://teenage.engineering/guides/op-1/original/tape-mode) and [sequencer guide](https://teenage.engineering/guides/op-1/original/sequencers).
+When the instrument is free, the demonstration opens in a single player. Watch the result first, then the hands on the controls. During the recording pass, the right hand holds the sequencer trigger while the left operates the transport. To see direct playing, ask *“Skip the sequencer. Play that line live onto T1, then drum on T2.”* The hands rehearse each part and play it again during recording. The example uses the beginning of empty Tape. On a real OP-1, back up your work and check for empty tape first. See the original [Tape guide](https://teenage.engineering/guides/op-1/original/tape-mode) and [sequencer guide](https://teenage.engineering/guides/op-1/original/sequencers).
 
 - Drag to change the camera angle, including while paused. The landscape icon changes the [environment](environments.md) without restarting the demonstration.
 - Choose **Jump to step** to hear the recording again, or slow the player to half speed. **Repeat step** keeps the current action in view.
@@ -154,11 +154,17 @@ The browser uses virtual tilt and test control changes for examples. Jam accepts
 
 ## Replay your own moves
 
-Click the small monitor with a dot on the playable instrument, or choose **Record my moves** in the chat screen picker. Perform the move on the simulator. Tap the red timer to stop, or play through its eight seconds. The recorder reads the virtual display and its controls only. It has no access to your desktop, microphone or webcam.
+Click the small monitor with a dot on the playable instrument, or choose **Record my moves** in the chat screen picker. Perform the move on the simulator. Tap the red timer to stop. Recording ends after three minutes, when you hide the tab or when the frame buffer fills. Notes, button presses and releases are captured between display frames.
+
+**Settings → Practice → Include sound in Record my moves** is off by default. Turn it on before recording if you want to hear the virtual OP-1 mix with the replay. It includes Tape, backing and any input you monitor through the instrument. This uses the existing audio output without opening any devices. Choose **Listen** in the replay. Slowing a recording also lowers its pitch.
 
 Try this in **Jam**. Choose **Drum → Sequencer → Finger → Join**. Start recording, hold Z, add X, release X, then release Z. Play your recording at half speed. Turn **Hands** off to see the buttons clearly. The replay uses the actual virtual display, presses and turns. Hands show a possible grip based on the active controls. They cannot establish how you held the real instrument.
 
-Select a thumbnail to jump to a moment. Use the arrows and **Mark moment** to replace any suggestions. **Add private loop to chat** keeps the replay until reload. It does not send anything. **Review moments** shows the exact images and captions for a question, with a separate send button. You can share one to six moments, even with a teacher set up for still images only.
+Select a thumbnail to jump to a moment. Use the arrows and **Mark moment** to replace any suggestions. Use **Start here** and **End here** to loop one move.
+
+- **Save replay** keeps the full recording, including its optional sound and the loop points, in this browser. Go to **My takes → Hand replays** to watch or delete it. Hand replays are separate from exported take backups.
+- **Add private loop to chat** keeps a replay in this tab until reload. Nothing is sent.
+- **Review moments** shows the exact images and captions for a question, with a separate send button. You can share one to six moments, even with a teacher set up for still images only. Sound stays local.
 
 Try asking *“Why did I hear both patterns? Show me the mode that brings the first one back as soon as I let go of the second key.”* Look at the mode arrow and try the suggested move again before starting another recording.
 

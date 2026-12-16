@@ -1,4 +1,5 @@
-import { clamp, mod } from '../lib/music'
+import { maxMoveSeconds } from './displayProtocol.mjs'
+import { mod } from '../lib/music'
 import { rectify, validCorners, rectangle, type Corners } from './panelCrop'
 import type { ScreenSpec } from './movie'
 
@@ -10,6 +11,10 @@ export type ScreenFilm = {
   origin: 'camera' | 'file' | 'guest' | 'virtual'
   frames: ScreenStill[]
   duration: number
+  /** Opt-in simulator output. Never included with a question to Astra. */
+  sound?: ArrayBuffer
+  soundUnavailable?: boolean
+  limitReached?: boolean
 }
 export type Pair = { seconds: number; at: number; target: string; crop: string }
 export type PanelLoop = {
@@ -84,27 +89,48 @@ export class ScreenRecorder {
     readonly origin: ScreenFilm['origin'],
     private read: () => string,
   ) {}
-  push(seconds: number) {
+  private get limit() {
+    return this.origin === 'virtual' ? maxMoveSeconds : clipLength
+  }
+  private full = false
+
+  // The virtual panel emits edges even between animation frames. A quick
+  // down/up/down must survive a slow render and a visit to the same key.
+  push(seconds: number, edge = false) {
     const previous = this.frames.at(-1)
+    if (!Number.isFinite(seconds) || seconds < 0 || seconds >= this.limit) return false
+    const virtual = this.origin === 'virtual'
     if (
-      !Number.isFinite(seconds) ||
-      seconds < 0 ||
-      seconds >= clipLength ||
-      this.frames.length >= displayHz * clipLength ||
-      this.bytes >= 6_000_000
-    )
+      this.frames.length >= (virtual ? 5200 : displayHz * clipLength) ||
+      this.bytes >= (virtual ? 48_000_000 : 6_000_000)
+    ) {
+      this.full = true
       return false
-    if (previous && seconds - previous.at < 1 / displayHz - 0.003) return true
+    }
+    if (previous) {
+      if (!edge && seconds - previous.at < 1 / displayHz - 0.003) return true
+      // Several events from one physical gesture can share a clock tick.
+      seconds = Math.max(previous.at + 0.00001, seconds)
+      if (seconds >= this.limit) return false
+    }
     const url = this.read()
     if (!url.startsWith('data:image/jpeg;')) throw Error('Could not read this frame.')
-    this.bytes += url.length
-    this.frames.push({ at: seconds, url })
+    if (virtual && url === previous?.url) this.frames.push({ at: seconds, url: previous.url })
+    else {
+      this.bytes += url.length
+      this.frames.push({ at: seconds, url })
+    }
     return true
   }
   finish(seconds: number): ScreenFilm {
     const at = this.frames.at(-1)?.at ?? 0
     if (this.frames.length < 2 || at < 0.12)
       throw Error('Record a little longer so there is a move to replay.')
-    return { origin: this.origin, frames: this.frames, duration: clamp(seconds, at + 0.001, clipLength) }
+    return {
+      origin: this.origin,
+      frames: this.frames,
+      duration: Math.min(this.limit, Math.max(seconds, at + 0.001)),
+      ...(this.full && { limitReached: true }),
+    }
   }
 }

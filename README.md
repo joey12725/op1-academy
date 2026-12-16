@@ -68,7 +68,7 @@ Try asking **“Show me Join, Replace and Fill in with the same beat.”** Follo
 
 In **Jam → Sample**, [animate a sound of your own](docs/screens.md#animate-a-sound-of-your-own). Hear a trim or reverse move using your recording, or send one reviewed hit to Astra and try the reply on your virtual key.
 
-[**Record my moves**](docs/screens.md#replay-your-own-moves) in the chat screen picker captures up to eight seconds of the playable simulator. Replay the actual display and controls, then ask about just the moments you choose.
+[**Record my moves**](docs/screens.md#replay-your-own-moves) captures up to three minutes on the virtual instrument. Save a replay in **My takes**, watch it from a different angle or ask about just the moments you choose. To record the instrument mix too, turn on **Include sound in Record my moves** in **Settings → Practice**.
 
 After turning a virtual dial, click the instrument’s display and choose **Replay last turn**. [Add the move to your question](docs/screens.md#ask-about-the-move-you-just-made) or slow it down on the 3D model.
 

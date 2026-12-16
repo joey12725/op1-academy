@@ -160,6 +160,54 @@ describe('Watch the whole sequence', () => {
     expect(loop.sample(1.7).state.tape.outPoint).toEqual(6)
     expect(loop.sample(2.9).state.tape.position).toBe(0)
   })
+  it('records live keys into a fresh take with the real rests and returns to the head for a second track', () => {
+    const direct: Phrase = { ...line, hits: line.hits.slice(1) }
+    const d = hardwareDemo({
+      bpm: 80,
+      steps: [
+        { screen: 'String', values: [51, 21, 54, 69] },
+        { phrase: direct },
+        { screen: 'Tape', mode: 'record', track: 1 },
+        { phrase: beat },
+        { screen: 'Tape', mode: 'record', track: 2 },
+      ],
+    })!
+    const [one, two] = d.layers
+    expect(one.name).toBe('String keys')
+    expect(one.notes.map((x) => [x.note, x.at])).toEqual(direct.hits.map((x) => [x.note, x.beat * 0.75]))
+    expect(two.notes.map((x) => x.note)).toEqual([...beat.hits, ...beat.hits].map((x) => x.note))
+    expect(d.plan.conflicts).toEqual([])
+    const recording = d.cues.filter((x) => x.label === 'Record + Play')
+    expect(recording).toHaveLength(2)
+    const { movie } = recording[0].scene
+    const play = movie.contacts!.find((c) => c.key === 'play')!.from
+    expect(movie.sample(play + 0.15).state.tape.recording).toBe(true)
+    expect(movie.sample(play + 0.15).state.keys.size).toBe(0)
+    expect(movie.sample(play + 0.85).state.seq.on).toBe(false)
+    expect([...movie.sample(play + 0.85).state.keys.values()]).toEqual([direct.hits[0].note])
+    expect(movie.contacts!.filter((x) => x.key.startsWith('n')).map((x) => x.from - play)).toEqual(
+      direct.hits.map((x) => expect.closeTo(x.beat * 0.75, 8)),
+    )
+    const next = recording[1].scene.movie
+    expect(next.contacts!.map((x) => x.key)).toContain('left')
+    expect(next.sample(0.7).state.tape.position).toBe(6)
+    expect(next.sample(2).state.tape.position).toBe(0)
+    expect(next.performance!.filter((n) => n.track === 0)).toHaveLength(direct.hits.length)
+    expect(d.scenes.at(-1)!.movie.sample(8).state.tape.position).toBe(6)
+  })
+  it('turns the prior sequencer off before playing a live part on that voice', () => {
+    const d = hardwareDemo({ bpm: 80, steps: [...steps, { phrase: line }, { screen: 'Tape', track: 1 }] })!
+    const off = d.cues.findIndex((x) => x.label === 'Seq off')
+    expect(off).toBeGreaterThan(0)
+    expect(d.cues[off - 1].label).toBe('Seq')
+    expect(d.layers[2].name).toBe('String keys')
+    expect(d.layers[2].notes.map((n) => n.note)).toEqual(line.hits.map((n) => n.note))
+    const pass = d.cues.filter((x) => x.label === 'Record + Play').at(-1)!.scene.movie
+    expect(pass.performance!.find((n) => n.track === 0)!.at).toBeCloseTo(
+      pass.contacts!.find((c) => c.key === 'play')!.from,
+    )
+    expect(d.plan.conflicts).toHaveLength(0)
+  })
   it('restores the same panel, playhead and grips after arbitrary seeks', () => {
     const pose = (t: number) => {
       const p = demo.pose(t, true, true)

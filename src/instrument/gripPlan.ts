@@ -187,6 +187,11 @@ export function assignGrips(input: Contact[]): GripPlan {
             const last = prev.recent[hand]
             const other = prev.recent[otherSide(hand)]
             let cost = balance
+            // Reserve a whole hand for a pinch even if a note and Shift
+            // arrived first. Otherwise all the candidate grips can occupy
+            // both hands by the time the first encoder tick comes in.
+            if (!c.turn && dial && held.some((h) => !h.turn && h.hand !== hand && sameTime(h, dial)))
+              cost += 120
             if (hand !== prefer) cost += c.hand ? 35 : note ? 13 : 15
             if (!c.turn && f !== finger) cost += (c.finger ? 25 : note ? 6 : 4) + Math.abs(f - finger) * 0.5
             if (last && !held.includes(last)) {

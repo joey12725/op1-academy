@@ -1084,7 +1084,7 @@ function Inspector({
                 close()
                 recordMoves()
               }}
-              title="Capture the simulator for eight seconds, without audio"
+              title="Record up to 3 minutes on the virtual instrument"
             >
               <MonitorDot />
               Record my moves
@@ -1371,7 +1371,7 @@ export function DisplayActions({ sampler = false }: { sampler?: boolean } = {}) 
             <button
               className="chip"
               onClick={recordMoves}
-              title="8 seconds of virtual display and controls · no camera or audio"
+              title="Record up to 3 minutes on the virtual instrument"
             >
               Record my moves
             </button>

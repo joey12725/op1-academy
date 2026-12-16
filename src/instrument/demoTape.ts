@@ -37,12 +37,12 @@ function meters(tape: TapeState, layers: Layer[]) {
 
 const byTime = (a: ScreenNote, b: ScreenNote) => a.at - b.at
 // One immutable, seekable score for each take. Only the keys/sound of the
-// chosen sequencer go on the new track. Other tracks go to the monitor.
+// chosen sequencer or live phrase go on the new track. Other tracks go to the monitor.
 function sequenceTake(movie: Movie, track: number, seconds: number) {
   const source = movie.run ?? movie
   const notes: ScreenNote[] = []
-  const { seq } = source.sample(0).state
-  if (seq.on) {
+  const { seq, kind, patch } = source.sample(0).state
+  if (seq.on || source.performance) {
     const score = screenScore(source)
     for (let time = 0; time < seconds - 0.0001; time += source.duration) {
       for (const n of score) {
@@ -52,7 +52,8 @@ function sequenceTake(movie: Movie, track: number, seconds: number) {
       }
     }
   }
-  return { track, seconds, notes: notes.sort(byTime), name: seq.name }
+  const name = source.performance ? (kind === 'drum' ? 'Live drums' : patch.engine + ' keys') : seq.name
+  return { track, seconds, notes: notes.sort(byTime), name }
 }
 function play(layers: Layer[], duration: number, offset = 0) {
   const notes: ScreenNote[] = []
@@ -99,7 +100,7 @@ export class DemoTape {
           track,
           loop,
           outPoint: seconds,
-          position: roll === undefined ? 0 : mod(from + t - roll, seconds),
+          position: roll === undefined ? seconds : mod(from + t - roll, seconds),
           playing: roll !== undefined,
         }
         fill(tape, layers)
@@ -118,7 +119,8 @@ export class DemoTape {
       loop = this.loop
     const source = sequence.run ?? sequence
     const layer = sequenceTake(sequence, track, seconds)
-    const start = incoming ? 4.32 : 2.65
+    const direct = !!source.performance
+    const start = prior.length ? 4.32 : 2.65
     const stop = start + seconds
     const duration = stop + 1.07
     const take = silent(before)
@@ -136,19 +138,22 @@ export class DemoTape {
         hint: 'Press Tape. Use empty tape and check the input level before recording.',
       },
     ]
-    if (incoming) {
-      contacts.push(touch('stop', 1.04), touch('stop', 1.65, 0.6), touch('left', 1.86))
+    if (prior.length) {
+      if (incoming) contacts.push(touch('stop', 1.04))
+      contacts.push(touch('stop', 1.65, 0.6), touch('left', 1.86))
       points.push({
         at: 0.78,
         label: 'Stop · return',
-        hint: 'Stop, then hold Stop and tap ←. The example starts at the beginning of empty tape.',
+        hint:
+          (incoming ? 'Stop, then hold Stop' : 'Hold Stop') +
+          ' and tap ←. The example starts at the beginning of empty tape.',
       })
     }
     // The source's trigger is a physical key, not an illuminated step.
     // With HOLD off, it must go down with Play and stay down until Stop.
     const keys = movieHands(source).contacts.filter((c) => /^n\d+$/.test(c.key))
     const sustained = keys.filter((c) => c.from === 0 && c.until >= source.duration - 0.0001)
-    if (sustained.length) {
+    if (!direct && sustained.length && sustained.length === keys.length) {
       for (const c of sustained) contacts.push({ ...c, from: start, until: stop, hand: 'R' })
     } else {
       for (let t = 0; t < seconds - 0.00001; t += source.duration)
@@ -164,19 +169,27 @@ export class DemoTape {
       {
         at: start - 1.58,
         label: 'T' + n,
-        hint: 'Select empty track ' + n + '. Leave the sequencer on and HOLD off.',
+        hint:
+          (prior.some((t) => t.track === track)
+            ? 'Overdub track ' + n + '. Its earlier take stays on Tape.'
+            : 'Select empty track ' + n + '.') +
+          (direct ? ' Leave the sequencer off.' : ' Leave the sequencer on and HOLD off.'),
       },
       {
         at: start - 0.72,
         label: 'Record + Play',
-        hint: 'Hold Record. Tap Play and ' + cue + ' together to start ' + layer.name + '.',
+        hint: direct
+          ? 'Hold Record and tap Play. Play the phrase again in time, including its rests.'
+          : 'Hold Record. Tap Play and ' + cue + ' together to start ' + layer.name + '.',
       },
       {
         at: stop - 0.29,
         label: 'Stop',
         hint: loop
           ? 'Stop at the end of one pass. A second pass would add the part again.'
-          : 'Release the trigger and press Stop after ' + total + ' beats.',
+          : (direct ? 'Press Stop after ' : 'Release the trigger and press Stop after ') +
+            total +
+            ' beats.',
       },
     )
     const written = [...prior, layer]
@@ -201,12 +214,14 @@ export class DemoTape {
         tape.recording = recording
         tape.position = wasPlaying
           ? mod(absolute + t - incoming.at, seconds)
-          : incoming && t < 1.86
-            ? mod(incoming.end - incoming.at, seconds)
+          : prior.length && t < 1.86
+            ? incoming
+              ? mod(incoming.end - incoming.at, seconds)
+              : seconds
             : dt
         if (loop) tape.outPoint = seconds
         fill(tape, prior)
-        if (dt > 0) tape.regions[track] = [{ start: 0, end: dt }]
+        if (dt > 0 && !prior.some((l) => l.track === track)) tape.regions[track] = [{ start: 0, end: dt }]
         meters(tape, written)
         const live = recording ? source.sample(mod(dt, source.duration)).state : take
         const state: DisplayState = {
@@ -214,10 +229,12 @@ export class DemoTape {
           page: t < 0.37 ? take.page : 'tape',
           tape,
           tapeArmed: t >= start - 0.39 && t < start,
-          running: recording,
-          seq: { ...live.seq, on: true, hold: false },
+          running: !direct && recording && live.seq.on,
+          seq: { ...live.seq, on: !direct && live.seq.on, hold: false },
           keys: recording ? live.keys : new Map(),
           current: live.current,
+          dbox: live.dbox,
+          slice: live.slice,
         }
         return {
           state,
@@ -296,7 +313,10 @@ export class DemoTape {
           {
             at: 0,
             label: 'First listen',
-            hint: 'Here’s where we’re going. Listen for the space between the two parts.',
+            hint:
+              layers.length === 1
+                ? 'Listen to the phrase we’ll record.'
+                : 'Listen for the space between the parts.',
           },
         ]
       : [
@@ -325,7 +345,13 @@ export class DemoTape {
         fill(tape, layers)
         tape.playing = t >= start && t < end
         tape.position =
-          t < 0.52 && !preview ? before.tape.position : t >= start ? mod(t - start, length) : 0
+          t < 0.52 && !preview
+            ? before.tape.position
+            : t >= start
+              ? loop
+                ? mod(t - start, length)
+                : Math.min(length, t - start)
+              : 0
         meters(tape, layers)
         return { state: { ...before, page: 'tape', tape }, cue: point(points, t).label }
       },

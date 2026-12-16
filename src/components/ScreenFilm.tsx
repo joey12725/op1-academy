@@ -31,6 +31,7 @@ import {
 } from '../instrument/screenFilm'
 import { ask, cancelReview, postPanelLoop, removePanelLoop, useTutor } from '../lib/teacher'
 import { clamp, mod } from '../lib/music'
+import { engine } from '../audio/engine'
 import { notify } from '../lib/ui'
 import './screen-film.css'
 
@@ -51,7 +52,7 @@ const origin = {
 const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches
 /** One clock for the two displays. The film can have variable frame
  * times. Scrubbing and selecting always refer to captured instants. */
-export function useFilm(loop: PanelLoop) {
+export function useFilm(loop: PanelLoop, sound?: AudioBuffer) {
   const { film, start, end } = loop
   const [seconds, seek] = useState(start)
   const [playing, play] = useState(motion)
@@ -70,22 +71,47 @@ export function useFilm(loop: PanelLoop) {
   }
   useEffect(() => {
     if (!playing || !box.current) return
-    let last = 0,
-      raf = 0,
-      inView = false
-    const repeat = (now: number) => {
-      if (!last) last = now
-      if (now - last > 33) {
-        const delta = Math.min(0.16, (now - last) / 1000) * rate
-        last = now
-        seek((t) => start + mod(t - start + delta, end - start))
+    let raf = 0,
+      inView = false,
+      offset = at,
+      from = 0,
+      last = 0
+    let speaker: AudioBufferSourceNode | undefined
+    const now = () => (sound ? engine.time : performance.now() / 1000)
+    const position = () => start + mod(offset - start + (now() - from) * rate, end - start)
+    const repeat = (t: number) => {
+      if (t - last > (film.origin === 'virtual' ? 12 : 33)) {
+        last = t
+        seek(position())
       }
       raf = requestAnimationFrame(repeat)
     }
-    const sync = () => {
-      last = 0
+    const stop = () => {
+      if (raf) offset = position()
       cancelAnimationFrame(raf)
-      if (inView && !document.hidden) raf = requestAnimationFrame(repeat)
+      raf = 0
+      speaker?.stop()
+      speaker?.disconnect()
+      speaker = undefined
+    }
+    const sync = () => {
+      stop()
+      if (!inView || document.hidden) return
+      // The same clock drives contact timing and the audible loop. Never
+      // feed a replay into the live Tape, MIDI or recording buses.
+      if (sound) {
+        const context = engine.listen()
+        speaker = context.createBufferSource()
+        speaker.buffer = sound
+        speaker.playbackRate.value = rate
+        speaker.loop = true
+        speaker.loopStart = start
+        speaker.loopEnd = end
+        speaker.connect(engine.listeningBus)
+        from = context.currentTime
+        speaker.start(from, offset)
+      } else from = now()
+      raf = requestAnimationFrame(repeat)
     }
     const observer = new IntersectionObserver((list) => {
       inView = !!list.at(-1)?.isIntersecting
@@ -96,9 +122,9 @@ export function useFilm(loop: PanelLoop) {
     return () => {
       observer.disconnect()
       document.removeEventListener('visibilitychange', sync)
-      cancelAnimationFrame(raf)
+      stop()
     }
-  }, [start, end, playing, rate])
+  }, [start, end, playing, rate, sound, film.origin])
   return { box, at, still, playing, play, rate, speed, jump, move, start, end }
 }
 

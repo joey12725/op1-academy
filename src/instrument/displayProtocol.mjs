@@ -1,5 +1,6 @@
 // Data shared by the local server and browser. A teacher reply can name an
 // instrument example. It cannot supply graphics, executable code or a URL.
+export const maxMoveSeconds = 180
 export const screenGroups = {
   Sequencers: ['Finger', 'Pattern', 'Endless', 'Sketch', 'Tombola', 'Arpeggio'],
   Recording: ['Tape', 'Loop', 'Lift and drop', 'Break', 'Reverse', 'Chop', 'Album'],
