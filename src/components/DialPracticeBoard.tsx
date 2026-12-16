@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { ArrowLeft, Check, Ear, Eye, Headphones, Minus, Plus, RotateCcw, Square } from 'lucide-react'
 import { DialPractice } from '../instrument/dialPractice'
-import { toggleDial } from '../instrument/dialLimits'
+import { dialStep } from '../instrument/dialLimits'
 import { drawDisplay } from '../instrument/display'
 import type { Movie, ScreenSpec } from '../instrument/movie'
 import { playScreen, type ScreenPlayback } from '../audio/screenPlayer'
@@ -222,7 +222,7 @@ export function DialPracticeBoard({ movie, close, use }: Props) {
                 type="range"
                 min={study.range[0]}
                 max={study.range[1]}
-                step={toggleDial(study.spec, study.index) ? 99 : 1}
+                step={dialStep(study.spec, study.index)}
                 aria-label={'Practice ' + study.name}
                 value={study.value}
                 onChange={(e) => {

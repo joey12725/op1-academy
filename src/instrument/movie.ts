@@ -6,7 +6,7 @@ import { signalMovie } from './signalFlow'
 import { inputAt, inputNames, inputPosition } from './inputSources'
 import { traceAt, traceStrikes } from './dialTrace'
 import { midiPositions, setMidiPosition } from '../audio/targets'
-import { dialTargets, dialValue, otherPosition } from './dialLimits'
+import { dialTargets, dialValue, isSampler, otherLayer, otherPosition } from './dialLimits'
 import { newController } from '../lib/controller'
 import { entryMovie, type EntryAction } from './entryMovie'
 import { setSketch, type InkPoint } from './sketch'
@@ -51,6 +51,7 @@ export type ScreenFrame = {
   gesture?: ReturnType<typeof demonstrate>
 }
 export type Movie = {
+  sampleAudio?: AudioBuffer
   title: string
   setup: string
   duration: number
@@ -69,7 +70,7 @@ export type Movie = {
   drops?: number[]
   fingerKeys?: { key: number; from: number; until: number }[]
   pulses?: { at: number; event: SeqTick }[]
-  sample: (seconds: number) => ScreenFrame
+  sample: (seconds: number, audioRate?: number) => ScreenFrame
 }
 type State = ReturnType<typeof blankScreen>
 const ids = Object.keys(recipes) as RecipeId[]
@@ -724,26 +725,27 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     const value =
       adjust && v.trace
         ? dialValue(v, dial, values, traceAt(v.trace, seconds, duration))
-        : Math.round(from + (goal - from) * progress)
+        : isSampler(v)
+          ? dialValue(v, dial, values, from + (goal - from) * progress)
+          : Math.round(from + (goal - from) * progress)
     m.activeDial = dial
     for (let j = 0; j < 4; j++) target[j] = j === dial ? value : values[j]
     if (name === 'Drum') {
-      m.slice.start = clamp(target[1] / 100, 0, 0.98)
-      m.slice.end = clamp(target[2] / 100, m.slice.start + 0.01, 1)
-      if (m.shift) {
-        m.slice.reverse = target[0] > 49
-        m.slice.gain = target[3] / 66
-      } else {
-        m.slice.mode = clamp(target[3], 0, 2)
-        m.slice.pitch = Math.round((target[0] - 50) * 0.48)
-      }
+      m.slice.start = clamp(target[1] / 100, 0, 0.9999)
+      m.slice.end = clamp(target[2] / 100, m.slice.start + 0.0001, 1)
+      const other = otherLayer(v)
+      const [pitch, mode] = m.shift ? other : [target[0], target[3]]
+      const [reverse, level] = m.shift ? [target[0], target[3]] : other
+      m.slice.mode = clamp(Math.round(mode), 0, 2)
+      m.slice.pitch = Math.round((pitch - 50) * 0.48)
+      m.slice.reverse = reverse > 49
+      m.slice.gain = clamp(level / 66, 0, 1.5)
     }
     if (name === 'Sampler') {
-      if (m.shift) {
-        p.alt[0] = target[0]
-        p.alt[3] = target[3]
-        p.params = [8, clamp(target[1], 8, 88), clamp(target[2], 8, 88), 88]
-      }
+      const other = otherLayer(v)
+      p.alt[0] = m.shift ? target[0] : other[0]
+      p.alt[3] = m.shift ? target[3] : other[1]
+      if (m.shift) p.params = [other[0], target[1], target[2], other[1]]
       const a = p.params
       a[3] = Math.max(0.1, a[3])
       a[0] = clamp(a[0], 0, a[3] - 0.1)
@@ -768,11 +770,15 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     targets: adjust ? (values as Quad) : undefined,
     startValue: adjust ? from : undefined,
     strikes,
-    sample(seconds) {
+    sample(seconds, audioRate = 1) {
       const value = updateDial(seconds)
       if (readings) {
         const last = readings.findLast((note) => note.at <= seconds)
-        m.sampleRead = last ? { ...last, elapsed: seconds - last.at } : undefined
+        // Slowing the demonstration spaces out strikes without repitching
+        // the sample. While listening, its read head follows wall time.
+        m.sampleRead = last
+          ? { ...last, elapsed: (seconds - last.at) / audioRate, gate: last.gate / audioRate }
+          : undefined
       }
       if (m.tab === 3 && m.page === m.kind) {
         if (p.lfo === 'MIDI') target.forEach((v, i) => setMidiPosition(p, i, v))

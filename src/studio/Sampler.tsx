@@ -29,6 +29,7 @@ import { useUI, ui, panel, showRecipe, notify, navigate } from '../lib/ui'
 import { stopSpeech, quietForMusic } from '../lib/teacher'
 import { download } from '../lib/storage'
 import { jumpTo } from './state'
+import { DisplayActions } from '../components/ScreenLoop'
 import { DiskButton } from '../components/Op1Disk'
 import { ClipEditor, type DecodedClip } from '../components/Excerpt'
 import { Waveform, type Crop } from '../components/Waveform'
@@ -926,6 +927,7 @@ export function Sampler() {
       {!crop && !diskSample && m.kind === kind && buffer && (m.patch.source || editing === m.patch) && (
         <>
           <SampleEditor buf={buffer} />
+          <DisplayActions sampler />
           <div className="row wrap">
             <button className="chip" onClick={() => m.savePatch()}>
               Save sound

@@ -127,7 +127,7 @@ The browser uses virtual tilt and test control changes for examples. Jam accepts
 ## Get a picture into a question
 
 - **Start with a screen.** Choose any screen or hardware walkthrough. An enlarged example can show one setting, one encoder move or one step in a procedure. **Adjust the example** sets a target for each available encoder. Drag a slider to freeze the result, then restart the loop to see how to get there.
-- **Start with the virtual instrument.** While you have a patch, sequencer or mixer open, choose **Use virtual settings** in the picker. The app makes a separate demonstration. On Finger it moves the selected pattern and its neighbour to the first two white keys. On Sketch it copies your strokes. On Tape and the samplers it uses stand-in audio.
+- **Start with the virtual instrument.** While you have a patch, sequencer or mixer open, choose **Use virtual settings** in the picker. The app makes a separate demonstration. On Finger it moves the selected pattern and its neighbour to the first two white keys. On Sketch it copies your strokes. On Tape it uses practice audio. The two samplers can use your loaded sound in this tab.
 - **Add to chat** puts a local example in the conversation. It stays there when you change a patch or erase a stroke. The next question can include up to three recent screen descriptions, including their settings and musical steps. A screen description contains no recorded audio, camera frames, URLs or patch files. To share a recording, use the attachment button and review the excerpt.
 - **Ask directly.** Try *“Show a 90 BPM Pattern with kick on beats 1 and 3 and snare on 2 and 4.”* Or *“Show the blue knob on the envelope. What changes when I turn it up?”* The teacher can offer a loop beside its explanation and a separate action you can choose to take.
 - **Try a walkthrough.** From the example, choose **Related guide**. Each step has its own loop. If you're stuck, go back one step and check which page and Shift state the example shows.
@@ -151,6 +151,16 @@ To try the switch with your own music, [put a sketch on virtual Tape](teaching.m
 **Lift and drop** has examples for splitting, joining, sliding, repeating a drop and lifting all tracks. Choose a move to stop on it. The playback uses example audio, including the empty space where the lifted take used to be. Try the **Break** animation once with Loop off and once with Loop on. Count through both gaps.
 
 **Tape → Record** shows when to let go of the Record and Play keys. Recording continues until Stop. **Album → Record** shows the trip from Album T1 to Tape and Play, then back to Album T3. Back up the chosen side before using T1 on hardware. See [song rendering and connectivity](https://teenage.engineering/guides/op-1/original/song-rendering-and-connectivity).
+
+## Animate a sound of your own
+
+1. Open **Jam → Sample**. Record a short sound or choose an audio file. Save the sound into a spare virtual slot, then choose **Animate this sample**. For a quick sketch with no slot changes, open the monitor in chat, choose **Drum** or **Sampler**, then **Try this with my sample** and **Choose audio**.
+2. Open **My sample**. If you recorded two knocks, choose the second estimated hit. Listen for the first click. Move the in point back a little if it sounds blunt. Drum uses green and white to trim. The pitched sampler uses blue and orange to trim and green and white to set a loop. Choosing a hit starts with its pitched loop off.
+3. Choose **Hold this setting** to read the result. Try **Show on instrument** at half speed. The movement slows down and the strikes are farther apart. With sound on, each strike still plays at the chosen pitch.
+4. If the active virtual instrument uses the same recording, **Use on virtual** copies the settings to the named drum key or the entire pitched sample. **Undo sample change** restores the previous settings until you edit them again. Neither button writes to your physical OP-1. A file opened only inside chat stays separate.
+5. **Add to chat** saves the settings. The recording stays in this tab until you reload. For a listening question open **Review audio for Astra**. **Only this key** renders the final setting with silence outside the trim. **Whole recording** includes all the audio in the chosen local sample. Listen to the preview, type your question and use the send button. This request includes your question, measurements and screen settings, with no other chat messages. A reply on the same sampler can play against the original local recording.
+
+Try asking *“I like the metal tap after the thud. Show me where you would start it. Then show me how to reverse that tap.”* Send the whole recording only if you are happy to share everything in it.
 
 ## Try a slice before recording anything
 

@@ -49,7 +49,7 @@ type Settings = { spec: ScreenSpec; detail: string }
 type DialSettings = Settings & { spec: ScreenSpec & { values: NonNullable<ScreenSpec['values']> } }
 const isDial = (frame?: Settings): frame is DialSettings => !!frame?.spec.values
 const signature = (spec: ScreenSpec) =>
-  [spec.screen, spec.voice, spec.shift, spec.engine, spec.effect, spec.track].join('|')
+  [spec.screen, spec.voice, spec.shift, spec.engine, spec.effect, spec.track, spec.key].join('|')
 /** Last gesture only. Keep a short in-memory trace of a supported parameter.
  * No source audio, photos, names, absolute times or file handles. */
 export class LastTurn {
@@ -68,7 +68,7 @@ export class LastTurn {
     if (!isDial(before) || !isDial(after) || signature(before.spec) !== signature(after.spec)) return
     const from = before.spec.values[index],
       to = after.spec.values[index]
-    if (from === to || !Number.isInteger(from) || !Number.isInteger(to) || !encoderColors[index]) return
+    if (from === to || !Number.isFinite(from) || !Number.isFinite(to) || !encoderColors[index]) return
     const previous = this.record
     const initial = signature(before.spec)
     if (

@@ -71,28 +71,26 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
     }
     if (patch.engine === 'D-Box') return module('D-Box', shift ? m.dbox.second : m.dbox.main, shift)
     if (patch.engine === 'D-Synth') return module('D-Synth', shift ? patch.alt : patch.params, shift)
-    const sample = 'The trim settings are yours. A practice sound stands in for your audio.'
-    if (patch.engine === 'Drum') {
-      const s = m.slice
-      return module(
-        'Drum',
-        [
-          shift ? (s.reverse ? 99 : 0) : 50 + s.pitch / 0.48,
-          s.start * 100,
-          s.end * 100,
-          shift ? s.gain * 66 : s.mode,
-        ],
-        shift,
-        sample,
+    if (patch.engine === 'Drum' || patch.engine === 'Sampler') {
+      const sl = m.slice
+      const drum = patch.engine === 'Drum'
+      const edges = (a: number, b: number): [number, number] => [+a.toFixed(6), +b.toFixed(6)]
+      const normal = drum ? edges(50 + sl.pitch / 0.48, sl.mode) : edges(patch.params[0], patch.params[3])
+      const alt = drum ? edges(sl.reverse ? 99 : 0, sl.gain * 66) : edges(patch.alt[0], patch.alt[3])
+      const middle = drum ? edges(sl.start * 100, sl.end * 100) : edges(patch.params[1], patch.params[2])
+      const [first, last] = shift ? alt : normal
+      return shown(
+        {
+          screen: patch.engine,
+          voice,
+          ...position,
+          values: [first, ...middle, last],
+          otherPair: shift ? normal : alt,
+          shift,
+        },
+        'These are your virtual markers. Your local sound is available in this tab when loaded.',
       )
     }
-    if (patch.engine === 'Sampler')
-      return module(
-        'Sampler',
-        shift ? [patch.alt[0], patch.params[1], patch.params[2], patch.alt[3]] : patch.params,
-        shift,
-        sample,
-      )
     return module(patch.engine, patch.params)
   }
   if (m.page === 'seq') {

@@ -39,11 +39,12 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
   modulator.tempo = movie.request?.bpm ?? 88
   let previousFx = ''
   let active: { voice: Sound; patch: Patch }[] = []
-  let buffer: AudioBuffer | undefined
+  let buffer = movie.sampleAudio
   if (
-    movie.title === 'Drum' ||
-    movie.title === 'Sampler' ||
-    ['Drum', 'Sampler'].includes(movie.request?.engine ?? '')
+    !buffer &&
+    (movie.title === 'Drum' ||
+      movie.title === 'Sampler' ||
+      ['Drum', 'Sampler'].includes(movie.request?.engine ?? ''))
   ) {
     const signal = exampleSignal()
     buffer = c.createBuffer(1, signal.length, exampleRate)

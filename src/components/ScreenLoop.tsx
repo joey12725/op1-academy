@@ -20,7 +20,7 @@ import { playScreen, type ScreenPlayback } from '../audio/screenPlayer'
 import { engine } from '../audio/engine'
 import { capture } from '../audio/record'
 import { breaks, stopName } from '../instrument/signalFlow'
-import { dialLimits, toggleDial } from '../instrument/dialLimits'
+import { dialLimits, dialStep, isSampler, swapLayer } from '../instrument/dialLimits'
 import { entryAt, previewTime } from '../instrument/entryMovie'
 import { canHear } from '../instrument/screenScore'
 import { notify } from '../lib/ui'
@@ -39,6 +39,8 @@ import { screenSettings } from '../instrument/screenSettings'
 import { machine, screenDials } from '../instrument/machine'
 import { clamp, mod } from '../lib/music'
 import { showRecipe, ui, panel } from '../lib/ui'
+import { localSound, rememberSound, withLocalSound } from '../instrument/localSound'
+import { ScreenSound, SoundReview } from './ScreenSound'
 import { DisplayGallery } from './DisplayGallery'
 import { PathPracticeBoard } from './PathPracticeBoard'
 import { DialPracticeBoard } from './DialPracticeBoard'
@@ -112,7 +114,7 @@ function Sheet({
 
 const reduced = () =>
   getBook().preferences.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
-type Playhead = { fraction: number; playing: boolean; speed: number }
+type Playhead = { fraction: number; playing: boolean; speed: number; audioRate?: number }
 const present = (spec: ScreenSpec) => (spec.find && !spec.recipe ? screenPath(spec) : screenMovie(spec))
 const start = (): Playhead => ({ fraction: reduced() ? 0.72 : 0, playing: !reduced(), speed: 1 })
 
@@ -192,6 +194,7 @@ function Player({
       playback.current?.stop()
       try {
         playback.current = playScreen(movie, speed, head.fraction)
+        head.audioRate = playback.current ? speed : undefined
         if (!playback.current) {
           quiet()
           notify('This example has no notes.')
@@ -207,6 +210,7 @@ function Player({
     begin()
     return () => {
       observer.disconnect()
+      head.audioRate = undefined
       quietForMusic('screen example', false)
       window.removeEventListener('stop-players', quiet)
       window.removeEventListener('quiet-screen-loops', quiet)
@@ -227,7 +231,7 @@ function Player({
     const demoInputs = modulationState()
     const paint = () => {
       const seconds = head.fraction * movie.duration
-      const frame = movie.sample(seconds)
+      const frame = movie.sample(seconds, head.audioRate)
       drawDisplay(ctx, seconds * 1000, frame.state, playback.current?.levels?.())
       if (second && panelText.current) {
         const panel = followLfo(frame.state, seconds, demoInputs)
@@ -436,6 +440,7 @@ function Player({
               if (playback.current) {
                 playback.current.stop()
                 playback.current = playScreen(movie, speed, head.fraction)
+                head.audioRate = playback.current ? speed : undefined
               }
               change(true)
             }}
@@ -796,9 +801,16 @@ function Choices({
               aria-pressed={!!spec.shift}
               onClick={() =>
                 choose(
-                  spec.screen === 'Drive'
-                    ? { ...spec, shift: !spec.shift, turn: dial > 1 ? 'blue' : spec.turn, from: undefined }
-                    : { ...spec, shift: !spec.shift, values: undefined, from: undefined },
+                  isSampler(spec) && scene.targets
+                    ? swapLayer(spec, scene.targets)
+                    : spec.screen === 'Drive'
+                      ? {
+                          ...spec,
+                          shift: !spec.shift,
+                          turn: dial > 1 ? 'blue' : spec.turn,
+                          from: undefined,
+                        }
+                      : { ...spec, shift: !spec.shift, values: undefined, from: undefined },
                 )
               }
             >
@@ -829,7 +841,7 @@ function Choices({
                     aria-label={encoderColors[i] + ' · ' + label}
                     min={limits(i)[0]}
                     max={limits(i)[1]}
-                    step={toggleDial(spec, i) ? 99 : 1}
+                    step={dialStep(spec, i)}
                     value={scene.targets![i]}
                     onChange={(e) => slide(i, e.currentTarget.valueAsNumber)}
                   />
@@ -848,6 +860,7 @@ function Choices({
 
 function Inspector({
   initial,
+  initialSound = localSound(initial),
   close,
   add,
   browse,
@@ -856,33 +869,42 @@ function Inspector({
 }: {
   walk?: WalkControls
   initial: ScreenSpec
+  initialSound?: AudioBuffer
   close: () => void
   add?: (v: ScreenSpec, next?: ScreenSpec[]) => void
   browse?: boolean
   head?: Playhead
 }) {
-  const [{ spec, goal, initialStep, run }, changeView] = useState({
+  const [{ spec, goal, initialStep, run, clip }, changeView] = useState({
     spec: initial,
+    clip: initialSound,
     goal: false,
     initialStep: initial,
     run: walk?.tick,
   })
   if (initialStep !== initial || run !== walk?.tick)
-    changeView({ spec: initial, goal: false, initialStep: initial, run: walk?.tick })
+    changeView({ spec: initial, goal: false, initialStep: initial, run: walk?.tick, clip: initialSound })
+  const post = useMemo(() => (clip ? rememberSound({ ...spec }, clip) : spec), [spec, clip])
   const [draft, steps] = useState<ScreenSpec[]>([])
   const saving =
-    draft.length > 0 && JSON.stringify(draft.at(-1)) !== JSON.stringify(spec)
-      ? [...draft, spec]
+    draft.length > 0 &&
+    (JSON.stringify(draft.at(-1)) !== JSON.stringify(spec) || localSound(draft.at(-1)) !== clip)
+      ? [...draft, post]
       : draft.length
         ? draft
-        : [spec]
-  const change = (next: ScreenSpec, goal = false) => {
+        : [post]
+  const change = (
+    next: ScreenSpec,
+    goal = false,
+    sound = next.screen === spec.screen ? clip : undefined,
+  ) => {
     // Editing a knob or its destination makes a new exercise. Do not
     // attach the old trace to a different parameter.
     const editTrace = spec.trace && next.trace === spec.trace && next !== spec
     walk?.stop()
     changeView({
       spec: editTrace ? { ...next, trace: undefined } : next,
+      clip: sound,
       goal,
       initialStep: initial,
       run: walk?.tick,
@@ -899,9 +921,10 @@ function Inspector({
   const [still, freeze] = useState('')
   const [film, recordFilm] = useState<ScreenFilm | 'source'>()
   const [comparing, compare] = useState(false)
+  const [audition, reviewAudio] = useState(false)
   const [editing, edit] = useState(false)
   const [rehearsal, rehearse] = useState(false)
-  const movie = useMemo(() => present(spec), [spec])
+  const movie = useMemo(() => withLocalSound(present(spec), clip), [spec, clip])
   const playhead = useMemo(
     () =>
       goal
@@ -965,6 +988,12 @@ function Inspector({
         >
           <Player movie={movie} head={playhead} large />
         </OriginalLab>
+      </Sheet>
+    )
+  if (audition && clip)
+    return (
+      <Sheet title="Review sample for Astra" close={() => reviewAudio(false)}>
+        <SoundReview spec={spec} sound={clip} back={() => reviewAudio(false)} finish={close} />
       </Sheet>
     )
   if (comparing)
@@ -1085,7 +1114,9 @@ function Inspector({
             <button
               className="chip"
               title={'Preview ' + current.spec.screen + ' with your virtual settings'}
-              onClick={() => change(current.spec)}
+              onClick={() =>
+                change(current.spec, false, isSampler(current.spec) ? engine.sample : undefined)
+              }
               aria-pressed={onCurrent}
             >
               Use virtual settings
@@ -1096,8 +1127,8 @@ function Inspector({
               Replay last turn
             </button>
           )}
-          {onCurrent && current && <div className="setting-hint">{current.detail}</div>}
-          {onRecent && recent && <div className="setting-hint">{recent.detail}</div>}
+          {!clip && onCurrent && current && <div className="setting-hint">{current.detail}</div>}
+          {!clip && onRecent && recent && <div className="setting-hint">{recent.detail}</div>}
         </div>
       )}
       {walk && <WalkNav walk={walk} />}
@@ -1127,7 +1158,33 @@ function Inspector({
               This copy leaves your sounds and recordings untouched.
             </p>
           ) : (
-            <Choices spec={spec} choose={change} />
+            <>
+              <Choices spec={spec} choose={change} />
+              {isSampler(spec) && (
+                <ScreenSound
+                  key={spec.screen}
+                  spec={spec}
+                  audition={(v) => change(v)}
+                  sound={clip}
+                  review={() => {
+                    walk?.stop()
+                    playhead.playing = false
+                    reviewAudio(true)
+                  }}
+                  pause={() => window.dispatchEvent(new Event('quiet-screen-loops'))}
+                  select={(sound) => {
+                    walk?.stop()
+                    changeView({
+                      spec: { ...spec },
+                      initialStep: initial,
+                      goal: false,
+                      run: walk?.tick,
+                      clip: sound,
+                    })
+                  }}
+                />
+              )}
+            </>
           )}
         </div>
       </div>
@@ -1187,7 +1244,7 @@ function Inspector({
           </button>
         )}
       </footer>
-      {add && browse && <WalkDraft draft={draft} set={steps} spec={spec} />}
+      {add && browse && <WalkDraft draft={draft} set={steps} spec={post} />}
       <div className="setting-hint">
         Local preview · only the settings and notes go into your next question.
       </div>
@@ -1227,7 +1284,11 @@ export function ScreenLoop({
     () => (flip === source ? { ...source, find: !source.find } : source),
     [source, flip],
   )
-  const scene = useMemo(() => (current ? present(current) : undefined), [current])
+  const bound = localSound(walk?.at ? owner?.nextScreens?.[walk.at - 1] : spec)
+  const scene = useMemo(
+    () => (current ? withLocalSound(present(current), bound) : undefined),
+    [current, bound],
+  )
   const head = useMemo(
     () =>
       walk
@@ -1242,7 +1303,14 @@ export function ScreenLoop({
       {expanded ? (
         <>
           <div className="display-in-use">Screen enlarged</div>
-          <Inspector initial={current} close={() => expand(false)} add={add} head={head} walk={walk} />
+          <Inspector
+            initial={current}
+            initialSound={bound}
+            close={() => expand(false)}
+            add={add}
+            head={head}
+            walk={walk}
+          />
         </>
       ) : (
         <>
@@ -1263,6 +1331,9 @@ export function ScreenLoop({
             }
             expand={() => expand(true)}
           />
+          {isSampler(current) && (
+            <div className="sample-warning">{bound ? 'My sample · this tab only' : 'Practice sound'}</div>
+          )}
         </>
       )}
     </div>
@@ -1281,12 +1352,20 @@ export function ChatFilm({ loop }: { loop: PanelLoop }) {
   )
 }
 
-export function DisplayActions() {
+export function DisplayActions({ sampler = false }: { sampler?: boolean } = {}) {
   const busy = useTutor((s) => s.busy)
   const [shown, open] = useState<ScreenSpec>()
   const [gallery, browsePictures] = useState(false)
   const last = recentTurn.example()
-  const current = screenSettings(machine)
+  const current = screenSettings(
+    sampler
+      ? Object.create(machine, {
+          page: { value: machine.kind },
+          tab: { value: 0 },
+          browser: { value: undefined },
+        })
+      : machine,
+  )
   if (gallery)
     return (
       <Sheet wide title="Browse by picture" close={() => browsePictures(false)}>
@@ -1303,32 +1382,39 @@ export function DisplayActions() {
     <>
       <div className="between wrap display-actions">
         <div className="row wrap">
-          <button
-            className="chip"
-            title="Find an OP-1 screen by its drawing"
-            onClick={() => browsePictures(true)}
-          >
-            <LayoutGrid />
-            Browse by picture
-          </button>
+          {!sampler && (
+            <button
+              className="chip"
+              title="Find an OP-1 screen by its drawing"
+              onClick={() => browsePictures(true)}
+            >
+              <LayoutGrid />
+              Browse by picture
+            </button>
+          )}{' '}
           {current && (
             <button className="chip" onClick={() => open(current.spec)}>
               <MonitorPlay />
-              Animate this screen
+              {sampler ? 'Animate this sample' : 'Animate this screen'}
             </button>
           )}
-          {last && (
+          {last && !sampler && (
             <button className="chip" onClick={() => open(last.spec)}>
               <RotateCcw />
               Replay last turn
             </button>
           )}
         </div>
-        <small>Preview before adding to chat</small>
+        {!sampler && <small>Preview before adding to chat</small>}
       </div>
       {shown && (
         <Inspector
           initial={shown}
+          initialSound={
+            isSampler(shown) && !!shown.otherPair && !shown.trace && machine.patch.engine === shown.screen
+              ? engine.sample
+              : undefined
+          }
           browse
           close={() => open(undefined)}
           add={

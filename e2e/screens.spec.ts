@@ -939,3 +939,140 @@ test('@portable queue a one-bar breakdown and practice two Shift chords on a saf
   await expect(d.locator('.path-practice')).toContainText('You have the button order')
   expect(await d.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
 })
+import { wave as sampleFile } from '../src/audio/files'
+
+test('@portable animated sample and waveform stay private even after posting the settings', async ({
+  ready: p,
+}) => {
+  const posts: string[] = []
+  p.on('request', (r) => {
+    if (r.method() === 'POST') posts.push(r.url())
+  })
+  await btn(p, 'Show an OP-1 screen in chat').click()
+  const dialog = p.getByRole('dialog', { name: 'OP-1 screens' })
+  await dialog.getByLabel('Choose an OP-1 screen').selectOption('Drum')
+  await scrub(dialog, '420')
+  const preset = await pixel(dialog)
+  await dialog.getByText('Try this with my sample').click()
+  const rate = 24000
+  const mono = Float32Array.from({ length: rate }, (_, i) =>
+    i > rate * 0.45 && i < rate * 0.52 ? Math.sin(i * 0.15) * 0.8 : 0,
+  )
+  const buffer = Buffer.from(await sampleFile([mono], rate).arrayBuffer())
+  await dialog
+    .getByLabel('Local audio for screen example')
+    .setInputFiles({ name: 'private-room.wav', mimeType: 'audio/wav', buffer })
+  await expect(dialog.locator('.screen-sound')).toContainText('My sample · 1.00 s')
+  await scrub(dialog, '420')
+  const custom = await pixel(dialog)
+  expect(custom).not.toBe(preset)
+  await dialog.getByRole('button', { name: 'Show on instrument' }).click()
+  await expect(dialog.getByRole('img', { name: /controls on a virtual OP-1/ })).toBeVisible()
+  await expect.poll(() => pixel(dialog)).toBe(custom)
+  await dialog.getByRole('button', { name: 'Add to chat' }).click()
+  const chat = p.getByRole('group', { name: 'Drum animation' })
+  await expect(chat).toContainText('My sample · this tab only')
+  await scrub(chat, '420')
+  const inline = await pixel(chat)
+  const inspect = p.getByRole('dialog', { name: 'Inspect screen' })
+  await chat.getByRole('button', { name: /Enlarge Drum/ }).click()
+  await scrub(inspect, '420')
+  await expect.poll(() => pixel(inspect)).toBe(custom)
+  await p.keyboard.press('Escape')
+  await chat.getByRole('button', { name: 'Hear screen example' }).click()
+  await expect(chat.getByRole('button', { name: 'Mute screen example' })).toBeVisible()
+  const stored = await p.evaluate(() =>
+    Object.entries(localStorage)
+      .filter(([k]) => k.includes('dialogue'))
+      .map((x) => x[1])
+      .join(''),
+  )
+  expect(stored).toContain('Drum')
+  expect(stored.length).toBeLessThan(800)
+  expect(stored).not.toMatch(/private-room|sampleAudio|audio\/wav/i)
+  expect(posts).toEqual([])
+  await p.reload()
+  await expect(chat).toContainText('Practice sound')
+  await scrub(chat, '420')
+  await expect.poll(() => pixel(chat)).not.toBe(inline)
+  await chat.getByRole('button', { name: /Enlarge Drum/ }).click()
+  await scrub(inspect, '420')
+  await expect.poll(() => pixel(inspect)).toBe(preset)
+})
+test('@portable send only the marked sound, hear a revision locally and keep my draft', async ({
+  ready: p,
+}) => {
+  const requests: {
+    audio: string
+    history: unknown[]
+    context: { sampler: { scope: string; screen: { screen: string } } }
+  }[] = []
+  await p.route('**/api/status', (r) =>
+    r.fulfill({ json: { teacher: true, audio: true, mode: 'api', model: 'test' } }),
+  )
+  await p.route('**/api/teacher', (r) => {
+    requests.push(r.request().postDataJSON())
+    return r.fulfill({
+      json: {
+        reply: 'Try the hit backward.',
+        visual: { screen: 'Drum', shift: true, values: [99, 20, 72, 55], turn: 'blue', from: 0 },
+      },
+    })
+  })
+  await p.reload()
+  await expect(p.locator('.teacher-name .online')).toBeVisible()
+  const draft = p.getByLabel('Ask Astra', { exact: true })
+  await draft.fill('another thought for later')
+  await btn(p, 'Show an OP-1 screen in chat').click()
+  const modal = p.getByRole('dialog', { name: 'OP-1 screens' })
+  await modal.getByLabel('Choose an OP-1 screen').selectOption('Drum')
+  await modal.getByText('Try this with my sample').click()
+  const rate = 24000
+  const mono = Float32Array.from(
+    { length: rate },
+    (_, i) => 0.6 * Math.sin((2 * Math.PI * i * (i / rate >= 0.2 && i / rate < 0.72 ? 330 : 1700)) / rate),
+  )
+  const buffer = Buffer.from(await sampleFile([mono], rate).arrayBuffer())
+  await modal
+    .getByLabel('Local audio for screen example')
+    .setInputFiles({ name: 'private-syllable.wav', mimeType: 'audio/wav', buffer })
+  await modal.getByRole('button', { name: 'Review audio for Astra' }).click()
+  const review = p.getByRole('dialog', { name: 'Review sample for Astra' })
+  const audio = review.getByLabel('Listen before sending')
+  await expect(review).toContainText('0.200 – 0.720 s')
+  await expect(audio).toBeVisible()
+  const duration = () => audio.evaluate((el: HTMLAudioElement) => el.duration)
+  await expect.poll(duration).toBeCloseTo(0.54, 2)
+  await btn(p, 'Whole recording').click()
+  await expect.poll(duration).toBeCloseTo(1, 2)
+  await btn(p, 'Only this key').click()
+  await expect.poll(duration).toBeCloseTo(0.54, 2)
+  expect(requests).toHaveLength(0)
+  await btn(p, 'Send played key').click()
+  await expect(p.getByText('Try the hit backward.')).toBeVisible()
+  await expect(draft).toHaveValue('another thought for later')
+  await expect(p.getByText('My sample · this tab only')).toHaveCount(2)
+  expect(requests).toHaveLength(1)
+  const request = requests[0]
+  expect(request.history).toEqual([])
+  expect(Object.keys(request.context)).toEqual(['sampler'])
+  expect(request.context.sampler.scope).toBe('played key')
+  expect(request.context.sampler.screen.screen).toBe('Drum')
+  expect(JSON.stringify(request)).not.toMatch(/private-syllable|another thought|sampleAudio/)
+  const wav = Buffer.from(request.audio.split(',')[1], 'base64')
+  const frames = (wav.length - 44) / 2
+  expect(wav.readUInt32LE(24)).toBe(24000)
+  expect(frames / rate).toBeCloseTo(0.54, 2)
+  const strength = (hz: number) => {
+    let real = 0,
+      imag = 0
+    for (let i = 0; i < frames; i++) {
+      const v = wav.readInt16LE(44 + i * 2) / 32768
+      real += v * Math.cos((i * 2 * Math.PI * hz) / rate)
+      imag += v * Math.sin((i * 2 * Math.PI * hz) / rate)
+    }
+    return Math.hypot(real, imag) / frames
+  }
+  expect(strength(330)).toBeGreaterThan(0.05)
+  expect(strength(1700)).toBeLessThan(0.001)
+})

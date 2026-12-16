@@ -1,8 +1,9 @@
+import { withLocalSound } from './localSound'
 import { settingFraction } from './dialTrace'
 import { midiPositions, turnTarget } from '../audio/targets'
 import { clamp } from '../lib/music'
 import { encoderColors, screenGroups } from './displayProtocol.mjs'
-import { dialLimits, dialValue, otherPosition, toggleDial } from './dialLimits'
+import { dialLimits, dialValue, isSampler, otherPosition, toggleDial } from './dialLimits'
 import type { PracticeInput } from './entryPractice'
 import { screenDials } from './machine'
 import { screenMovie, type Movie, type ScreenSpec } from './movie'
@@ -91,7 +92,9 @@ export class DialPractice {
   message = ''
   moved = false
   tapped = false
+  private readonly audio?: AudioBuffer
   constructor(movie: Movie) {
+    this.audio = movie.sampleAudio
     if (!canRehearseDial(movie)) throw Error('This screen has no dial exercise.')
     this.spec = movie.request!
     const aim = movie.sample(targetTime(movie))
@@ -139,10 +142,20 @@ export class DialPractice {
       const other = 1 - this.index
       values[other] = clamp(this.targets[other] + n - this.want, 0, 99)
     }
-    return screenMovie({ ...this.spec, trace: undefined, bypass: false, turn: this.color, values, from: n })
+    return withLocalSound(
+      screenMovie({ ...this.spec, trace: undefined, bypass: false, turn: this.color, values, from: n }),
+      this.audio,
+    )
   }
   private same(n: number) {
     if (typeof this.desired === 'string') return this.read(this.fixed(n)) === this.desired
+    if (isSampler(this.spec)) {
+      if (this.spec.screen === 'Drum' && this.index === 0) return this.read(this.fixed(n)) === this.desired
+      const window = this.range[1] - this.range[0]
+      return (
+        Math.abs(n - this.want) <= Math.max(0.005, Math.min(this.shiftNeeded ? 0.01 : 0.1, window * 0.07))
+      )
+    }
     const exact = this.range[1] - this.range[0] <= 8 || toggleDial(this.spec, this.index)
     return Math.abs(n - this.want) <= (exact ? 0 : 2)
   }
@@ -210,6 +223,25 @@ export class DialPractice {
       const p = structuredClone(this.own.sample(0).state.patch)
       turnTarget(p, index, d)
       return this.change((p.lfo === 'MIDI' ? midiPositions(p) : p.mod)[index])
+    }
+    if (isSampler(this.spec)) {
+      const trim = index === 1 || index === 2
+      const increment =
+        this.spec.screen === 'Drum'
+          ? trim
+            ? this.shiftNeeded
+              ? 0.01
+              : 0.2
+            : index === 0
+              ? 1 / 0.48
+              : this.shiftNeeded
+                ? 1.32
+                : 1
+          : trim && this.shiftNeeded
+            ? 0.01
+            : 1
+      const next = this.value + d * increment
+      return this.change((this.want - this.value) * (this.want - next) <= 0 ? this.want : next)
     }
     this.change(this.value + d)
   }

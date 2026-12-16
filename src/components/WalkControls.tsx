@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ListPlus, ListVideo, Repeat1, X } from 'lucide-react'
+import { localSound } from '../instrument/localSound'
 import type { ScreenSpec } from '../instrument/movie'
 import { tabLabel, screenLabel, walkFor, viewedStep, type Walkthrough } from '../instrument/walkthrough'
 import './walk.css'
@@ -114,7 +115,10 @@ export function WalkDraft({
   set: (steps: ScreenSpec[]) => void
   spec: ScreenSpec
 }) {
-  const same = draft.length > 0 && JSON.stringify(draft.at(-1)) === JSON.stringify(spec)
+  const same =
+    draft.length > 0 &&
+    JSON.stringify(draft.at(-1)) === JSON.stringify(spec) &&
+    localSound(draft.at(-1)) === localSound(spec)
   return (
     <div className="walk-draft">
       {draft.length > 0 && (

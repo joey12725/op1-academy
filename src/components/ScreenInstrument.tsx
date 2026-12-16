@@ -22,7 +22,7 @@ export function ScreenInstrument({
   interaction,
 }: {
   movie: Movie
-  head: { fraction: number; playing: boolean }
+  head: { fraction: number; playing: boolean; audioRate?: number }
   interaction?: PanelInteraction
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -70,7 +70,7 @@ export function ScreenInstrument({
       if (!interaction?.live && t > settleUntil) return
       const pose = interaction
         ? interaction.pose(hands, notes)
-        : movieActor(movie, head.fraction * movie.duration, hands, notes)
+        : movieActor(movie, head.fraction * movie.duration, hands, notes, head.audioRate)
       model.update(pose, t, clamp((t - last) / 1000, 0.001, 0.1), head.playing)
       last = t
     }

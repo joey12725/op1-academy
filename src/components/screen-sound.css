@@ -1,0 +1,87 @@
+.screen-sound {
+  color: #2e363a;
+  background: #f0f3ef;
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 10px 12px;
+  margin: 10px 0 4px;
+  border-radius: 12px;
+}
+.screen-sound summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.screen-sound summary svg {
+  vertical-align: middle;
+  margin: 0 5px 2px 2px;
+}
+.screen-sound p {
+  margin: 8px 0;
+}
+.screen-sound [role='alert'] {
+  color: #a43824;
+}
+.sample-warning {
+  color: #2f6657;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 5px;
+}
+.sound-review p {
+  margin: 4px 0;
+  line-height: 1.4;
+}
+.sound-review audio {
+  width: 100%;
+  height: 36px;
+}
+.sound-review label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.sound-review .review-instrument {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.2fr) minmax(160px, 1fr);
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+}
+.sound-review canvas {
+  width: 100%;
+  border-radius: 12px;
+  display: block;
+}
+.sound-review [role='alert'] {
+  color: #a43824;
+}
+@media (max-width: 520px) {
+  .sound-review .review-instrument {
+    grid-template-columns: 1fr;
+  }
+}
+.marker-tools {
+  padding-top: 4px;
+  margin-top: 10px;
+  border-top: 1px solid #d5dfd8;
+  min-width: 0;
+}
+.hit-choices {
+  display: flex;
+  gap: 6px;
+  overflow: auto;
+  padding: 3px 2px 6px;
+}
+.hit-choices .chip {
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 1px;
+  min-width: 68px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.hit-choices small {
+  font-variant-numeric: tabular-nums;
+  color: #4e605c;
+}

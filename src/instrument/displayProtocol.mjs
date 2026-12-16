@@ -62,7 +62,7 @@ export function screenName(input) {
 
 /** @typedef {{screen:string, voice?:'synth'|'drum', mode?:string, shift?:boolean,find?:boolean,
  * trace?:[number,number][],bypass?:boolean, hold?:boolean, enter?:boolean, turn?:string, from?:number, values?:[number,number,number,number],
- * engine?:string, cc?:[number,number][], free?:boolean, cycle?:number, shape?:number,
+ * otherPair?:[number,number],engine?:string, cc?:[number,number][], free?:boolean, cycle?:number, shape?:number,
  * bpm?:number, swing?:number, length?:number, track?:number, key?:number,octave?:number,
  * hits?:{step:number,note:number,octave?:number}[], recipe?:string, step?:number,
  * ink?:[number,number,0|1][],grid?:boolean,rate?:number, rhythm?:number, rotation?:number, start?:number, lengths?:number[],
@@ -136,13 +136,18 @@ export function readVisual(value, recipes = []) {
     v.enter = value.enter
   for (const k of ['hold', 'shift', 'skip', 'grid', 'find'])
     if (typeof value[k] === 'boolean') v[k] = value[k]
+  // Drum's in/out points cover the full 0..100 percent of up to 12s.
+  // Keep fractional marker positions and the other layer's blue/orange.
+  const sampler = screen === 'Drum' || screen === 'Sampler'
+  const ceiling = screen === 'Drum' || screen === 'Tombola' ? 100 : 99
+  const position = (n) => (sampler ? Number.isFinite(n) && n >= 0 && n <= ceiling : integer(n, 0, ceiling))
+  if (sampler && value.otherPair !== undefined) {
+    const other = value.otherPair
+    if (!Array.isArray(other) || other.length !== 2 || !other.every(position)) return
+    v.otherPair = [other[0], other[1]]
+  }
   if (value.values !== undefined) {
-    if (
-      !Array.isArray(value.values) ||
-      value.values.length !== 4 ||
-      !value.values.every((n) => integer(n, 0, screen === 'Tombola' ? 100 : 99))
-    )
-      return
+    if (!Array.isArray(value.values) || value.values.length !== 4 || !value.values.every(position)) return
     v.values = [value.values[0], value.values[1], value.values[2], value.values[3]]
   }
   for (const [key, min, max] of [
@@ -163,7 +168,7 @@ export function readVisual(value, recipes = []) {
     ['clock', 0, 6],
   ]) {
     if (value[key] === undefined) continue
-    if (!integer(value[key], min, max)) return
+    if (key === 'from' ? !position(value[key]) : !integer(value[key], min, max)) return
     v[key] = value[key]
   }
   const maxSteps = screen === 'Pattern' ? 16 : screen === 'Endless' ? 128 : 32
@@ -181,7 +186,7 @@ export function readVisual(value, recipes = []) {
           Array.isArray(p) &&
           p.length === 2 &&
           integer(p[0], 0, 6000) &&
-          integer(p[1], 0, 99) &&
+          position(p[1]) &&
           (i === 0 ? p[0] === 0 : p[0] > rows[i - 1][0]),
       ) ||
       rows[0][1] !== v.from ||

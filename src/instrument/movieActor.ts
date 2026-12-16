@@ -8,10 +8,16 @@ import type { Gesture } from './fingering'
 
 /** A pose is computed from the same timeline used by the inline OLED. No
  * input event is synthesized and no button is sent to a real instrument. */
-export function movieActor(movie: Movie, seconds: number, hands: boolean, notes: boolean): SceneState {
+export function movieActor(
+  movie: Movie,
+  seconds: number,
+  hands: boolean,
+  notes: boolean,
+  audioRate?: number,
+): SceneState {
   if (movie.run && movie.playAt !== undefined && seconds >= movie.playAt)
-    return movieActor(movie.run, seconds - movie.playAt, hands, notes)
-  const frame = movie.sample(seconds)
+    return movieActor(movie.run, seconds - movie.playAt, hands, notes, audioRate)
+  const frame = movie.sample(seconds, audioRate)
   const m = frame.state
   const pose: SceneState = {
     preview: m,

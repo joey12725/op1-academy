@@ -460,8 +460,11 @@ export class Engine {
     )
     return v?.voice.position?.(t)
   }
+  soundFor(patch: Patch) {
+    return patch.source ? this.getSample(patch.source) : starterSample(patch)
+  }
   get sample() {
-    return this.patch.source ? this.getSample(this.patch.source) : starterSample(this.patch)
+    return this.soundFor(this.patch)
   }
   play(
     id: string,
@@ -500,7 +503,7 @@ export class Engine {
     // Maintain six simultaneous live voices while letting short drum transients finish.
     if (!drum && sounding.length >= 6) for (const old of sounding.slice(0, -5)) old.voice.stop(at, true)
     if (this.active.length >= 120) this.active.shift()!.voice.stop(at, true)
-    const buffer = patch.source ? this.sampleBuffers.get(patch.source) : starterSample(patch)
+    const buffer = this.soundFor(patch)
     const v = sound(
       c,
       backing ? this.backing : this.dry,

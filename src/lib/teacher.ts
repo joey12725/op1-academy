@@ -304,11 +304,15 @@ export function removePanelLoop(loop: NonNullable<ChatMessage['panelLoop']>) {
       (state.messages[key] ?? []).flatMap((v) => (v.panelLoop === loop ? withoutClip(v) : [v])),
     )
 }
+import { localSound, rememberSound } from '../instrument/localSound'
 export function postScreen(visual: ScreenSpec, next?: ScreenSpec[]) {
   const key = threadKey(),
     state = useTutor.getState()
   const spec = validVisual(visual)
   if (!spec || state.busy) return
+  const nextScreens = validNextScreens(next)
+  rememberSound(spec, localSound(visual))
+  nextScreens?.forEach((entry, i) => rememberSound(entry, localSound(next?.[i])))
   setConversation(key, [
     ...(state.messages[key] ?? []),
     {
@@ -316,7 +320,7 @@ export function postScreen(visual: ScreenSpec, next?: ScreenSpec[]) {
       text: '',
       source: spec.trace ? 'OP-1 · my dial turn' : 'OP-1 · local example',
       visual: spec,
-      nextScreens: validNextScreens(next),
+      nextScreens,
     },
   ])
 }
@@ -357,9 +361,11 @@ export async function ask(
     motion,
     trade,
     displayCheck,
+    sampler,
     localFilm,
   }: {
     displayCheck?: DisplayCheck
+    sampler?: import('../audio/sampleReview').SampleReview
     localFilm?: ChatMessage['panelLoop']
     trade?: Turn
     range?: ReviewRange
@@ -406,28 +412,31 @@ export async function ask(
     role: 'student',
     text: question,
     panelLoop: localFilm,
-    source: displayCheck
-      ? 'pairs' in displayCheck
-        ? displayCheck.pairs.length +
-          (displayCheck.pairs.length === 1
-            ? ' selected pair · screen only'
-            : ' selected pairs · screen only')
-        : 'Cropped display + example'
-      : comparison
-        ? 'Audio comparison · A then B'
-        : take
-          ? (take.video ? 'Audio + camera frames' : 'Audio take') +
-            (range ? ' · ' + range.start.toFixed(1) + '–' + range.end.toFixed(1) + ' s' : '')
-          : trade
-            ? trade.bar.hits.length + ' played keys · no audio'
-            : keys
-              ? keys.notes.length + ' key presses · no audio'
-              : undefined,
+    visual: sampler?.screen,
+    source: sampler
+      ? 'Sampler · ' + sampler.scope
+      : displayCheck
+        ? 'pairs' in displayCheck
+          ? displayCheck.pairs.length +
+            (displayCheck.pairs.length === 1
+              ? ' selected pair · screen only'
+              : ' selected pairs · screen only')
+          : 'Cropped display + example'
+        : comparison
+          ? 'Audio comparison · A then B'
+          : take
+            ? (take.video ? 'Audio + camera frames' : 'Audio take') +
+              (range ? ' · ' + range.start.toFixed(1) + '–' + range.end.toFixed(1) + ' s' : '')
+            : trade
+              ? trade.bar.hits.length + ' played keys · no audio'
+              : keys
+                ? keys.notes.length + ' key presses · no audio'
+                : undefined,
   }
   setConversation(key, [...history, entry])
   tutor({
     busy: true,
-    draft: displayCheck ? state.draft : '',
+    draft: displayCheck || sampler ? state.draft : '',
     error: '',
     inspecting: motion ? 'Finding a movement…' : undefined,
   })
@@ -547,30 +556,32 @@ export async function ask(
       grounding: string
       references?: string[]
     }
-    const body = displayCheck
-      ? {
-          question,
-          displayCheck,
-          context: {},
-          history: [],
-        }
-      : {
-          question,
-          context: comparison
-            ? {
-                comparison: comparison.comparison,
-                lesson: { title: exercise?.title ?? 'Open Jam' },
-                voice: book.preferences.voice,
-              }
-            : context,
-          history: comparison
-            ? []
-            : history
-                .filter((v) => v.text)
-                .slice(-8)
-                .map(({ role, text }) => ({ role, text })),
-          ...media,
-        }
+    const body = sampler
+      ? { question, history: [], context: { sampler }, ...media }
+      : displayCheck
+        ? {
+            question,
+            displayCheck,
+            context: {},
+            history: [],
+          }
+        : {
+            question,
+            context: comparison
+              ? {
+                  comparison: comparison.comparison,
+                  lesson: { title: exercise?.title ?? 'Open Jam' },
+                  voice: book.preferences.voice,
+                }
+              : context,
+            history: comparison
+              ? []
+              : history
+                  .filter((v) => v.text)
+                  .slice(-8)
+                  .map(({ role, text }) => ({ role, text })),
+            ...media,
+          }
     const allowLook = motion && take?.video && meta && frames?.length
     const first = await api<Answer | { inspect_motion: number }>(
       'teacher',
@@ -642,6 +653,13 @@ export async function ask(
       example,
       references: response.references,
     }
+    if (sampler) {
+      // A returned trim can audition against this tab's original recording.
+      // Only the explicitly reviewed audio was put on the wire.
+      for (const step of [message.visual, ...(message.nextScreens ?? [])]) {
+        if (step && step.screen === sampler.screen.screen) rememberSound(step, localSound(sampler.screen))
+      }
+    }
     setConversation(key, [...history, entry, message])
     if (!trade && key === threadKey() && getBook().preferences.voice && canSpeak())
       void say(message.text, message.tone, true)
@@ -650,7 +668,7 @@ export async function ask(
     if (!controller.signal.aborted || controller.signal.reason === 'cancel') {
       setConversation(key, history)
       tutor({
-        draft: displayCheck ? state.draft : question,
+        draft: displayCheck || sampler ? state.draft : question,
         error: controller.signal.aborted ? '' : captureError(e),
       })
     }
