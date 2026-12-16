@@ -40,7 +40,7 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
   const q = 60 / m.tempo
   const dial = (i: number, direction = 1) => {
     const key = 'k' + i
-    const progress = clamp((p - 0.09) / 0.51)
+    const progress = clamp((p - 0.09) / (movie.request?.bypass ? 0.33 : 0.51))
     const angle = direction * (progress * progress * (3 - 2 * progress) - 0.5) * 1.04
     const touch = clamp(Math.min(1 + (p - 0.09) * 15, 1 + (0.64 - p) * 8))
     const weight = clamp(Math.min(1 + (p - 0.07) * 8, 1 + (0.72 - p) * 5))
@@ -121,6 +121,9 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
     const key = m.tab === 2 ? 't3' : 't4'
     press(key, 0.23 * movie.duration, 0.29 * movie.duration)
     press(key, 0.8 * movie.duration, 0.86 * movie.duration)
+  } else if (movie.request?.bypass) {
+    if (frame.dial !== undefined) dial(frame.dial, frame.direction)
+    press('t3', movie.duration * 0.5, movie.duration * 0.5 + 0.22, 'L', 2)
   } else if (frame.dial !== undefined) dial(frame.dial, frame.direction)
   for (const key of pose.pressed)
     if (/^n\d+$/.test(key)) {

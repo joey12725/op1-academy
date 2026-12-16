@@ -94,6 +94,16 @@ export function SequenceOptions({ spec, scene, choose }: Options) {
             </select>
           </label>
         )}
+        {screen === 'Master effect' && (
+          <label>
+            <input
+              type="checkbox"
+              checked={!!spec.bypass}
+              onChange={(e) => set({ bypass: e.target.checked })}
+            />
+            Tap T3 on bar 2
+          </label>
+        )}
         {screen === 'Finger' && (
           <Options
             name="Play"

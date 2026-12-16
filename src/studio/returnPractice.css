@@ -177,3 +177,27 @@
     font-size: 14px;
   }
 }
+.return-spring {
+  display: grid;
+  grid-template-columns: 1fr minmax(250px, 42%);
+  gap: 15px;
+  align-items: center;
+  margin: 12px 0;
+  padding: 14px;
+  border-radius: 15px;
+  background: #f3f6f5;
+}
+.return-spring a {
+  font-size: 14px;
+  font-weight: 650;
+  color: #185290;
+}
+.return-spring a svg {
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 720px) {
+  .return-spring {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

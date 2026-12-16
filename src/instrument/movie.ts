@@ -692,6 +692,9 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
             : 'Example only · keep your recordings safe'
     guide = name === 'COM' ? 'album' : name === 'Help' ? 'pitch' : 'welcome'
   } else setup = 'Synth · Shift + T1 · ' + name + ' · T1'
+  const spring = name === 'Spring' || (name === 'Master effect' && mix.effect === 'Spring')
+  if (spring && index < 0) dial = 3
+  if (spring && !v.values) defaultValues = [65, 53, 62, 70]
   const values = [...(v.values ?? defaultValues ?? target)]
   const adjust = !m.browser && ['synth', 'drum', 'mixer'].includes(m.page) && !name.endsWith(' off')
   if (name === 'Tempo') {
@@ -701,15 +704,20 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
   const goal = values[dial]
   const from =
     v.from ??
-    (name === 'Tempo' && dial === 1
-      ? goal === 0
-        ? 1
-        : 0
-      : name === 'Tempo' && dial === 0
-        ? Math.max(35, goal - 22)
-        : goal > 40
-          ? goal - 35
-          : goal + 36)
+    (spring && dial === 3
+      ? 0
+      : name === 'Tempo' && dial === 1
+        ? goal === 0
+          ? 1
+          : 0
+        : name === 'Tempo' && dial === 0
+          ? Math.max(35, goal - 22)
+          : goal > 40
+            ? goal - 35
+            : goal + 36)
+  const release = name === 'Master effect' && v.bypass
+  if (name === 'Master effect')
+    setup = 'Mixer · Shift + T3 · ' + mix.effect + ' · T3' + (release ? ' · tap T3 on the next one' : '')
   const duration = groups.Mixer.includes(name) ? (8 * 60) / m.tempo : 4.8
   return {
     title: name,
@@ -718,7 +726,8 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     setup,
     targets: adjust ? (values.map((n) => clamp(Math.round(n), 0, 99)) as Quad) : undefined,
     sample(seconds) {
-      const progress = smooth((seconds / duration - 0.09) / 0.51)
+      const progress = smooth((seconds / duration - 0.09) / (release ? 0.33 : 0.51))
+      if (release) mix.fxOn = seconds < duration / 2
       const value = Math.round(from + (goal - from) * progress)
       m.activeDial = dial
       for (let j = 0; j < 4; j++) target[j] = j === dial ? value : values[j]
@@ -797,6 +806,11 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
         Erase: 'No changes are being made',
       }
       if (fixed[name]) return { state: m, cue: fixed[name] }
+      if (release && !mix.fxOn)
+        return {
+          state: m,
+          cue: seconds < duration * 0.6 ? 'T3 · switch off on one' : 'Bar 2 · hear the dry loop',
+        }
       const content = [names[dial], readout.labels[dial], readout.values[dial]]
         .filter((x) => x !== '' && x !== undefined)
         .join(' · ')

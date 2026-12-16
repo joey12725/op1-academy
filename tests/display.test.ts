@@ -209,3 +209,26 @@ describe('listen to screen demonstrations', () => {
     expect(tracks[0].subarray(5 * rate, 6 * rate).some((v) => v > 0.05)).toBe(true)
   })
 })
+it('winds up the spring, taps T3 on the next one and rewinds cleanly', () => {
+  const movie = screenMovie(
+    validVisual({
+      screen: 'Master effect',
+      effect: 'Spring',
+      values: [62, 46, 73, 77],
+      from: 0,
+      bypass: true,
+      bpm: 90,
+    })!,
+  )
+  const bar = (4 * 60) / 90
+  expect(movie.duration).toBeCloseTo(2 * bar)
+  expect(movie.sample(0).state.settings.mix.fx[3]).toBe(0)
+  expect(movieActor(movie, 1, true, false).dial?.id).toBe('k3')
+  expect(movie.sample(bar - 0.01).state.settings.mix.fx[3]).toBe(77)
+  expect(movie.sample(bar - 0.01).state.settings.mix.fxOn).toBe(true)
+  const down = movieActor(movie, bar, true, false)
+  expect(down.pressed.has('t3')).toBe(true)
+  expect(down.preview?.settings.mix.fxOn).toBe(false)
+  expect(movie.sample(0.1).state.settings.mix.fxOn).toBe(true)
+  expect(validVisual({ screen: 'Finger', bypass: true })).not.toHaveProperty('bypass')
+})

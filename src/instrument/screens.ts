@@ -239,32 +239,37 @@ function effect(c: Pen, m: DisplayState, time: number, volume: number) {
     }
     case 'Spring': {
       text(c, 'TURNS', 160, 26, 14, green, 'center')
-      text(c, 'DAMP', 160, 135, 14, white, 'center')
-      text(c, 'T', 19, 80, 24, blue)
+      text(c, 'DAMP', 160, 132, 14, white, 'center')
+      text(c, 'T', 20, 79, 26, blue)
       const turns = 3 + Math.round(13 * b)
+      // Orange actually winds the spring up from a horizontal thread.
+      // See the original instrument in Dirtyhands from 0:50 to 0:58.
       const vibrate = rise * (1 - d) * Math.sin(time * 14)
-      const coil = Array.from({ length: 280 }, (_, j): Vertex => {
-        const u = j / 279,
+      const height = 34 * e * (1 + vibrate * 0.18)
+      const width = (5 + 9 * a) * Math.min(1, e * 2.3)
+      const coil = Array.from({ length: 320 }, (_, j): Vertex => {
+        const u = j / 319,
           t = u * tau * turns
+        const fall = 1 - d * u * 0.96
         return [
-          76 + 167 * u - 15 * Math.sin(t),
-          80 + (10 + 25 * a + 6 * vibrate) * Math.cos(t) + vibrate * 6 * Math.sin(u * 3),
+          76 + 165 * u + width * Math.sin(t) * fall,
+          80 + height * Math.cos(t) * fall + e * vibrate * 6 * Math.sin(u * 3),
         ]
       })
-      plot(c, [[58, coil[0][1]], ...coil, [262, coil.at(-1)![1]], [265, 80], [275, 80]], grey, 1.7)
-      const size = 12 + 40 * e
+      plot(c, [[60, coil[0][1]], ...coil, [253, coil.at(-1)![1]], [255 + e * 5, 80], [268, 80]], grey, 1.6)
+      const size = 2 + 46 * e
       c.setLineDash([2, 3])
       plot(
         c,
         [
-          [288, 80 - size],
-          [288, 80 + size],
+          [290, 80 - size],
+          [290, 80 + size],
         ],
         red,
         1.9,
       )
       c.setLineDash([])
-      for (const k of [-1, 1]) dot(c, 288, 80 + k * size, 3, red)
+      for (const k of [-1, 1]) dot(c, 290, 80 + k * size, 3, red)
       break
     }
     case 'Phone': {
@@ -800,8 +805,9 @@ function lfo(c: Pen, m: DisplayState, time: number) {
 export function drawModule(c: Pen, m: DisplayState, now: number, level: number) {
   const fx = m.page === 'mixer' ? m.settings.mix : m.patch
   if (!(m.tab === 2 ? fx.fxOn : m.patch.modOn)) {
-    badge(c, m.tab === 2 ? 'FX' : 'LFO', 66, 80, 58, 38, blue)
-    text(c, 'OFF', 193, 80, 56, white, 'center', 151, 2.2)
+    const name = m.tab === 2 ? fx.effect : m.patch.lfo
+    text(c, name, 158, 80, 19, blue, 'right', 108, 1.65)
+    text(c, 'OFF', 165, 80, 19, white, 'left', 56, 1.65)
   } else if (m.tab === 2) effect(c, m, now / 1000, level)
   else lfo(c, m, now / 1000)
 }

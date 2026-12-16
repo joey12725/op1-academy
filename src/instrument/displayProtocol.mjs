@@ -55,7 +55,7 @@ export function screenName(input) {
 }
 
 /** @typedef {{screen:string, voice?:'synth'|'drum', mode?:string, shift?:boolean,
- * hold?:boolean, enter?:boolean, turn?:string, from?:number, values?:[number,number,number,number],
+ * bypass?:boolean, hold?:boolean, enter?:boolean, turn?:string, from?:number, values?:[number,number,number,number],
  * engine?:string, cc?:[number,number][], free?:boolean, cycle?:number, shape?:number,
  * bpm?:number, swing?:number, length?:number, track?:number, key?:number,
  * hits?:{step:number,note:number}[], recipe?:string, step?:number,
@@ -96,6 +96,7 @@ export function readVisual(value, recipes = []) {
     if (!playChoices[screen].includes(mode)) return
     v.mode = mode
   }
+  if (screen === 'Master effect' && typeof value.bypass === 'boolean') v.bypass = value.bypass
   if (screenGroups.Effects.includes(value.effect)) v.effect = value.effect
   if (screenGroups.Modulation.includes(screen)) {
     if ([...screenGroups.Synthesis.slice(0, 11), 'Drum', 'Sampler'].includes(value.engine))

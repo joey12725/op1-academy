@@ -396,7 +396,7 @@ function Player({
             <ChevronLeft />
             0.1 s
           </button>
-          <button className="chip" onClick={() => jump(0.78)}>
+          <button className="chip" onClick={() => jump(movie.request?.bypass ? 0.46 : 0.78)}>
             Hold this setting
           </button>
           <button className="chip" onClick={() => jump(mod(head.fraction + 0.1 / movie.duration, 1))}>
@@ -417,7 +417,7 @@ function Choices({
   choose: (v: ScreenSpec, showGoal?: boolean) => void
 }) {
   const scene = useMemo(() => screenMovie(spec), [spec])
-  const { state, dial = 0 } = scene.sample(scene.duration * 0.8)
+  const { state, dial = 0 } = scene.sample(scene.duration * (spec.bypass ? 0.46 : 0.8))
   const { labels, values: readings } = screenDials(state)
   const modes = playChoices[spec.screen as keyof typeof playChoices]
   const altControls = ['Drum', 'Sampler', 'D-Box', 'D-Synth', 'Tremolo', 'Value', 'Bender'].includes(
@@ -684,7 +684,12 @@ function Inspector({
   const [rehearsal, rehearse] = useState(false)
   const movie = useMemo(() => screenMovie(spec), [spec])
   const playhead = useMemo(
-    () => (goal ? { fraction: 0.78, playing: false, speed: 1 } : spec === initial && head ? head : start()),
+    () =>
+      goal
+        ? { fraction: spec.bypass ? 0.46 : 0.78, playing: false, speed: 1 }
+        : spec === initial && head
+          ? head
+          : start(),
     [initial, spec, head, goal],
   )
   const guide = movie.guide

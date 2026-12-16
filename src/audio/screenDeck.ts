@@ -54,13 +54,17 @@ export function playScreenDeck(
   const balance = c.createStereoPanner()
   balance.connect(dynamics)
   const drive = gain(c, balance, 0.82)
+  const release = movie.request?.bypass === true
+  const processed = release ? gain(c, drive, fraction < 0.5 ? 1 : 0) : drive
+  const plain = release ? gain(c, drive, fraction < 0.5 ? 0 : 1) : undefined
   const fx =
     movie.title === 'Master effect'
-      ? effect(c, drive, initial.settings.mix.effect, initial.settings.mix.fx)
+      ? effect(c, processed, initial.settings.mix.effect, initial.settings.mix.fx)
       : undefined
   const hi = filter(c, fx?.input ?? drive, 'highshelf', 5300),
     mid = filter(c, hi, 'peaking', 1070),
     lo = filter(c, mid, 'lowshelf', 220)
+  if (plain) hi.connect(plain)
   const channels = tracks.map((mono) => {
     const clip = c.createBuffer(1, mono.length, rate)
     clip.getChannelData(0).set(mono)
@@ -78,7 +82,21 @@ export function playScreenDeck(
   const from = c.currentTime + 0.025
   const position = () => mod(fraction + (Math.max(0, c.currentTime - from) * speed) / movie.duration, 1)
   const ramp = (param: AudioParam, v: number) => param.setTargetAtTime(v, c.currentTime, 0.018)
+  let nextEdge = fraction < 0.5 ? 0.5 : 1
   const adjust = () => {
+    if (plain) {
+      // Schedule the dry downbeat on the audio clock, independently of paint.
+      const half = (movie.duration * 0.5) / speed
+      const elapsed = ((c.currentTime - from) * speed) / movie.duration + fraction
+      if (elapsed > nextEdge + 0.5) nextEdge = Math.floor(elapsed * 2) / 2
+      while (nextEdge < elapsed + 0.16 / half) {
+        const t = Math.max(c.currentTime, from + ((nextEdge - fraction) * movie.duration) / speed)
+        const wet = nextEdge % 1 === 0 ? 1 : 0
+        plain.gain.setTargetAtTime(1 - wet, t, 0.002)
+        processed.gain.setTargetAtTime(wet, t, 0.002)
+        nextEdge += 0.5
+      }
+    }
     const {
       tape: t,
       settings: { mix: m },

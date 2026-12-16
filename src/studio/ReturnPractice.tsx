@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, CirclePlay, Ear, ExternalLink, Hand, Play, Square } from 'lucide-react'
+import { ScreenLoop } from '../components/ScreenLoop'
 import { DialogBox } from '../components/Controls'
 import { Instrument } from '../instrument/Instrument'
 import { returnScreen } from '../instrument/returnScreen'
@@ -449,6 +450,37 @@ function RoundPlayer({
         <p className="micro">
           Open a performance on PeerTube in a new tab. Use the time below if it starts from the beginning.
         </p>
+        <div className="return-spring">
+          <div>
+            <a
+              href="https://makertube.net/videos/watch/5965e3e9-38df-4f36-80bb-41826dbf540d?start=50s"
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              Watch the spring · 0:50–0:59 <ExternalLink />
+            </a>
+            <p className="small">
+              Watch the orange knob in bgm’s performance. As the line curls up, listen for the space behind
+              each hit. Tap the speaker on the practice loop to hear that move on a different beat.
+            </p>
+            <p className="small">
+              On your OP-1, use Mixer, Shift + T3, then blue to select Spring and T3 to confirm. Start with
+              orange all the way down. Raise it over one bar, then tap T3 on the next “one”. Does the beat
+              feel closer when the reverb disappears?
+            </p>
+          </div>
+          <ScreenLoop
+            spec={{
+              screen: 'Master effect',
+              effect: 'Spring',
+              bpm: 88,
+              values: [62, 46, 73, 77],
+              turn: 'orange',
+              bypass: true,
+              from: 0,
+            }}
+          />
+        </div>
         {listeningExamples.map((v) => (
           <div key={v.href} className="return-example">
             <a href={v.href} rel="noopener noreferrer" target="_blank">

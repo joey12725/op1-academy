@@ -74,6 +74,12 @@ The browser uses virtual tilt and test control changes for examples. Jam accepts
 - **Ask directly.** Try *“Show a 90 BPM Pattern with kick on beats 1 and 3 and snare on 2 and 4.”* Or *“Show the blue knob on the envelope. What changes when I turn it up?”* The teacher can offer a loop beside its explanation and a separate action you can choose to take.
 - **Try a walkthrough.** From the example, choose **Related guide**. Each step has its own loop. If you're stuck, go back one step and check which page and Shift state the example shows.
 
+## Play a reverb change on the downbeat
+
+Watch [Dirtyhands by bgm, 0:50–0:59](https://makertube.net/videos/watch/5965e3e9-38df-4f36-80bb-41826dbf540d?start=50s). Follow the orange knob as the spring appears. In **Master effect → Playback settings**, choose **Spring** and **Tap T3 on bar 2**. The first bar adds space to the practice mix. The second bypasses the effect. Keep tapping through both. Which change did you hear more clearly?
+
+Try the gesture in Mixer with your own loop. Choose an unused moment where a single sound can ring out. Raise the orange send, then tap T3 to bypass Spring as the next part enters. Try it a beat earlier. The app’s spring shape and reverb are approximations based on the [original reference](https://teenage.engineering/guides/op-1/original/reference) and the player’s visible gesture.
+
 ## Compare a real display
 
 1. Enlarge an example, pause at a useful instant and choose **Compare my screen**. Drag **Example moment** to refine it. For a sequence, compare a pattern entry or a play mode instead of a fleeting cursor position.
