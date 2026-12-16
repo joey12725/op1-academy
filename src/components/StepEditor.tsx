@@ -11,7 +11,8 @@ import { fitOctave, registerName } from '../instrument/register'
 import { fingerPosition } from '../instrument/fingerScreen'
 import { fingerLayers, emptyStep } from '../instrument/sequencers'
 import { screenMovie, type Movie, type ScreenSpec } from '../instrument/movie'
-import { LOW, label, clamp, shortcutKeys, type Voice } from '../lib/music'
+import { LOW, clamp, shortcutKeys, type Voice } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { DrumIcon } from './Icons'
 import './step-editor.css'
 
@@ -60,6 +61,7 @@ export function NotePad({
   shortcuts?: boolean
   register?: number
 }) {
+  const { label } = useNoteNames()
   const low = LOW + 12 * register
   const [octave, setOctave] = useState(() =>
     notes.some((n) => n >= low + 12) && !notes.some((n) => n < low + 12) ? 1 : 0,
@@ -112,6 +114,7 @@ type EditorProps = {
   player: (movie: Movie, head: { fraction: number; playing: boolean; speed: number }) => ReactNode
 }
 export function StepEditor({ spec, cancel, apply, player }: EditorProps) {
+  const { label } = useNoteNames()
   const [draft, setDraft] = useState(() => draftPattern(spec))
   const [undo, remember] = useState<PatternDraft[]>([])
   const commit = (next: PatternDraft) => {

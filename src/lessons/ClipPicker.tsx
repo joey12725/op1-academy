@@ -7,7 +7,8 @@ import { SourcePicker, Level, fileTypes } from '../components/Attach'
 import { FrameLens } from './FrameLens'
 import type { FrameCrop, ReviewRange } from '../audio/signal'
 import { ClipEditor } from '../components/Excerpt'
-import { timeText, noteName } from '../lib/music'
+import { timeText } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { type RequestSeed, scoreFromVideo, readTime, youtubeLink, videoURL } from './request'
 import {
   inspectClip,
@@ -45,6 +46,7 @@ function ClipReview({
   media,
   reset,
 }: Transfer & { media: LocalMedia; reset: () => void }) {
+  const { noteName } = useNoteNames()
   const seconds = media.audio.mono.length / media.audio.rate
   const [range, trim] = useState({
     start: 0,

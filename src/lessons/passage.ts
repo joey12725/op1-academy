@@ -331,7 +331,7 @@ export function arrangePart(song: MidiSong, pick: PartSettings, src: LessonSourc
   }
   return { source, target }
 }
-export function positionText(t: Passage) {
+export function positionText(t: Passage, spell = noteName) {
   if (t.kind === 'drum') return 'Use your mapped drum keys.'
   const range = t.hits.map((h) => h.note)
   const oct = t.octave
@@ -345,9 +345,9 @@ export function positionText(t: Passage) {
   return (
     place +
     ' The virtual keys are already set. Play ' +
-    noteName(Math.min(...range)) +
+    spell(Math.min(...range)) +
     '–' +
-    noteName(Math.max(...range)) +
+    spell(Math.max(...range)) +
     ' as labelled here.'
   )
 }

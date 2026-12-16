@@ -23,7 +23,8 @@ import { decode, wave } from '../audio/files'
 import { objects, foley, splitSample } from '../audio/crate'
 import { machine, useMachine } from '../instrument/machine'
 import type { Slice, Patch } from '../instrument/patches'
-import { clamp, LOW, keyIndex, shortcutKeys, noteName, type Voice } from '../lib/music'
+import { clamp, LOW, keyIndex, shortcutKeys, type Voice } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { getBook, useBook } from '../lib/progress'
 import { useUI, ui, panel, showRecipe, notify, navigate } from '../lib/ui'
 import { stopSpeech, quietForMusic } from '../lib/teacher'
@@ -56,6 +57,7 @@ export async function installSample(
   return duration
 }
 function SampleEditor({ buf }: { buf: AudioBuffer }) {
+  const { noteName } = useNoteNames()
   const m = useMachine(),
     p = m.patch,
     sl = m.slice

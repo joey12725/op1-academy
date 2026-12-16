@@ -8,13 +8,13 @@ import {
   scalePhrase,
   clamp,
   keyIndex,
-  noteName,
   invert,
   colorFor,
   shortcutKeys,
   type Hand as Side,
   type Phrase,
 } from '../lib/music'
+import { currentNames, useNoteNames } from '../instrument/noteNames'
 import { MediaPlayer, useSavedTake } from '../components/Takes'
 import { echoPhrase, firstOccupiedBar } from '../course/invention'
 import {
@@ -31,6 +31,7 @@ import { lessonById } from '../course/course'
 import { engine } from '../audio/engine'
 import { machine } from '../instrument/machine'
 import { useBook, setBook } from '../lib/progress'
+import { SameKey } from '../instrument/SameKey'
 import { useVisual, visual } from '../instrument/preferences'
 import { useUI, ui, panel } from '../lib/ui'
 import { useTransport, transport } from '../lib/transport'
@@ -71,6 +72,7 @@ export function chordPhrase(
 }
 const presets = ['Scale', 'Chord', 'Short phrase'] as const
 export function KeysLab() {
+  const { noteName } = useNoteNames()
   const [mode, setMode] = useState<(typeof presets)[number]>('Scale')
   const [root, setRoot] = useState(60),
     [side, setSide] = useState<Side>('R')
@@ -116,8 +118,7 @@ export function KeysLab() {
     }
   }, [phrase])
   const keys = mode === 'Scale' ? phrase.hits.slice(0, scales[scale].length) : phrase.hits
-  const flatNames = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B']
-  const name = (n: number) => (v.accidentals === 'flat' ? flatNames[n % 12] : noteName(n, false))
+  const name = (n: number) => noteName(n, false)
   return (
     <div className="stack">
       <div className="between wrap">
@@ -231,6 +232,7 @@ export function KeysLab() {
           </button>
         ))}
       </div>
+      <SameKey note={keys.find((h) => name(h.note).length > 1)?.note} />
       <p className="small">
         {mode === 'Scale'
           ? 'A scale is a collection of notes played in order. Play just the first three, leave a space, then answer with the same notes in a new order. That’s a melody.'
@@ -296,6 +298,7 @@ export const questions = [
 const choose = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
 type Prompt = { phrase: Phrase; names: string[]; answer: number; hint: string; why: string; after: string }
 export function listeningQuestion(i: number): Prompt {
+  const { noteName } = currentNames()
   const root = choose([57, 60, 62, 64])
   const q = {
     phrase: notes('C . D .', 0.5),

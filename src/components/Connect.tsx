@@ -25,7 +25,8 @@ import { useBook, prefs } from '../lib/progress'
 import { useTransport, transport } from '../lib/transport'
 import { notify, panel } from '../lib/ui'
 import { median } from '../lib/scoring'
-import { LOW, label, clamp, type Voice } from '../lib/music'
+import { LOW, clamp, type Voice } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { DialogBox, Toggle } from './Controls'
 import { official } from './Library'
 
@@ -51,6 +52,7 @@ function Channel({ output = false }: { output?: boolean }) {
   )
 }
 function Mapping() {
+  const { label } = useNoteNames()
   const b = useMidi(),
     p = b.prefs
   const [kind, setKind] = useState<Voice>(machine.kind)

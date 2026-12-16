@@ -1,4 +1,5 @@
-import { keyIndex, label, LOW, mod, shortcutKeys, type Voice } from '../lib/music'
+import { keyIndex, LOW, mod, shortcutKeys, type Voice } from '../lib/music'
+import { currentNames } from './noteNames'
 import { screenMovie, type Movie, type ScreenSpec } from './movie'
 import type { EntryAction } from './entryMovie'
 import { editSeq, emptyStep, putStep, seqArrow, selectFinger, type SeqState } from './sequencers'
@@ -84,7 +85,7 @@ export class EntryPractice {
         'Keep holding. Add ' +
         a.notes
           .filter((n) => !this.drawn.includes(n))
-          .map((n) => label(n, this.kind, true))
+          .map((n) => currentNames().label(n, this.kind, true))
           .join(' + ') +
         '.'
       )
@@ -180,7 +181,9 @@ export class EntryPractice {
       if (a.kind !== 'keys') return this.fail('Lift the keys to finish.')
       if (!this.shift) return this.fail('Hold Shift to enter notes. A key on its own starts playback.')
       if (!a.notes.includes(note))
-        return this.fail('You played ' + label(note, this.kind, true) + '. Try this step again.')
+        return this.fail(
+          'You played ' + currentNames().label(note, this.kind, true) + '. Try this step again.',
+        )
       if (this.drawn.includes(note)) return
       if (!this.checkpoint)
         this.checkpoint = {

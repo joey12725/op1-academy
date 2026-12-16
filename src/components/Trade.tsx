@@ -20,7 +20,8 @@ import { keysForTrade, openingBar, tappedTempo, variations } from '../course/tra
 import { Instrument } from '../instrument/Instrument'
 import { machine, useMidi } from '../instrument/machine'
 import { DrumIcon } from './Icons'
-import { clamp, label, colorFor, shortLabel, type Phrase, type Voice } from '../lib/music'
+import { clamp, colorFor, type Phrase, type Voice } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { getBook, useBook, type TakeMeta } from '../lib/progress'
 import { ask, cancelReview, quietForMusic, stopSpeech, threadKey, tutor, useTutor } from '../lib/teacher'
 import { transport, useTransport } from '../lib/transport'
@@ -34,6 +35,7 @@ import './trade.css'
 type Idea = { cue: string; answer?: Phrase; teacher?: string }
 
 function BarSymbols({ phrase }: { phrase?: Phrase }) {
+  const { label, shortLabel } = useNoteNames()
   if (!phrase?.hits.length)
     return (
       <div className="trade-symbols audio-symbol">
@@ -64,6 +66,7 @@ function BarSymbols({ phrase }: { phrase?: Phrase }) {
   )
 }
 export function Trade({ source }: { source: TradeSource }) {
+  const { label } = useNoteNames()
   const take = 'take' in source ? source.take : undefined
   const sourceInfo = useMemo(
     () => ('keys' in source ? keysForTrade(source.keys) : source.take.meta),

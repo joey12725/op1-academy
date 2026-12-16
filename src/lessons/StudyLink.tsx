@@ -8,6 +8,7 @@ import { useTransport } from '../lib/transport'
 import { myLessons, newStudy, reviewStudy } from './launch'
 import { useShelf } from './shelf'
 import { evidence, studyTempo, needsEarCheck, type PersonalStudy } from './types'
+import { useNoteNames } from '../instrument/noteNames'
 import { positionText, schoolPatch } from './passage'
 import { PresetGuide } from './PresetGuide'
 import { Panel } from './Panel'
@@ -40,6 +41,7 @@ export function StudyLink({ record: s, stage }: { record: PersonalStudy; stage: 
   const [open, reveal] = useState(false)
   const [middle, setMiddle] = useState(midi.middleKeys)
 
+  const { noteName } = useNoteNames()
   const m = useMachine()
   const shown = m.isLessonSound && m.patch.source ? m.patch : p
   const speed = studyTempo(s)
@@ -64,7 +66,7 @@ export function StudyLink({ record: s, stage }: { record: PersonalStudy; stage: 
           </button>
         </div>
       </div>
-      {stage < 2 && <p>{positionText(t)}</p>}
+      {stage < 2 && <p>{positionText(t, noteName)}</p>}
       {!open && t.factory && !p.factoryName && (
         <p className="small">
           Using {p.name} in place of {t.factory.name}. Load the original sounds again in Settings →

@@ -4,7 +4,8 @@ import { mappedKeys, partPhrase, type TapePart } from '../course/transfer'
 import { genres } from '../course/patterns'
 import { machine, useMidi } from '../instrument/machine'
 import { useTransport, transport } from '../lib/transport'
-import { label, type Phrase } from '../lib/music'
+import { type Phrase } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { panel, ui } from '../lib/ui'
 import { stopSpeech } from '../lib/teacher'
 
@@ -19,6 +20,7 @@ export function TapePass({
   open: boolean
   show: (v: boolean) => void
 }) {
+  const { label } = useNoteNames()
   const [part, pick] = useState<TapePart>('drums'),
     [bars, length] = useState(4)
   const [state, status] = useState<'idle' | 'running' | 'done'>('idle')

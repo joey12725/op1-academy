@@ -1,6 +1,7 @@
 import { useLibrary } from '../instrument/factory'
 import { patches } from '../instrument/patches'
-import { LOW, noteName, drumMap } from '../lib/music'
+import { LOW, drumMap } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { kitOrder, needsPoly, suggestedPreset, swapKeys } from './stock'
 import { playable, type Listener } from './listen'
 import type { Passage } from './types'
@@ -8,6 +9,7 @@ import type { Passage } from './types'
 type SoundChange = (patch: number, factory?: Passage['factory']) => void
 type Controls = { player: Listener; change: SoundChange }
 export function PresetGuide({ value: t, controls }: { value: Passage; controls?: Controls }) {
+  const { noteName } = useNoteNames()
   const chosen = suggestedPreset(t)
   const items = useLibrary((s) => s[t.kind])
   const local = items.find((p) => p.name === chosen.name && p.engine === chosen.engine)

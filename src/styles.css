@@ -1165,3 +1165,17 @@ kbd {
   white-space: nowrap;
   border: 0;
 }
+.same-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  text-wrap: pretty;
+}
+.same-key b {
+  color: var(--ink);
+  font-weight: 650;
+}
+.message-coach .same-key {
+  margin-top: 8px;
+}

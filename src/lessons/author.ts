@@ -1,4 +1,5 @@
 import { keepScreens, type ChatExample } from './fromChat'
+import { useVisual } from '../instrument/preferences'
 import { api } from '../lib/teacher'
 import type { ScreenSpec } from '../instrument/movie'
 import { dataURL, type CameraFrame } from '../audio/signal'
@@ -49,6 +50,7 @@ async function send<T>({ question, role, prepared, prior }: Plan, signal: AbortS
     action: listen ? 'listen' : prior ? 'revise' : 'create',
     question: text,
     example: prepared.example,
+    noteNames: useVisual.getState().accidentals,
     role,
     source: {
       kind: source.kind,

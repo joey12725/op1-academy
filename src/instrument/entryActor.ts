@@ -1,6 +1,7 @@
 import { movieActor } from './movieActor'
 import { previewTime } from './entryMovie'
-import { colorFor, keyIndex, whites, noteName } from '../lib/music'
+import { colorFor, keyIndex, whites } from '../lib/music'
+import { currentNames } from './noteNames'
 import type { EntryPractice } from './entryPractice'
 import type { SceneState } from './model'
 
@@ -12,7 +13,8 @@ export function entryActor(p: EntryPractice, hands: boolean, notes: boolean): Sc
   const pose = movieActor(p.movie, at, p.hints && hands, notes)
   pose.fixedFrame = true
   if (notes && a.button)
-    for (const [i, mark] of pose.marks) mark.label = noteName(53 + i + p.octave * 12, !!p.octave)
+    for (const [i, mark] of pose.marks)
+      mark.label = currentNames().noteName(53 + i + p.octave * 12, !!p.octave)
   if (!p.hints) {
     pose.lit = []
     pose.dial = undefined

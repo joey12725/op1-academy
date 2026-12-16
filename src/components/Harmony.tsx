@@ -4,9 +4,10 @@ import { useTransport } from '../lib/transport'
 import { machine } from '../instrument/machine'
 import { stopSpeech } from '../lib/teacher'
 import { useCapture } from '../audio/record'
-import { noteName } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 
 export function Harmony({ practice = false }: { practice?: boolean }) {
+  const { noteName } = useNoteNames()
   const t = useTransport(),
     cap = useCapture()
   const active = t.options?.backing === 'chords' && t.beat >= 0

@@ -12,7 +12,8 @@ import { entryMovie, type EntryAction } from './entryMovie'
 import { setSketch, type InkPoint } from './sketch'
 import { recipes, type RecipeId } from '../course/recipes'
 import { clockAxis } from './toolClock'
-import { clamp, label, mod, noteName, type Voice } from '../lib/music'
+import { clamp, mod, noteName, type Voice } from '../lib/music'
+import { currentNames } from './noteNames'
 import { demonstrate, span } from './demonstration'
 import { screenGroups, readVisual, encoderColors } from './displayProtocol.mjs'
 import { blankScreen, exampleScreen } from './exampleScreen'
@@ -104,7 +105,8 @@ function guideMovie(id: RecipeId, step: number): Movie {
       const cue = gesture.lit
         .map(
           (key) =>
-            controls[key] ?? (key.startsWith('n') ? label(53 + Number(key.slice(1)), state.kind) : key),
+            controls[key] ??
+            (key.startsWith('n') ? currentNames().label(53 + Number(key.slice(1)), state.kind) : key),
         )
         .join(move.grips[gesture.index].choice ? ' or ' : ' + ')
       return { state, cue, dial: gesture.dial ? Number(gesture.dial.id[1]) : undefined }
@@ -296,7 +298,9 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
           cue:
             position(index) +
             ' · ' +
-            (event.notes.length ? event.notes.map((n) => label(n, m.kind, true)).join(' + ') : 'Rest'),
+            (event.notes.length
+              ? event.notes.map((n) => currentNames().label(n, m.kind, true)).join(' + ')
+              : 'Rest'),
         }
       },
     }
@@ -321,9 +325,9 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
           state: m,
           cue:
             'Hold ' +
-            notes.map((n) => label(n, m.kind, true)).join(' + ') +
+            notes.map((n) => currentNames().label(n, m.kind, true)).join(' + ') +
             ' · ' +
-            (now.length ? label(now[0], m.kind, true) : 'Rest'),
+            (now.length ? currentNames().label(now[0], m.kind, true) : 'Rest'),
         }
       },
     }
@@ -432,7 +436,9 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
         dialFraction: move ? 0.09 + phase * 0.51 : undefined,
         direction: to > from ? 1 : -1,
         cue: dropping
-          ? 'Play ' + label(notes[Math.floor(seconds / 0.32)], m.kind, true) + ' into the tumbler'
+          ? 'Play ' +
+            currentNames().label(notes[Math.floor(seconds / 0.32)], m.kind, true) +
+            ' into the tumbler'
           : move
             ? names[dial] + ' · ' + action + ' ' + showValue(s.physics[dial]) + ' → ' + showValue(to)
             : s.balls.length

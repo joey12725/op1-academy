@@ -2,7 +2,7 @@ import { type Movie, type ScreenSpec } from '../instrument/movie'
 import { rateNames, masks, triggerNames, speedNames, rotationSpeed } from '../instrument/sequencers'
 import { screenGroups, encoderColors } from '../instrument/displayProtocol.mjs'
 import { NotePad, RangeSelect } from './StepEditor'
-import { label } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 
 type Options = { spec: ScreenSpec; scene: Movie; choose: (v: ScreenSpec) => void }
 
@@ -32,6 +32,7 @@ function Options({
 }
 
 export function SequenceOptions({ spec, scene, choose }: Options) {
+  const { label } = useNoteNames()
   const screen = spec.screen
   if (spec.recipe) return null
   const set = (values: Partial<ScreenSpec>) => choose({ ...spec, ...values })

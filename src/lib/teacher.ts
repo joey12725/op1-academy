@@ -5,6 +5,7 @@ import type { KeyClip } from './keyHistory'
 import { engine } from '../audio/engine'
 import { pcmRecorder } from '../audio/pcm'
 import { capture, captureError, makeRecorder, openInput, stopTracks, type Take } from '../audio/record'
+import { useVisual } from '../instrument/preferences'
 import { machine } from '../instrument/machine'
 import { recentDisplays, validNextScreens } from '../instrument/walkthrough'
 import { validVisual, type ScreenSpec } from '../instrument/movie'
@@ -500,6 +501,7 @@ export async function ask(
       })),
     }
     const context = {
+      noteNames: useVisual.getState().accidentals,
       lesson: exercise
         ? {
             title: exercise.title,

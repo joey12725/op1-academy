@@ -17,23 +17,13 @@ import {
 import { MoveButton } from '../components/MoveButton'
 import { engine } from '../audio/engine'
 import { machine as m } from './machine'
-import {
-  whites,
-  clamp,
-  keyIndex,
-  colorFor,
-  shortLabel,
-  label,
-  shortcutKeys,
-  LOW,
-  type Hit,
-  type Phrase,
-} from '../lib/music'
+import { whites, clamp, keyIndex, colorFor, shortcutKeys, LOW, type Hit, type Phrase } from '../lib/music'
+import { currentNames, useNoteNames } from './noteNames'
 import { panel, useUI, ui } from '../lib/ui'
 import { useVisual, visual } from './preferences'
 import { HandStudy, type Freeze } from './HandStudy'
 import { HandMenu } from './HandMenu'
-import { noteName, mod } from '../lib/music'
+import { mod } from '../lib/music'
 import { byId, parts, type KeyMark } from './layout'
 import { recipes, type Move } from '../course/recipes'
 import { demonstrate, liveHands } from './demonstration'
@@ -78,6 +68,7 @@ type Props = {
 const baseView = { pitch: 0.36, yaw: 0, zoom: 1 }
 
 export function sceneState(g: Guidance, hands: boolean, t: number, camera: typeof baseView): SceneState {
+  const { noteName, shortLabel } = currentNames()
   const marks = new Map<number, KeyMark>()
   const pressed = new Set<string>(m.held)
   const demo = g.move ? demonstrate(g.move, Math.max(0, t - (g.began ?? 0)) * 0.001, g.still) : undefined
@@ -160,12 +151,9 @@ export function sceneState(g: Guidance, hands: boolean, t: number, camera: typeo
     }
   }
   if (style.notes) {
-    const flat = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B']
     for (let i = 0; i < 24; i++) {
       const note = LOW + i + m.octave * 12
-      const name =
-        (style.accidentals === 'flat' ? flat[mod(note, 12)] : noteName(note, false)) +
-        (style.octaves ? Math.floor(note / 12) - 1 : '')
+      const name = noteName(note, style.octaves)
       const col = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23].includes(i) ? '#f7f7f5' : '#24252a'
       marks.set(i, { color: col, ...marks.get(i), label: g.keys ? shortcutKeys[i] : name })
     }
@@ -232,6 +220,7 @@ export function Instrument({
   title,
   compact,
 }: Props) {
+  const { label } = useNoteNames()
   const style = useVisual()
   const rehearsal = guide.rehearsal
   const [appearance, setAppearance] = useState(false)

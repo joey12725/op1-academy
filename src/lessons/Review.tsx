@@ -18,7 +18,8 @@ import {
 import { useTutor } from '../lib/teacher'
 import { useBook } from '../lib/progress'
 import { study, ui, navigate } from '../lib/ui'
-import { label, clamp } from '../lib/music'
+import { clamp } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { VersionButton } from './ReplayVersion'
 import { KeepPlaying } from './ContinueSong'
 import { sectionNames } from './connect'
@@ -69,6 +70,7 @@ export function EventEditor({
   update: (t: Passage) => void
   fail: (s: string) => void
 }) {
+  const { label } = useNoteNames()
   const h = t.hits[at] ?? t.hits[0]
   const change = (delta: Partial<Event>, method: 'add' | 'edit' | 'delete' = 'edit') => {
     const notes = t.hits.slice()

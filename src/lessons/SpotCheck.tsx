@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Headphones } from 'lucide-react'
 import { decodePcmWave } from '../audio/files'
 import { analyze } from '../audio/signal'
-import { label } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { inspectLine } from './hearing'
 import { playable, useListen } from './listen'
 import { oneDifference, type Spot } from './spot'
@@ -57,6 +57,7 @@ export function SpotCheck({
   accept: () => void
   close: () => void
 }) {
+  const { label } = useNoteNames()
   const player = useListen()
   const [alternative, choose] = useState(false)
   const { index, change, proposed, before, after, region } = spot

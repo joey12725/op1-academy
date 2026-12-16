@@ -10,7 +10,8 @@ import { stopSpeech } from '../lib/teacher'
 import { useTransport, transport, type Backing } from '../lib/transport'
 import type { TakeMeta } from '../lib/progress'
 import { ui } from '../lib/ui'
-import { noteName, colorFor, type Phrase } from '../lib/music'
+import { colorFor, type Phrase } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { MediaPlayer, useSavedTake } from './Takes'
 
 type Accompaniment = { backing: Backing; genre: number; song?: import('../lessons/band').BandSettings }
@@ -127,6 +128,7 @@ export function Invention({
 }
 
 function TwoEndings({ source, band, close }: { source?: Phrase; band: Accompaniment; close: () => void }) {
+  const { noteName } = useNoteNames()
   const [stage, step] = useState(0)
   const [cells, publish] = useState(firstRhythm)
   const [ending, choose] = useState(60)

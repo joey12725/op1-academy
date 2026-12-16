@@ -47,7 +47,8 @@ import { machine, controls } from '../instrument/machine'
 import chapters from '../course/manual.json'
 import { transport } from '../lib/transport'
 import { useCapture } from '../audio/record'
-import { label, keyIndex, shortcutKeys } from '../lib/music'
+import { keyIndex, shortcutKeys } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { stepMatched } from '../instrument/demonstration'
 import { recipes, recipeVoice, type RecipeId } from '../course/recipes'
 import { MovementReplay } from './MovementReplay'
@@ -89,6 +90,7 @@ export function AskShortcut() {
   )
 }
 function RecipeCoach({ id }: { id: RecipeId }) {
+  const { label } = useNoteNames()
   const step = useUI((s) => s.step),
     recipe = recipes[id]
   const move = recipe.moves[step] ?? recipe.moves[0]
@@ -212,6 +214,7 @@ function SoundCard({ note }: { note: number }) {
     </button>
   )
 }
+import { SameKey } from '../instrument/SameKey'
 import { chatRequest, fromReply } from '../lessons/fromChat'
 import { openWorkshop, reviewStudy } from '../lessons/launch'
 import { BookPlus } from 'lucide-react'
@@ -396,6 +399,7 @@ export function Coach({
               </div>
             )}
             {tip && <p>{tip}</p>}
+            <SameKey text={intro + ' ' + (tip ?? '')} />
             {children}
             {jam && (
               <div className="rescue">
@@ -424,6 +428,7 @@ export function Coach({
           <div key={i} className={'chat message-' + v.role}>
             {v.source && <div className="source">{v.source}</div>}
             {v.text && <p>{v.text}</p>}
+            {v.role === 'coach' && v.text && <SameKey text={v.text} />}
             {v.studyId && (
               <button className="chip action" onClick={() => reviewStudy(v.studyId!)}>
                 <BookOpen />

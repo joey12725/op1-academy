@@ -2,7 +2,8 @@ import { fitOctave, registerName } from './register'
 import type { Movie, ScreenSpec } from './movie'
 import type { SeqState, Grid } from './sequencers'
 import { editSeq, putStep, emptyStep, seqArrow, selectFinger, fingerTiming } from './sequencers'
-import { clamp, label, LOW, whites } from '../lib/music'
+import { clamp, LOW, whites } from '../lib/music'
+import { currentNames } from './noteNames'
 
 /** All times are in seconds on the movie clock. An instruction stays on
  * screen through the approach, contact and release of the hand. */
@@ -181,7 +182,7 @@ export function entryMovie(run: Movie, spec: ScreenSpec): Movie {
           }
         shiftKeys(at, step)
       }
-      const names = notes.map((n) => label(n, target.kind, true)).join(' + ')
+      const names = notes.map((n) => currentNames().label(n, target.kind, true)).join(' + ')
       add('keys', step, prefix + 'Shift + ' + names, [...notes], endless ? length - 1 : 0)
     }
     shiftKeys(0, work.cursor)

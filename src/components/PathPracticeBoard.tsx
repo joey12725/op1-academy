@@ -7,7 +7,8 @@ import { controls, useMidi } from '../instrument/machine'
 import { drawDisplay } from '../instrument/display'
 import type { ScreenSpec } from '../instrument/movie'
 import { ScreenInstrument } from './ScreenInstrument'
-import { label, LOW } from '../lib/music'
+import { LOW } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import './path-practice.css'
 
 const controlKeys = [
@@ -41,6 +42,7 @@ export function PathPracticeBoard({
   back: () => void
   result: () => void
 }) {
+  const { label } = useNoteNames()
   const [study] = useState(() => new PathPractice(spec, deck))
   const [revision, render] = useReducer((n) => n + 1, 0)
   const canvas = useRef<HTMLCanvasElement>(null)

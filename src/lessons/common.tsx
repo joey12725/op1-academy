@@ -3,7 +3,8 @@ import { useLibrary } from '../instrument/factory'
 import { useRef } from 'react'
 import { pulseGrid } from '../lib/meter'
 import { Drum, Hand, Play, Square } from 'lucide-react'
-import { timeText, clamp, label, colorFor } from '../lib/music'
+import { timeText, clamp, colorFor } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { playable, referencePart, type Listener } from './listen'
 import type { Passage, LessonSource } from './types'
 import { patchChoice, schoolPatch, positionText } from './passage'
@@ -63,6 +64,7 @@ export function Timeline({
   fraction?: number
   offset?: number
 }) {
+  const { label } = useNoteNames()
   const { hits, beats, kind } = value
   const { bar, pulse } = pulseGrid(value.meter)
   const pitches = [...new Set(hits.map((n) => n.note))].sort((a, b) => b - a)
@@ -243,6 +245,7 @@ export function Comparison({
   source: LessonSource
   clip?: Blob
 }) {
+  const { noteName } = useNoteNames()
   const ref = source.reference
   return (
     <>
@@ -299,7 +302,7 @@ export function Comparison({
         </p>
       )}
       <p className="small">
-        {value.kind === 'drum' && <Drum />} {positionText(value)}
+        {value.kind === 'drum' && <Drum />} {positionText(value, noteName)}
       </p>
     </>
   )

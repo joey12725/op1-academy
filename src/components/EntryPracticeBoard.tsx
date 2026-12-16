@@ -21,7 +21,8 @@ import { capture } from '../audio/record'
 import { sound, type Sound } from '../audio/sound'
 import { quietForMusic } from '../lib/teacher'
 import { registerName } from '../instrument/register'
-import { inRange, label, LOW } from '../lib/music'
+import { inRange, LOW } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { panelShortcut } from '../instrument/panelKeys'
 import { ScreenInstrument } from './ScreenInstrument'
 import { NotePad } from './StepEditor'
@@ -53,6 +54,7 @@ function Replay({ result, player }: { result: ScreenSpec; player: PlayerFn }) {
 }
 
 export function EntryPracticeBoard({ spec, close, edit, player }: Props) {
+  const { label } = useNoteNames()
   const [p, change] = useState(() => new EntryPractice(spec))
   const [revision, render] = useReducer((x) => x + 1, 0)
   const [hints, cue] = useState(true)

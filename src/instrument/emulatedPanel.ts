@@ -1,4 +1,5 @@
-import { clamp, colorFor, LOW, mod, noteName, whites, type Voice } from '../lib/music'
+import { clamp, colorFor, LOW, mod, whites, type Voice } from '../lib/music'
+import { currentNames } from './noteNames'
 import { liveHands } from './demonstration'
 import type { PracticeInput } from './entryPractice'
 import type { SceneState } from './model'
@@ -147,7 +148,7 @@ export class EmulatedPanel {
       if (active || notes)
         pose.marks.set(i, {
           active,
-          label: notes ? noteName(LOW + i, false) : '',
+          label: notes ? currentNames().noteName(LOW + i, false) : '',
           color: active ? colorFor(LOW + i, this.voice) : whites.includes(i) ? '#f7f7f5' : '#24252a',
         })
     }

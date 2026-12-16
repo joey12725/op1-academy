@@ -10,6 +10,7 @@ import { engine } from '../audio/engine'
 import { patchFor } from '../instrument/patches'
 import { referenceFor } from './shelf'
 import type { PersonalStudy } from './types'
+import { SameKey } from '../instrument/SameKey'
 import { playable, referencePart, useListen, renderStudy, type Listener } from './listen'
 import { schoolPatch } from './passage'
 
@@ -90,6 +91,7 @@ export function ListenFirst({ record: s, ready }: { record: PersonalStudy; ready
         <Ear /> Warm up · Listen first
       </div>
       <h2>{split?.[1] ?? s.outline.listen}</h2>
+      <SameKey text={s.outline.listen} />
       {split && <p>{split[2]}</p>}
       {s.source.companions && (
         <HearBand target={s.target} parts={s.source.companions} player={player} warm />

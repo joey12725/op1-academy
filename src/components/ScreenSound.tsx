@@ -8,7 +8,7 @@ import { reviewSound, type ReviewedSample } from '../audio/sampleReview'
 import { useBlobURL } from '../lib/useBlobURL'
 import { ask, quietForMusic, useTutor } from '../lib/teacher'
 import { panel, ui } from '../lib/ui'
-import { noteName } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { engine } from '../audio/engine'
 import { decode } from '../audio/files'
 import { captureError, useCapture } from '../audio/record'
@@ -217,6 +217,7 @@ function MarkerTools({
   pause: () => void
   audition: (v: ScreenSpec) => void
 }) {
+  const { noteName } = useNoteNames()
   const m = useMachine()
   const patch = m.patch
   const [status, tell] = useState('')
@@ -304,6 +305,7 @@ export function SoundReview({
   back: () => void
   finish: () => void
 }) {
+  const { noteName } = useNoteNames()
   const [whole, change] = useState(false)
   const [ready, set] = useState<ReviewedSample>()
   const [error, warn] = useState('')

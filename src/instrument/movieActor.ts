@@ -1,7 +1,8 @@
 import { traceAt } from './dialTrace'
 import type { SceneState } from './model'
 import type { Movie } from './movie'
-import { keyIndex, LOW, mod, noteName, clamp, whites, colorFor } from '../lib/music'
+import { keyIndex, LOW, mod, clamp, whites, colorFor } from '../lib/music'
+import { currentNames } from './noteNames'
 import { demonstrate, liveHands } from './demonstration'
 import { recipes } from '../course/recipes'
 import type { Gesture } from './fingering'
@@ -147,7 +148,7 @@ export function movieActor(
       pose.marks.set(i, {
         color: whites.includes(mod(i, 24)) ? '#f7f7f5' : '#24252a',
         ...pose.marks.get(i),
-        label: noteName(pitch, !!m.octave),
+        label: currentNames().noteName(pitch, !!m.octave),
       })
     }
   if (hands) pose.gestures = cues

@@ -1,7 +1,8 @@
 import { pulseGrid, silentBar } from '../lib/meter'
 import { useMemo } from 'react'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
-import { type Phrase, shortLabel, clamp, colorFor, label } from '../lib/music'
+import { type Phrase, clamp, colorFor } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { useTransport } from '../lib/transport'
 import { machine } from '../instrument/machine'
 import type { Score } from '../lib/scoring'
@@ -24,6 +25,7 @@ export function Lane({
   offset?: number
   onOffset?: (n: number) => void
 }) {
+  const { label, shortLabel } = useNoteNames()
   const t = useTransport()
   const playing = t.live && t.mode !== 'wait',
     wait = t.mode === 'wait'

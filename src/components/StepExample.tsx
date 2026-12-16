@@ -4,13 +4,15 @@ import type { Lesson } from '../course/course'
 import { machine } from '../instrument/machine'
 import { seqBank, type SeqState } from '../instrument/sequencers'
 import { useTransport } from '../lib/transport'
-import { colorFor, label, shortLabel } from '../lib/music'
+import { colorFor } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { stopSpeech } from '../lib/teacher'
 import { useCapture } from '../audio/record'
 import { ui } from '../lib/ui'
 
 import { exampleSteps } from '../course/invention'
 export function StepExample({ lesson, sequence }: { lesson: Lesson; sequence?: SeqState }) {
+  const { label, shortLabel } = useNoteNames()
   const [hidden, hide] = useState(false)
   const t = useTransport(),
     c = useCapture()

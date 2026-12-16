@@ -15,7 +15,8 @@ import { drawDisplay } from '../instrument/display'
 import { exampleScreen } from '../instrument/exampleScreen'
 import { demonstrate } from '../instrument/demonstration'
 import { recipes } from '../course/recipes'
-import { LOW, shortcutKeys, noteName, drumShort } from '../lib/music'
+import { LOW, shortcutKeys, drumShort } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { Sampler } from '../studio/Sampler'
 import { Album, TapeFiles } from '../studio/TapeLab'
 import { Encoders, ShiftControl, SoundLab } from '../studio/Sound'
@@ -195,6 +196,7 @@ function Screen() {
   )
 }
 function Help() {
+  const { noteName } = useNoteNames()
   const m = useMachine()
   return (
     <>

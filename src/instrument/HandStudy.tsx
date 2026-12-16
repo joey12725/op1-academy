@@ -5,10 +5,12 @@ import { useTransport } from '../lib/transport'
 import { engine } from '../audio/engine'
 import { stopSpeech } from '../lib/teacher'
 import { contrast, contrastHint } from '../course/patterns'
-import { clamp, fingerName, label, type Phrase } from '../lib/music'
+import { clamp, fingerName, type Phrase } from '../lib/music'
+import { currentNames } from './noteNames'
 
 export type Freeze = { beat: number; phrase: Phrase; mistake: boolean }
 export function motionHint(phrase: Phrase, at: number, wrong: boolean) {
+  const { label } = currentNames()
   const drum = phrase.kind === 'drum'
   if (wrong) return contrastHint(phrase)
   const n = phrase.hits.findLast((h) => h.beat <= at) ?? phrase.hits[0]

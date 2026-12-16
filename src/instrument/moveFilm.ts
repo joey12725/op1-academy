@@ -1,5 +1,6 @@
 import { byId } from './layout'
-import { colorFor, LOW, noteName, shortLabel } from '../lib/music'
+import { colorFor, LOW } from '../lib/music'
+import { currentNames } from './noteNames'
 import type { SceneState } from './model'
 import { moveHands } from './moveHands'
 import { machine, type MachineAction } from './machine'
@@ -50,7 +51,7 @@ export function moveCaption(frame: ScreenStill) {
   if (!m) return ''
   const keys = m.down.map((id) =>
     id.startsWith('n')
-      ? noteName(LOW + Number(id.slice(1)) + 12 * m.octave)
+      ? currentNames().noteName(LOW + Number(id.slice(1)) + 12 * m.octave)
       : (names[id] ?? (id.startsWith('s') ? id.slice(1) : id.toUpperCase())),
   )
   if (m.dial) keys.push(names[m.dial] + (m.direction === 1 ? ' ↻' : ' ↺'))
@@ -191,7 +192,7 @@ export function movePose(
     const n = LOW + i + 12 * m.octave
     if (on || notes)
       marks.set(i, {
-        label: notes ? noteName(n) : shortLabel(n, m.voice),
+        label: notes ? currentNames().noteName(n) : currentNames().shortLabel(n, m.voice),
         active: on,
         color: colorFor(n, m.voice),
       })

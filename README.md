@@ -92,7 +92,7 @@ There are 18 core sessions and 36 deeper lessons. **Make an independent piece** 
 
 ## Play and experiment
 
-- **Instrument** — Rotate, zoom or switch to the top view. Toggle **Notes** instantly. The arrow beside **Hands** opens model, size, skin tone, opacity, labels and fingertip options. Study a move at quarter speed, step through a crossing and compare mistakes. Fingering is a suggestion.
+- **Instrument** — Rotate, zoom or switch to the top view. Toggle **Notes** instantly. If a lesson calls G♯ “A flat,” choose **Use flats** to see A♭ on the same key, in the practice lane and in the sequencer. The arrow beside **Hands** opens model, size, skin tone, opacity, labels and fingertip options. Study a move at quarter speed, step through a crossing and compare mistakes. Fingering is a suggestion.
 - **Studio** — Explore 11 synth engines, two drum engine types, seven effects, seven LFO types and six sequencers. Record to four virtual Tape tracks, mix, resample, export and compare takes.
 - **Practice** — Work on timing, scales, chords, ear training and 12 groove templates. Find keys without a time limit, then keep playing through misses and silent bars. Watch the prompts fade.
 - **Library** — Search hardware notes, play guided button combinations or try a creator workshop. A YouTube link or Takeout playlist CSV can become a personal practice prompt.

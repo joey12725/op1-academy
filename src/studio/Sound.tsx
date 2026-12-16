@@ -42,7 +42,8 @@ import {
   seqLength,
   type SeqName,
 } from '../instrument/sequencers'
-import { colors, label, LOW, shortLabel, whites, shortcutKeys } from '../lib/music'
+import { colors, LOW, whites, shortcutKeys } from '../lib/music'
+import { useNoteNames } from '../instrument/noteNames'
 import { engine } from '../audio/engine'
 import { StepExample } from '../components/StepExample'
 import { lessonById } from '../course/course'
@@ -127,6 +128,7 @@ export function FxControl() {
   )
 }
 export function SoundLab() {
+  const { label } = useNoteNames()
   const m = useMachine(),
     kind = m.kind,
     p = m.patch,
@@ -346,6 +348,7 @@ const guide: Record<SeqName, RecipeId> = {
   Arpeggio: 'arpeggio',
 }
 export function SequenceLab() {
+  const { label, shortLabel } = useNoteNames()
   const m = useMachine(),
     s = m.seq,
     bank = seqBank(s)
