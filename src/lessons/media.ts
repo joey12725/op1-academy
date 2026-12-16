@@ -20,6 +20,8 @@ export type LocalMedia = {
   audio: DecodedClip
   video?: Blob
   liveFrames?: CameraFrame[]
+  // Offset in continuous tab time of the retained audio buffer.
+  behind?: number
   origin: 'file' | 'tab' | 'input' | 'take'
 }
 export type ExcerptData = {
@@ -119,7 +121,13 @@ export async function inspectClip(
       'Only a few moments were captured. Use the sound for timing. For hand motion, try a shorter clip or import the video.'
   return { blob, hearing, silent, frames, issue }
 }
-export type Recording = { stream: MediaStream; finish: () => Promise<LocalMedia>; close: () => void }
+export const tailSeconds = 10
+export type Recording = {
+  rolling: boolean
+  stream: MediaStream
+  finish: () => Promise<LocalMedia>
+  close: () => void
+}
 export async function captureTab() {
   if (!navigator.mediaDevices?.getDisplayMedia)
     throw Error(
@@ -153,7 +161,11 @@ export async function captureTab() {
   }
   return s
 }
-export async function startRecording(input: string | undefined, signal: AbortSignal): Promise<Recording> {
+export async function startRecording(
+  input: string | undefined,
+  signal: AbortSignal,
+  rolling = false,
+): Promise<Recording> {
   const c = engine.start()
   const tab = input === undefined
   const stream = await (tab ? captureTab() : openInput(input))
@@ -161,7 +173,8 @@ export async function startRecording(input: string | undefined, signal: AbortSig
   signal.addEventListener('abort', cleanup, { once: true })
   try {
     signal.throwIfAborted()
-    const audio = await pcmRecorder(c, [c.createMediaStreamSource(stream)], 1)
+    const tail = tab && rolling ? tailSeconds : undefined
+    const audio = await pcmRecorder(c, [c.createMediaStreamSource(stream)], 1, tail)
     let film: ReturnType<typeof makeRecorder> | undefined
     let snapshots: ReturnType<typeof liveStills>
     let done = false
@@ -177,7 +190,11 @@ export async function startRecording(input: string | undefined, signal: AbortSig
     signal.addEventListener('abort', close, { once: true })
     try {
       signal.throwIfAborted()
-      if (tab) snapshots = liveStills(stream.getVideoTracks()[0], c)
+      if (tab) snapshots = liveStills(stream.getVideoTracks()[0], c, tail)
+      if (tail && !snapshots)
+        throw Error(
+          'This browser could not buffer the tab. Turn off the last ten seconds option and try Record a tab.',
+        )
       if (tab && !snapshots) film = makeRecorder(new MediaStream(stream.getVideoTracks()), true)
       film?.start()
       audio.start()
@@ -186,6 +203,7 @@ export async function startRecording(input: string | undefined, signal: AbortSig
       throw e
     }
     return {
+      rolling: !!tail,
       stream,
       close,
       finish: async () => {
@@ -202,7 +220,16 @@ export async function startRecording(input: string | undefined, signal: AbortSig
           tab ? 'tab' : 'input',
           movie,
         )
-        return { ...media, liveFrames }
+        if (!tail) return { ...media, liveFrames }
+        const behind = audio.offset
+        const seconds = media.audio.mono.length / media.audio.rate
+        return {
+          ...media,
+          behind,
+          liveFrames: liveFrames
+            ?.map((f) => ({ ...f, seconds: f.seconds - behind }))
+            .filter((f) => f.seconds >= 0 && f.seconds < seconds),
+        }
       },
     }
   } catch (e) {

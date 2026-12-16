@@ -1,3 +1,4 @@
+import { PcmChunks } from './pcmChunks'
 import { pcmHeader } from './files'
 import pcmURL from './pcm.worklet.ts?worker&url'
 
@@ -7,7 +8,8 @@ export async function pcmRecorder(
   c: AudioContext,
   sources: AudioNode[],
   channels = 2,
-): Promise<AudioRecorder> {
+  keepSeconds?: number,
+): Promise<AudioRecorder & { readonly offset: number }> {
   if (!c.audioWorklet)
     throw new Error('Recording WAV needs AudioWorklet. Open OP1 Academy on localhost or HTTPS.')
   if (!modules.has(c))
@@ -27,8 +29,7 @@ export async function pcmRecorder(
     processorOptions: { channels },
     outputChannelCount: [1],
   })
-  const parts: ArrayBuffer[] = []
-  let size = 0
+  const chunks = new PcmChunks(c.sampleRate, channels, keepSeconds)
   let active = false,
     closed = false,
     stopping = false
@@ -56,10 +57,10 @@ export async function pcmRecorder(
     tap.port.onmessage = ({ data }: { data: ArrayBuffer | null }) => {
       if (closed) return
       if (data) {
-        size += data.byteLength
-        parts.push(data)
+        chunks.add(data)
       } else {
         dispose()
+        const { size, parts } = chunks
         resolve(
           size
             ? new Blob([pcmHeader(size, channels, c.sampleRate), ...parts], { type: 'audio/wav' })
@@ -79,6 +80,9 @@ export async function pcmRecorder(
     throw error
   }
   return {
+    get offset() {
+      return chunks.offset
+    },
     start() {
       if (closed) throw new Error('This recorder has closed. Open the audio input again.')
       active = true

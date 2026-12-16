@@ -1100,3 +1100,40 @@ test('@portable a sampling lesson carries the chosen sound into a recorded take'
   await expect(p.locator('.personal-study')).not.toContainText('Bell from the hall')
   expect(requests).toHaveLength(1)
 })
+test('catch the last ten seconds while watching and preserve the relative bookmark', async ({
+  ready: p,
+}) => {
+  test.setTimeout(60000)
+  const calls = await teacher(p)
+  await mockMusicTab(p)
+  await ask(p, 'Make a lesson from this jam https://youtu.be/abcd1234def?t=60')
+  const d = sheet(p)
+  await d.getByLabel(/Keep only the last 10 seconds/).check()
+  await click(p, 'Record a tab')
+  await expect(choose(p, 'Keep last 10 s')).toBeVisible()
+  await p.waitForTimeout(12200)
+  await click(p, 'Keep last 10 s')
+  await expect(d).toContainText('Kept the last 10.0 s')
+  await expect(d.locator('.my-frames img').nth(5)).toBeVisible()
+  expect(await p.evaluate(() => Reflect.get(window, 'testStream').active)).toBe(false)
+  const time = (await d.getByLabel('YouTube time').inputValue()).split(':').map(Number)
+  const bookmark = time[0] * 60 + time[1]
+  expect(bookmark).toBeGreaterThan(61)
+  expect(bookmark).toBeLessThan(71)
+  expect(calls).toHaveLength(0)
+  await click(p, 'Create & save with Astra')
+  await expect(choose(p, 'Start lesson')).toBeVisible()
+  expect(calls).toHaveLength(1)
+  const req = calls[0]
+  expect(Buffer.from(String(req.audio).split(',')[1], 'base64').length).toBe(480044)
+  const frames = req.frames as { seconds: number }[]
+  expect(frames.length).toBeGreaterThanOrEqual(6)
+  expect(frames[0].seconds).toBeLessThan(1.05)
+  expect(frames.at(-1)!.seconds).toBeGreaterThan(8.9)
+  expect(frames.at(-1)!.seconds).toBeLessThan(10)
+  expect(frames.every((v, i) => v.seconds >= 0 && (i === 0 || v.seconds > frames[i - 1].seconds))).toBe(
+    true,
+  )
+  const link = await d.getByRole('link', { name: /Video bookmark/ }).getAttribute('href')
+  expect(Math.abs(parseInt(link!.split('t=').at(-1)!) - bookmark)).toBeLessThan(1)
+})

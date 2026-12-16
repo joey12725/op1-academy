@@ -7,7 +7,7 @@ type Frames = new (input: { track: MediaStreamTrack; maxBufferSize: number }) =>
   readable: ReadableStream<VideoFrame>
 }
 
-export function liveStills(track: MediaStreamTrack, c: AudioContext) {
+export function liveStills(track: MediaStreamTrack, c: AudioContext, tail?: number) {
   const Processor = (globalThis as typeof globalThis & { MediaStreamTrackProcessor?: Frames })
     .MediaStreamTrackProcessor
   if (!Processor) return
@@ -48,7 +48,13 @@ export function liveStills(track: MediaStreamTrack, c: AudioContext) {
           // to anchor them to the recording clock, even when frame one was late.
           offset = Math.min(offset, c.currentTime - start - seconds)
           if (seconds < 0 || seconds - (frames.at(-1)?.seconds ?? -1) < 0.155) continue
-          if (c.currentTime - start > 25.25 || frames.length >= 160 || total > 32 * 1024 * 1024) break
+          if (tail) {
+            // Keep one frame of clock tolerance. The exact audio bounds are
+            // applied once the worklet has delivered its final partial block.
+            while (frames.length && (frames[0].seconds < seconds - tail - 0.2 || total > 31 * 1024 * 1024))
+              total -= frames.shift()!.url.length
+          } else if (c.currentTime - start > 25.25 || frames.length >= 160 || total > 32 * 1024 * 1024)
+            break
           const scale = Math.min(1, 1280 / value.displayWidth, 960 / value.displayHeight)
           canvas.width = Math.max(1, Math.round(value.displayWidth * scale))
           canvas.height = Math.max(1, Math.round(value.displayHeight * scale))

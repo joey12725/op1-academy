@@ -12,6 +12,7 @@ import { type RequestSeed, scoreFromVideo, readTime, youtubeLink, videoURL } fro
 import {
   inspectClip,
   startRecording,
+  tailSeconds,
   readClip,
   type Recording,
   type LocalMedia,
@@ -45,7 +46,11 @@ function ClipReview({
   reset,
 }: Transfer & { media: LocalMedia; reset: () => void }) {
   const seconds = media.audio.mono.length / media.audio.rate
-  const [range, trim] = useState({ start: 0, end: Math.min(6, seconds) })
+  const [range, trim] = useState({
+    start: 0,
+    end: Math.min(media.behind === undefined ? 6 : tailSeconds, seconds),
+  })
+  const offset = video ? at : (media.behind ?? 0)
   const [crop, frame] = useState<FrameCrop>()
   const omit = useRef<number[] | 'all'>([])
   const [selection, set] = useState<ExcerptData>()
@@ -187,8 +192,8 @@ function ClipReview({
         focus,
         kind: video ? 'youtube' : 'clip',
         video,
-        start: (video ? at : 0) + range.start,
-        end: (video ? at : 0) + range.end,
+        start: offset + range.start,
+        end: offset + range.end,
         changes,
         region: locked
           ? (played?.region ?? (zero < duration ? { from: zero, to: duration } : undefined))
@@ -249,10 +254,17 @@ function ClipReview({
           </button>
         </div>
       )}
+      {media.behind !== undefined && (
+        <p className="my-caution">
+          Kept the last {seconds.toFixed(1)} s. Earlier sound and images were discarded.
+          {video &&
+            ' Check YouTube time against the start of the kept clip, especially if you paused or skipped.'}
+        </p>
+      )}
       {video && (
         <p className="small">
-          Selected music starts at <strong>{timeText(at + range.start)}</strong> on YouTube, counting from
-          the time above.
+          Selected music starts at <strong>{timeText(offset + range.start)}</strong> on YouTube, counting
+          from the time above.
         </p>
       )}
       {(!!media.liveFrames?.length || media.video) && (
@@ -448,6 +460,7 @@ function CaptureInputs({ accept, initial }: { accept: (media: LocalMedia) => voi
   const takes = useBook((s) => s.takes)
   const [id, choose] = useState(useBook.getState().preferences.audioId || 'default')
   const [recording, record] = useState<Recording>()
+  const [rolling, roll] = useState(false)
   const controller = useRef<AbortController>(undefined)
   const [error, report] = useState(''),
     [busy, pending] = useState('')
@@ -514,7 +527,7 @@ function CaptureInputs({ accept, initial }: { accept: (media: LocalMedia) => voi
     if (preview.current) preview.current.srcObject = recording.stream
     const timer = setInterval(() => tick(Math.floor((performance.now() - start) / 1000)), 250)
     const end = () => void finish(recording)
-    const timeout = setTimeout(end, 25000)
+    const timeout = setTimeout(end, recording.rolling ? 120000 : 25000)
     const tracks = recording.stream.getTracks()
     tracks.forEach((t) => t.addEventListener('ended', end, { once: true }))
     return () => {
@@ -533,9 +546,11 @@ function CaptureInputs({ accept, initial }: { accept: (media: LocalMedia) => voi
         <div className="row wrap">
           <button type="button" className="btn" onClick={() => finish(recording)}>
             <CircleStop />
-            Stop &amp; review
+            {recording.rolling ? 'Keep last 10 s' : 'Stop & review'}
           </button>
-          <strong role="status">Recording · {count} / 25 s</strong>
+          <strong role="status">
+            {recording.rolling ? 'Listening · ' + count + ' / 120 s' : 'Recording · ' + count + ' / 25 s'}
+          </strong>
           <button type="button" className="chip" onClick={cancel}>
             Discard
           </button>
@@ -584,16 +599,25 @@ function CaptureInputs({ accept, initial }: { accept: (media: LocalMedia) => voi
           <button
             type="button"
             className="chip"
-            onClick={() => run((signal) => startRecording(undefined, signal))}
+            onClick={() => run((signal) => startRecording(undefined, signal, rolling))}
           >
             <MonitorPlay />
             Record a tab
           </button>
         )}
       </div>
+      {typeof navigator.mediaDevices?.getDisplayMedia === 'function' &&
+        'MediaStreamTrackProcessor' in window && (
+          <label className="my-check">
+            <input type="checkbox" checked={rolling} onChange={(e) => roll(e.target.checked)} />
+            Keep only the last 10 seconds while I watch
+          </label>
+        )}
       <p className="small">
-        In desktop Chrome, start the video in another tab. Choose that tab and enable “Share tab audio”.
-        Recording starts when you share and stops after 25 seconds.
+        In desktop Chrome, start the video in another tab. Choose that tab and enable “Share tab audio”.{' '}
+        {rolling
+          ? 'Watch for up to two minutes. When you hear something you like, choose Keep last 10 s or stop sharing. Older sound and images drop out as you watch.'
+          : 'Recording starts when you share and stops after 25 seconds.'}
       </p>
       {error && <p role="alert">{error}</p>}
       <details>
@@ -817,6 +841,10 @@ export function ClipPicker({
             <CaptureInputs
               initial={seed.take}
               accept={(v) => {
+                if (video && at !== undefined && v.behind) {
+                  const ms = Math.round((at + v.behind) * 1000)
+                  mark(Math.floor(ms / 60000) + ':' + ((ms % 60000) / 1000).toFixed(3))
+                }
                 replace(v)
                 display(false)
                 onChange(undefined)
