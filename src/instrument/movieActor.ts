@@ -8,6 +8,8 @@ import type { Gesture } from './fingering'
 /** A pose is computed from the same timeline used by the inline OLED. No
  * input event is synthesized and no button is sent to a real instrument. */
 export function movieActor(movie: Movie, seconds: number, hands: boolean, notes: boolean): SceneState {
+  if (movie.run && movie.playAt !== undefined && seconds >= movie.playAt)
+    return movieActor(movie.run, seconds - movie.playAt, hands, notes)
   const frame = movie.sample(seconds)
   const m = frame.state
   const pose: SceneState = {
@@ -31,7 +33,9 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
     if (touch > 0.8) pose.pressed.add(key)
     cues.push({ key, finger, hand, touch, weight })
   }
-  const p = seconds / movie.duration
+  const p = frame.entry
+    ? (seconds - frame.entry.at) / (frame.entry.until - frame.entry.at)
+    : seconds / movie.duration
   const q = 60 / m.tempo
   const dial = (i: number, direction = 1) => {
     const key = 'k' + i
@@ -44,7 +48,24 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
     for (const finger of [1, 2]) cues.push({ hand: 'R', key, finger, angle, weight, touch })
     pose.dial = { id: key, angle }
   }
-  if (movie.step !== undefined && movie.guide) {
+  if (frame.entry) {
+    const step = frame.entry
+    if (step.shiftFrom !== undefined && step.shiftTo !== undefined)
+      press('shift', step.shiftFrom, step.shiftTo, 'L', 2)
+    if (step.kind === 'move') dial(0)
+    if (step.kind === 'rest') press('right', step.contact, step.lift, 'L', 3)
+    if (step.extra) {
+      const n = clamp(Math.round((seconds - step.contact) / 0.62), 1, step.extra)
+      press('right', step.contact + n * 0.62, step.contact + n * 0.62 + 0.22, 'L', 3)
+    }
+    const ordered = [...step.notes].sort((a, b) => a - b)
+    const fingers = [[2], [1, 3], [1, 3, 5], [1, 2, 3, 5], [1, 2, 3, 4, 5]]
+    const positions = fingers[Math.min(5, ordered.length) - 1]
+    ordered.forEach((n, i) => {
+      if (i < 5) press('n' + keyIndex(n), step.contact, step.lift, 'R', positions[i])
+      else if (seconds >= step.contact && seconds <= step.lift) pose.pressed.add('n' + keyIndex(n))
+    })
+  } else if (movie.step !== undefined && movie.guide) {
     const demo = demonstrate(recipes[movie.guide].moves[movie.step], seconds)
     cues = demo.cues
     pose.dial = demo.dial

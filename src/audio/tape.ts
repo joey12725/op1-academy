@@ -489,7 +489,7 @@ export class Tape {
       if (this.start === null && s.recording) this.start = frame / this.rate
       const index = s.stutter
         ? (this.stutterStart +
-            mod(frame / this.rate - this.stutterStart, clamp(s.chopDuration, 0.025, 1))) *
+            mod(frame / this.rate - this.stutterStart, clamp(s.chopDuration, 0.01, 1.5))) *
           this.rate
         : frame
       const k = Math.floor(index),

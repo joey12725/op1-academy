@@ -20,6 +20,8 @@ test('render every voice, drum pad, modulation and effect in Chromium', async ({
   const result = await page.evaluate(() =>
     (window as unknown as { probe: { renderProbes: typeof renderProbes } }).probe.renderProbes(),
   )
+  expect(result.sync.edges).toBe(4)
+  for (const [i, x] of [0, 0.15, 0.1, 0.2].entries()) expect(result.sync.channels[i]).toBeCloseTo(x, 4)
   for (const v of result.voices) {
     expect(v.finite, v.name).toBeTruthy()
     expect(v.level, v.name).toBeGreaterThan(0.001)

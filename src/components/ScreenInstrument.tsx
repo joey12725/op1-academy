@@ -22,21 +22,36 @@ export function ScreenInstrument({
   settings.current = { movie, head, hands, notes }
   useEffect(() => {
     const surface = canvas.current!
+    let fresh = true
     let stopped = false,
       model: Model | undefined,
       raf = 0,
       last = 0
     const resize = () => {
       const { width, height } = surface.getBoundingClientRect()
-      if (width && height) model?.resize(width, height)
+      if (width && height) {
+        model?.resize(width, height)
+        fresh = true
+      }
     }
     const observer = new ResizeObserver(resize)
     observer.observe(surface)
+    let previous: typeof settings.current | undefined,
+      lastFraction = -1,
+      settleUntil = 0
     const render = (t: number) => {
       if (stopped || !model) return
       raf = requestAnimationFrame(render)
       if (t - last < 26) return
       const { movie, head, hands, notes } = settings.current
+      if (fresh || previous !== settings.current || lastFraction !== head.fraction) {
+        fresh = false
+        settleUntil = t + 770
+        lastFraction = head.fraction
+        previous = settings.current
+      }
+      // A paused study can still receive a late hand mesh, e.g. over a slow link.
+      if (t > settleUntil && t - last < 900) return
       const pose = movieActor(movie, head.fraction * movie.duration, hands, notes)
       model.update(pose, t, clamp((t - last) / 1000, 0.001, 0.1))
       last = t

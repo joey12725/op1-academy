@@ -39,6 +39,12 @@ For a synth melody over drums, keep the browser drums running while playing the 
 
 **Channels and clock** contains a separate optional clock for virtual Tape. Test it on an empty passage. For Academy to follow the OP-1, put the hardware in Beat Match. For the other direction, choose Sync on the OP-1. See [Tempo](https://teenage.engineering/guides/op-1/original/tempo). Use only one clock source. Tempo estimation and start/stop follow are experimental.
 
+### Tempo and external clocks
+
+The virtual Tempo page follows the [original Tempo guide](https://teenage.engineering/guides/op-1/original/tempo). Green selects the link. Free ignores incoming and outgoing clock. Beat Match couples Tape speed to the tempo when you turn white. Sync follows an incoming clock when the MIDI route is enabled. Nudge the position one MIDI clock at a time with the arrows. Use **Connect OP-1 → MIDI → Channels and clock** to choose whether MIDI transport can be sent or received. Clock routing is initially off.
+
+For an external sync cable, open the enlarged display and select **Tempo**. Choose **PO** for two pulses per beat, or hold Shift and turn green for **1/16** and four pulses per beat. Green LINK uses the master clock. Orange LINK follows a MIDI clock. Enable split output only when connected to the external device. It routes clock pulses to the left output and mono music to the right. The switch starts off, resets when the page is hidden and does not change recorded audio. Press **Restore stereo output** before reconnecting headphones. Browser output levels, device thresholds and latency vary. This connection is experimental.
+
 ## Three different backups
 
 | Material | How to protect it |

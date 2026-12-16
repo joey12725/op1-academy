@@ -1,3 +1,4 @@
+import { entryMovie, type EntryAction } from './entryMovie'
 import { setSketch, type InkPoint } from './sketch'
 import { recipes, type RecipeId } from '../course/recipes'
 import { clamp, label, mod, type Voice } from '../lib/music'
@@ -19,7 +20,13 @@ import {
 import { seqNames, emptyStep, moveBalls, seqTick, selectFinger, arpOrder, type SeqTick } from './sequencers'
 
 export type ScreenSpec = NonNullable<ReturnType<typeof readVisual>>
-export type ScreenFrame = { state: DisplayState; cue: string; dial?: number; direction?: number }
+export type ScreenFrame = {
+  state: DisplayState
+  cue: string
+  dial?: number
+  direction?: number
+  entry?: EntryAction
+}
 export type Movie = {
   title: string
   setup: string
@@ -27,6 +34,9 @@ export type Movie = {
   guide?: RecipeId
   step?: number
   targets?: Quad
+  entry?: EntryAction[]
+  playAt?: number
+  run?: Movie
   request?: ScreenSpec
   pulses?: { at: number; event: SeqTick }[]
   sample: (seconds: number) => ScreenFrame
@@ -81,7 +91,8 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
   s.on = true
   m.page = 'seq'
   m.running = true
-  s.hold = v.hold ?? ['Pattern', 'Sketch', 'Endless'].includes(s.name)
+  s.hold =
+    v.hold ?? (s.name === 'Endless' && v.enter ? false : ['Pattern', 'Sketch', 'Endless'].includes(s.name))
   s.swing = v.swing ?? 50
   const drum = m.kind === 'drum'
   const name = s.name
@@ -153,6 +164,7 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
         if (note && s.steps[0][step - 1] && !s.steps[0][step - 1].notes.includes(note))
           s.steps[0][step - 1].notes.push(note)
     }
+    if (endless) for (const step of s.steps[0]) if (!step.notes.length) step.length = 1
     if (name === 'Finger') {
       // Keep this demonstration repeatable when the timeline is scrubbed backwards.
       s.fingerSettings = {
@@ -507,7 +519,8 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
   } else if (name === 'Tempo') {
     m.page = 'tempo'
     guide = 'tempo'
-    setup = 'Tempo · blue sets BPM'
+    if (index < 0 && v.clock !== undefined) dial = 1
+    setup = dial === 1 ? 'Tempo · green selects sync mode' : 'Tempo · blue sets BPM'
     target = [settings.tempo, v.clock ?? 1, 1, 40]
   } else if (effect || name === 'FX off') {
     m.tab = 2
@@ -568,8 +581,22 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
   } else setup = 'Synth · Shift + T1 · ' + name + ' · T1'
   const values = [...(v.values ?? defaultValues ?? target)]
   const adjust = !m.browser && ['synth', 'drum', 'mixer'].includes(m.page) && !name.endsWith(' off')
-  const goal = name === 'Tempo' && dial === 0 ? (v.bpm ?? 96) : values[dial]
-  const from = v.from ?? (name === 'Tempo' ? Math.max(40, goal - 22) : goal > 40 ? goal - 35 : goal + 36)
+  if (name === 'Tempo') {
+    values[0] = m.tempo
+    values[1] = v.clock ?? 1
+  }
+  const goal = values[dial]
+  const from =
+    v.from ??
+    (name === 'Tempo' && dial === 1
+      ? goal === 0
+        ? 1
+        : 0
+      : name === 'Tempo' && dial === 0
+        ? Math.max(35, goal - 22)
+        : goal > 40
+          ? goal - 35
+          : goal + 36)
   const duration = groups.Mixer.includes(name) ? (8 * 60) / m.tempo : 4.8
   return {
     title: name,
@@ -618,7 +645,7 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
         p.glide = target[1]
       }
       if (name === 'Tempo') {
-        m.tempo = settings.tempo = clamp(target[0], 35, 220)
+        m.tempo = settings.tempo = clamp(target[0], 35, 260)
         settings.metronome = target[3]
         settings.clock = clamp(target[1], 0, 6)
       }
@@ -680,7 +707,10 @@ export function screenMovie(request: ScreenSpec): Movie {
   const m = blankScreen(voice, v.key ?? (voice === 'drum' ? 53 : 60), patch, seq)
   m.tempo = m.settings.tempo = v.bpm ?? 88
   m.shift = v.shift ?? false
-  if (seq) return { ...prepareSequence(v, m), request: v }
+  if (seq) {
+    const run = { ...prepareSequence(v, m), request: v }
+    return v.enter ? entryMovie(run, v) : run
+  }
   if (groups.Recording.includes(screen)) return { ...tapeScene(v, m), request: v }
   if (screen.endsWith(' list') || screen === 'Sounds') return chooser(v, m)
   return { ...parameterScene(v, m), request: v }

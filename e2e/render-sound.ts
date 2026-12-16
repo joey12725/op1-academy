@@ -70,6 +70,37 @@ async function play(patch: Patch, note = 60) {
   }
 }
 
+import { pocketRoute } from '../src/audio/sync'
+async function syncProbe() {
+  const c = new OfflineAudioContext(4, 24000, 24000)
+  const out = c.createChannelMerger(4)
+  out.connect(c.destination)
+  const split = c.createChannelSplitter(2)
+  split.connect(out, 0, 0)
+  split.connect(out, 1, 1)
+  const master = c.createGain()
+  master.connect(split)
+  // Additional output pair stands in for the recorder on the original master.
+  const before = c.createChannelSplitter(2)
+  master.connect(before)
+  before.connect(out, 0, 2)
+  before.connect(out, 1, 3)
+  const stereo = c.createChannelMerger(2)
+  stereo.connect(master)
+  for (let i = 0; i < 2; i++) {
+    const source = c.createConstantSource()
+    source.offset.value = (i + 1) * 0.1
+    source.connect(stereo, 0, i)
+    source.start(0)
+  }
+  const route = pocketRoute(c, master, split)
+  for (let tick = 0; tick < 4; tick++) route.tick(tick / 4)
+  const clip = await c.startRendering()
+  const left = clip.getChannelData(0)
+  const edges = left.reduce((cnt, v, i) => cnt + Number(v > 0.1 && (!i || left[i - 1] <= 0.1)), 0)
+  route.close()
+  return { edges, channels: [0, 1, 2, 3].map((n) => clip.getChannelData(n)[5000]) }
+}
 export async function renderProbes() {
   const voices = []
   for (let i = 0; i < engines.length; i++) voices.push(await play(patchFor('synth', i)))
@@ -92,5 +123,11 @@ export async function renderProbes() {
   }
   const rack = []
   for (const name of effects) rack.push(await tone(name))
-  return { voices, rack, upper: await tone('CWO', 99), lower: await tone('CWO', 0) }
+  return {
+    sync: await syncProbe(),
+    voices,
+    rack,
+    upper: await tone('CWO', 99),
+    lower: await tone('CWO', 0),
+  }
 }

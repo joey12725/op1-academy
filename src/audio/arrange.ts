@@ -198,7 +198,7 @@ export function matchLevel(a: Float32Array, b: Float32Array) {
 }
 export function demoSource(bpm = 80): LoopSource {
   const rate = renderRate,
-    beatSeconds = 60 / clamp(bpm, 35, 220),
+    beatSeconds = 60 / clamp(bpm, 35, 260),
     seconds = 16 * beatSeconds,
     bars = 4
   const stems = ['Kick & snare', 'Hats', 'Low notes', 'Question'].map((name) => ({

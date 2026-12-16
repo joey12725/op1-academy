@@ -1,3 +1,4 @@
+import { externalClock, pulseCount, tapeBar } from './clock'
 import type { DisplayState } from './machine'
 import { clamp, mod } from '../lib/music'
 import { radioFrequency } from '../audio/radio'
@@ -119,8 +120,8 @@ export function drawTape(c: Pen, m: DisplayState) {
     1.65,
   )
   dot(c, 296, 117 - t.level * 1.02, 3.4, red)
-  if (m.settings.clock === 1 || m.settings.clock >= 3) {
-    const bar = 240 / m.tempo
+  if (m.settings.clock !== 0) {
+    const bar = tapeBar(m.tempo, t.speed)
     for (let n = Math.max(0, Math.floor((at - 9) / bar)); n * bar <= at + 9; n++) {
       const x = pos(n * bar)
       plot(
@@ -186,7 +187,7 @@ function metronome(c: Pen, x: number, y: number, color: string) {
 export function drawTempo(c: Pen, m: DisplayState) {
   const s = m.settings,
     speed = m.tape.speed,
-    external = s.clock === 2,
+    external = externalClock(s.clock),
     po = s.clock > 2
   const active = external ? red : green
   for (const x of [9, 176]) {
@@ -242,16 +243,16 @@ export function drawTempo(c: Pen, m: DisplayState) {
       )
     }
     text(c, 'LINK', 144, 28, 11, active, 'center', 32)
-    if (external) text(c, 'EXT', 144, 78, 18, white, 'center', 42)
+    if (external && !po) text(c, 'EXT', 144, 78, 18, white, 'center', 42)
     if (po) {
       box(c, 129, 55, 30, 47, grey, 1.4)
       box(c, 132, 58, 24, 12, grey, 1.1)
       for (let j = 0; j < 20; j++) dot(c, 135 + (j % 4) * 6, 75 + Math.floor(j / 4) * 5.5, 1.55, grey)
     }
     box(c, 119, 117, 51, 36, active)
-    if (external) text(c, 'SYNC', 145, 135, 13, active, 'center', 41)
+    if (external && !po) text(c, 'SYNC', 145, 135, 13, active, 'center', 41)
     else {
-      text(c, po ? (s.clock === 4 ? '1/16' : 'PO') : 'BEAT', 145, 127, 10, active, 'center', 44)
+      text(c, po ? (pulseCount(s.clock) === 4 ? '1/16' : 'PO') : 'BEAT', 145, 127, 10, active, 'center', 44)
       text(c, po ? 'SYNC' : 'MATCH', 145, 142, 10, active, 'center', 44)
     }
   }

@@ -1,3 +1,15 @@
+import {
+  externalClock,
+  beatMatch,
+  turnClock,
+  linkClock,
+  nudge,
+  pulseCount,
+  tapeBar,
+  speedChange,
+  clockLabels as modes,
+} from './clock'
+import { pocketRoute } from '../audio/sync'
 import { useSyncExternalStore } from 'react'
 import { radioFrequency, seekStation } from '../audio/radio'
 import { destinations, elementSources, shapeNames } from '../audio/modulation'
@@ -121,9 +133,14 @@ const init = () => ({
 type Settings = ReturnType<typeof init>
 export type BrowserMenu = { type: BrowserType; items: readonly string[]; index: number; button: string }
 const tricks = ['Loop in', 'Loop out', 'Loop', 'Break', 'Reverse', 'Chop', 'Memo 1', 'Memo 2']
-const modes = ['Free', 'Beat Match', 'Sync']
+
 const inputs = ['Mic', 'Line', 'USB', 'Radio', 'Resample']
 const clamp99 = (n: number) => clamp(n, 0, 99)
+/** Pattern transposes from a performance page. A key in the editor
+ * starts its stored pitches, including the original drum mapping. */
+export function sequenceKeys(name: SeqName, page: string, notes: number[]) {
+  return name === 'Pattern' && !['synth', 'drum', 'tape', 'mixer'].includes(page) ? [] : notes
+}
 class Machine {
   settings: Settings = read('instrument.2', init())
   page: Page = 'synth'
@@ -194,6 +211,36 @@ class Machine {
   private sequenceTimer?: ReturnType<typeof setInterval>
   private nextClick = 0
   private nextClock = 0
+  private nextPulse = 0
+  private pocket?: ReturnType<typeof pocketRoute>
+  get splitOutput() {
+    return !!this.pocket
+  }
+  setSplitOutput(on: boolean) {
+    if (on && !this.pocket && pulseCount(this.settings.clock)) {
+      const ctx = engine.start()
+      this.pocket = pocketRoute(ctx, engine.listeningBus, ctx.destination)
+      this.nextPulse = Math.max(this.nextClick, engine.time)
+    } else if (!on) {
+      this.pocket?.close()
+      this.pocket = undefined
+    }
+    this.emit()
+  }
+  setClock(mode: number) {
+    const old = this.settings.clock
+    if (this.tape.playing && beatMatch(old) && !beatMatch(mode)) midi.clock(252)
+    this.settings.clock = mode
+    this.speedBase = undefined
+    if (!pulseCount(mode) && this.pocket) this.setSplitOutput(false)
+    if (this.tape.playing && !beatMatch(old) && beatMatch(mode)) midi.clock(251)
+    this.changed()
+  }
+  setMidiClock(route: 'off' | 'in' | 'out') {
+    if (midi.prefs.clock === 'out' && route !== 'out' && this.tape.playing) midi.clock(252)
+    midi.configure({ clock: route })
+    this.setClock(linkClock(this.settings.clock, route))
+  }
   private clicks = 0
   private metTimer?: ReturnType<typeof setInterval>
   private clearMessage?: ReturnType<typeof setTimeout>
@@ -237,10 +284,12 @@ class Machine {
         this.turn(cc - 1, v === 0 ? 0 : v < 64 ? v : v - 128)
     }
     midi.onClock = (bpm) => {
+      if (!externalClock(this.settings.clock)) return
       this.settings.tempo = bpm
       this.emit()
     }
     midi.onTransport = (status) => {
+      if (!externalClock(this.settings.clock)) return
       if (status === 252) this.stopTape()
       else {
         if (status === 250) engine.setTape({ position: 0 })
@@ -696,7 +745,7 @@ class Machine {
         engine.setTape({ reverse: !s.reverse })
         break
       case 5:
-        engine.setTape({ stutter: true, chopDuration: 15 / this.tempo })
+        engine.setTape({ stutter: true, chopDuration: tapeBar(this.tempo, s.speed) / 16 })
         break
       default:
         this.enterMemo(index - 6)
@@ -708,6 +757,13 @@ class Machine {
       engine.setTape({
         position: d < 0 ? 0 : Math.max(0, ...s.regions.flatMap((r) => r.map((x) => x.end))),
       })
+    } else if (this.page === 'tempo' && externalClock(this.settings.clock)) {
+      const shift = (d * 60) / (24 * this.tempo)
+      this.nextClick -= shift
+      this.nextPulse -= shift
+      if (this.running) this.nextAt -= shift
+      engine.setTape({ position: clamp(nudge(s.position, d, this.tempo, s.speed), 0, s.duration) })
+      this.flash(d > 0 ? '+1 clock' : '−1 clock', 480)
     } else if (
       this.page === 'seq' &&
       ['Endless', 'Finger', 'Pattern'].includes(this.seq.name) &&
@@ -719,7 +775,7 @@ class Machine {
       }
       seqArrow(this.seq, d, this.shift, this.noteHeldForSeq.size > 0)
     } else if (this.isTape || this.page === 'album') {
-      const step = this.shift ? 240 / this.tempo : 1
+      const step = this.shift ? tapeBar(this.tempo, s.speed) : 1
       if (this.shift && s.loop && s.playing) {
         const delta = clamp(step * d, -s.inPoint, s.duration - s.outPoint)
         engine.setTape({
@@ -752,15 +808,25 @@ class Machine {
             : t.position,
     })
     this.tapeArmed = false
-    this.nextClick = this.nextClock = engine.time
+    this.nextPulse = this.nextClick = this.nextClock = engine.time
     this.clicks = 0
     clearInterval(this.metTimer)
-    midi.clock(250)
+    if (beatMatch(this.settings.clock)) midi.clock(250)
     const schedule = () => {
       if (!this.tape.playing) {
         clearInterval(this.metTimer)
         return
       }
+      const now = engine.time
+      if (now - this.nextClick > 0.18) this.nextClick = now
+      if (now - this.nextPulse > 0.18) this.nextPulse = now
+      if (now - this.nextClock > 0.18) this.nextClock = now
+      const subdivision = pulseCount(this.settings.clock)
+      if (subdivision && this.pocket)
+        while (this.nextPulse < now + 0.09) {
+          this.pocket.tick(Math.max(now, this.nextPulse))
+          this.nextPulse += 60 / this.tempo / subdivision
+        }
       while (this.nextClick < engine.time + 0.09) {
         if (this.settings.metronome > 0)
           engine.click(this.nextClick, this.clicks % 4 === 0, this.settings.metronome)
@@ -768,7 +834,7 @@ class Machine {
         this.clicks++
       }
       while (this.nextClock < engine.time + 0.09) {
-        midi.clock(248, this.nextClock - engine.time)
+        if (beatMatch(this.settings.clock)) midi.clock(248, this.nextClock - engine.time)
         this.nextClock += 60 / this.tempo / 24
       }
     }
@@ -777,7 +843,8 @@ class Machine {
   }
   stopTape() {
     clearInterval(this.metTimer)
-    midi.clock(252)
+    this.pocket?.cancel()
+    if (beatMatch(this.settings.clock)) midi.clock(252)
     this.tapeArmed = false
     engine.setTape({
       playing: false,
@@ -842,7 +909,7 @@ class Machine {
         case 'tempo': {
           const now = performance.now(),
             gap = now - this.lastTap
-          if (this.page === 'tempo' && gap > 230 && gap < 1700)
+          if (this.page === 'tempo' && !externalClock(this.settings.clock) && gap > 230 && gap < 1700)
             this.settings.tempo = Math.round(60000 / gap)
           this.lastTap = now
           this.page = 'tempo'
@@ -974,8 +1041,29 @@ class Machine {
     if (/^k[0-3]/.test(id)) return this.dials.labels[Number(id[1])]
     return controls[id] ?? id
   }
+  private speedBase?: { bpm: number; speed: number }
+  setTapeSpeed(speed: number) {
+    if (!Number.isFinite(speed)) return
+    const current = { bpm: this.tempo, speed: this.tape.speed }
+    // A blue turn, tap tempo, external clock or source change establishes a new reference.
+    if (
+      !this.speedBase ||
+      !beatMatch(this.settings.clock) ||
+      speedChange(this.speedBase, current.speed, this.settings.clock).bpm !== current.bpm
+    )
+      this.speedBase = current
+    const next = speedChange(this.speedBase, speed, this.settings.clock)
+    this.settings.tempo = next.bpm
+    engine.setTape(
+      this.tape.stutter
+        ? { speed: next.speed, chopDuration: tapeBar(next.bpm, next.speed) / 16 }
+        : { speed: next.speed },
+    )
+    this.changed()
+  }
   setBpm(n: number) {
     if (Number.isFinite(n)) {
+      this.speedBase = undefined
       this.settings.tempo = clamp(Math.round(n * 10) / 10, 35, 260)
       this.changed()
     }
@@ -1003,12 +1091,11 @@ class Machine {
         this.browser.index = movePreset(this.kind, this.browser.index, i, d)
       else if (i === 0) this.browser.index = clamp(this.browser.index + d, 0, this.browser.items.length - 1)
     } else if (this.page === 'tempo') {
-      if (i === 0 && s.clock !== 2) this.setBpm(s.tempo + d * (shift ? 0.1 : 1))
-      if (i === 1) s.clock = clamp(s.clock + d, 0, 2)
+      if (i === 0 && !externalClock(s.clock)) this.setBpm(s.tempo + d * (shift ? 0.1 : 1))
+      if (i === 1) this.setClock(turnClock(s.clock, d, shift))
       if (i === 2) {
         const speed = clamp(t.speed + d * 0.01, 0.25, 3)
-        if (s.clock === 1) this.setBpm((s.tempo * speed) / t.speed)
-        engine.setTape({ speed })
+        this.setTapeSpeed(speed)
       }
       if (i === 3) s.metronome = clamp99(s.metronome + d * 3)
     } else if (this.page === 'tape') {
@@ -1023,8 +1110,7 @@ class Machine {
         )
       if (i === 2) {
         const speed = clamp(t.speed * (shift ? 2 ** (d / 12) : 1) + (!shift ? d * 0.01 : 0), 0.25, 3)
-        if (s.clock === 1) this.setBpm((s.tempo * speed) / t.speed)
-        engine.setTape({ speed })
+        this.setTapeSpeed(speed)
       }
       if (i === 3) engine.setTape({ level: clamp99(t.level + d * (shift ? 0.2 : 1)) })
     } else if (this.page === 'mixer') {
@@ -1229,7 +1315,7 @@ class Machine {
   }
   private triggerSeq(when: number) {
     const s = this.seq,
-      tick = seqTick(s, this.tickNo++, this.lastNotes)
+      tick = seqTick(s, this.tickNo++, sequenceKeys(s.name, this.page, this.lastNotes))
     const beat = 60 / this.tempo
     this.displayTicks.push({
       step: tick.index,

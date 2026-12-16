@@ -1,5 +1,5 @@
 import { recordAlbum, playAlbum, stopAlbum } from './audio/album'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react'
 import {
   AudioLines,
   BookOpen,
@@ -164,6 +164,22 @@ function Overlays() {
     </>
   )
 }
+function SyncStatus() {
+  const active = useSyncExternalStore(machine.subscribe, () => machine.splitOutput)
+  if (!active) return null
+  return (
+    <div
+      className="row wrap"
+      role="status"
+      style={{ padding: 10, justifyContent: 'center', background: '#fff1db' }}
+    >
+      <b>PO sync output · clock left, music right</b>
+      <button className="chip" onClick={() => machine.setSplitOutput(false)}>
+        Restore stereo output
+      </button>
+    </div>
+  )
+}
 export function App() {
   const page = useUI((s) => s.page)
   const reduced = useBook((s) => s.preferences.reduceMotion)
@@ -178,6 +194,7 @@ export function App() {
     window.addEventListener('stop-players', stop)
     const hide = () => {
       if (document.hidden) {
+        if (machine.splitOutput) machine.setSplitOutput(false)
         recentKeys.clear()
         if (useDevices.getState().radio) closeTapeInput()
       }
@@ -240,6 +257,7 @@ export function App() {
   return (
     <>
       <Header />
+      <SyncStatus />
       <ReturnCard />
       <Suspense
         fallback={

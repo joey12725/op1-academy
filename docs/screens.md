@@ -23,6 +23,16 @@ Press the little monitor next to **Ask Astra**. You can do this in a lesson or J
 
 The same sequencer in Synth mode shows two keyboard players. The [original sequencer guide](https://teenage.engineering/guides/op-1/original/sequencers) covers the mode selector, pattern length, swing, Hold and note entry.
 
+## Build the phrase you just heard
+
+Choose **Enter the notes** under a Finger, Pattern or Endless example. Select **Show on instrument** to see the hands. The walkthrough ends by playing the result. Press **Next move** or **Previous move** to freeze on a gesture. **Watch it play** loops just the finished music. The example uses a practice kit. If your own kick is on another key, follow its sound.
+
+- In **Pattern**, start stopped on an empty pattern with Hold off. See how the finger lifts off Shift *before* turning blue to move through the spaces. Shift and blue together erase.
+- In **Finger**, choose two spare patterns first. White sets the length and green sets swing for the selected pattern. Most original patterns already contain notes. Save anything you care about before editing.
+- Try asking *“Show how to enter a C4 and E4 chord in Endless. Make it two steps long, leave one silent step, then play G4.”* Watch the arrow. With the notes held down it lengthens the chord. With only Shift held down it makes the rest.
+
+Follow the example once, then hide it. Can you put the gap somewhere else and get back to the first beat by ear?
+
 ## Get a picture into a question
 
 - **Start with a screen.** Choose any screen or hardware walkthrough. An enlarged example can show one setting, one encoder move or one step in a procedure. **Adjust the example** sets a target for each available encoder. Drag a slider to freeze the result, then restart the loop to see how to get there.

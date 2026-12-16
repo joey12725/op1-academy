@@ -1,3 +1,4 @@
+import { tapeBar } from '../instrument/clock'
 import { recordAlbum, stopAlbum } from '../audio/album'
 import { useState, useEffect } from 'react'
 import {
@@ -171,8 +172,11 @@ function Timeline() {
               aria-label={'Track ' + (i + 1) + ' timeline'}
               onClick={(e) => click(e, i)}
               style={{
-                backgroundSize: (240 / m.tempo / extent) * 100 + '% 100%',
-                backgroundPositionX: (-start / extent) * 100 + '%',
+                backgroundSize: (tapeBar(m.tempo, s.speed) / extent) * 100 + '% 100%',
+                backgroundPositionX:
+                  extent === tapeBar(m.tempo, s.speed)
+                    ? 'left'
+                    : (-start / (extent - tapeBar(m.tempo, s.speed))) * 100 + '%',
               }}
             >
               {s.regions[i].map((r, k) => (
@@ -249,7 +253,7 @@ export function TapeLab() {
     if (s.playing) m.stopTape()
     engine.send({ edit })
   }
-  const bar = 240 / m.tempo
+  const bar = tapeBar(m.tempo, s.speed)
   const loop = (start: number) =>
     engine.setTape({
       loop: true,
@@ -402,11 +406,11 @@ export function TapeLab() {
                     max="3"
                     step=".01"
                     value={s.speed}
-                    onChange={(e) => engine.setTape({ speed: +e.target.value })}
+                    onChange={(e) => m.setTapeSpeed(+e.target.value)}
                   />
                   <b className="mono">{s.speed.toFixed(2)}×</b>
                 </label>
-                <button className="chip" onClick={() => engine.setTape({ speed: 1 })}>
+                <button className="chip" onClick={() => m.setTapeSpeed(1)}>
                   Reset
                 </button>
                 <label className="row small">

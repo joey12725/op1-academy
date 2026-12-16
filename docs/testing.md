@@ -40,6 +40,9 @@ Unit tests cover curriculum consistency, pitch and timing, finger exchanges, ges
 - On the original OP-1, compare a known two-pattern example at 50% and 60% swing. Check the release behavior, key markings and timing of the indicators. Note the OS build and starting page when documenting a difference.
 - Verify that an incoming example with unsupported controls or bad step data cannot execute code, access a device, modify the learner’s sequencer or erase a take. Example audio goes to the listening bus. Stop it before recording from an external microphone.
 
+- Enter a three-step Endless example with a chord, a tie and a rest. Move backwards from the completed phrase. Check that the arrow tap changes the held chord and that there is no note attack under the rest. Use a Pattern with gaps to check that Shift is released before blue turns.
+- In Tempo, compare Free, Beat Match, Sync, PO and 1/16. Check that browsing clocks alone keeps stereo audio. Test split sync only on a suitable external input. Verify that returning to stereo removes the pulse.
+
 ## Known differences
 
 - The simulator models the original OP-1 and its major modes. It does not execute firmware. DSP, envelope and filter curves, screen art, patch presets, radio, motion inputs and advanced sequencer behaviors are interpretations. Accessory, boot, storage and service functions are outside the virtual instrument.

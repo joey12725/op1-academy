@@ -52,7 +52,7 @@ export function screenName(input) {
 }
 
 /** @typedef {{screen:string, voice?:'synth'|'drum', mode?:string, shift?:boolean,
- * hold?:boolean, turn?:string, from?:number, values?:[number,number,number,number],
+ * hold?:boolean, enter?:boolean, turn?:string, from?:number, values?:[number,number,number,number],
  * bpm?:number, swing?:number, length?:number, track?:number, key?:number,
  * hits?:{step:number,note:number}[], recipe?:string, step?:number,
  * ink?:[number,number,0|1][],grid?:boolean,rate?:number, rhythm?:number, rotation?:number, start?:number, lengths?:number[],
@@ -85,6 +85,8 @@ export function readVisual(value, recipes = []) {
   }
   if (screenGroups.Effects.includes(value.effect)) v.effect = value.effect
   if (encoderColors.includes(value.turn)) v.turn = value.turn
+  if (['Pattern', 'Endless', 'Finger'].includes(screen) && typeof value.enter === 'boolean')
+    v.enter = value.enter
   for (const k of ['hold', 'shift', 'skip', 'grid']) if (typeof value[k] === 'boolean') v[k] = value[k]
   if (value.values !== undefined) {
     if (
@@ -96,7 +98,7 @@ export function readVisual(value, recipes = []) {
     v.values = [value.values[0], value.values[1], value.values[2], value.values[3]]
   }
   for (const [key, min, max] of [
-    ['bpm', 35, 220],
+    ['bpm', 35, 260],
     ['swing', 50, 75],
     ['from', 0, 99],
     ['track', 1, 4],

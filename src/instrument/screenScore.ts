@@ -40,7 +40,15 @@ export function screenScore(view: Movie) {
     if (at >= movie.duration - 1e-6) return
     events.push({ at, note, gate, strength, patch })
   }
-  if (m.page === 'seq') {
+  if (movie.entry && movie.run && movie.playAt !== undefined) {
+    for (const step of movie.entry) {
+      if (step.kind === 'keys')
+        for (const note of step.notes) add(step.contact, note, step.lift - step.contact)
+    }
+    const start = movie.playAt
+    for (const note of screenScore({ ...movie.run, request: { ...view.request, enter: false } }))
+      events.push({ ...note, at: start + note.at })
+  } else if (m.page === 'seq') {
     const seq = m.seq
     if (seq.name === 'Finger') {
       for (let i = 0; i < 32; i++) {

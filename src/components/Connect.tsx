@@ -259,7 +259,7 @@ function MidiSetup() {
                 Virtual Tape clock
                 <select
                   value={p.clock}
-                  onChange={(e) => b.configure({ clock: e.target.value as typeof p.clock })}
+                  onChange={(e) => machine.setMidiClock(e.target.value as typeof p.clock)}
                 >
                   <option value="off">Independent clocks</option>
                   <option value="out">Send MIDI clock and transport</option>

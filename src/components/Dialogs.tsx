@@ -7,6 +7,7 @@ import { Settings } from './Settings'
 import { ReturnPractice } from '../studio/ReturnPractice'
 import { DialogBox } from './Controls'
 import { navigate, panel, showRecipe, useUI, type Dialog } from '../lib/ui'
+import { clockLabels, externalClock, pulseCount } from '../instrument/clock'
 import { useMachine } from '../instrument/machine'
 import { drawDisplay } from '../instrument/display'
 import { exampleScreen } from '../instrument/exampleScreen'
@@ -93,6 +94,41 @@ function Screen() {
         <ShiftControl />
       </div>
       <Encoders />
+      {m.page === 'tempo' && !m.browser && (
+        <div className="stack">
+          <label className="field">
+            Tempo link
+            <select value={m.settings.clock} onChange={(e) => m.setClock(+e.target.value)}>
+              {clockLabels.map((label, i) => (
+                <option key={label} value={i}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="micro">
+            {externalClock(m.settings.clock)
+              ? 'Follow clock from Connect → MIDI. Nudge with the arrows, one MIDI clock at a time.'
+              : m.settings.clock
+                ? 'Tape speed and tempo move together. Change the speed with white.'
+                : 'Tempo and Tape speed move independently.'}{' '}
+            Green changes the link. Shift + green switches PO timing.
+          </p>
+          {pulseCount(m.settings.clock) > 0 && (
+            <section className="stack aside-note">
+              <b>External cable · {pulseCount(m.settings.clock)} pulses per beat</b>
+              <p className="small">
+                For a Pocket Operator or compatible sync input. Connect a stereo cable to the device and
+                lower the volume first. Keep headphones disconnected while split output is active. The left
+                channel carries clock pulses and the right carries mono music.
+              </p>
+              <button className="btn small ink" onClick={() => m.setSplitOutput(!m.splitOutput)}>
+                {m.splitOutput ? 'Restore stereo output' : 'Enable split output for this session'}
+              </button>
+            </section>
+          )}
+        </div>
+      )}
       {m.browser && (
         <button className="btn small ink" onClick={() => m.confirmMenu()}>
           Choose {m.browser.items[m.browser.index]}

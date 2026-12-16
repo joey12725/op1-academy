@@ -15,6 +15,7 @@ import {
 import { playScreen, type ScreenPlayback } from '../audio/screenPlayer'
 import { engine } from '../audio/engine'
 import { capture } from '../audio/record'
+import { entryAt, previewTime } from '../instrument/entryMovie'
 import { canHear } from '../instrument/screenScore'
 import { notify } from '../lib/ui'
 import { quietForMusic } from '../lib/teacher'
@@ -23,6 +24,7 @@ import { screenMovie, validVisual, type ScreenSpec, type Movie } from '../instru
 import { screenGroups, encoderColors, playChoices } from '../instrument/displayProtocol.mjs'
 import { recipes, type RecipeId } from '../course/recipes'
 import { getBook } from '../lib/progress'
+import { clockLabels } from '../instrument/clock'
 import { screenSettings } from '../instrument/screenSettings'
 import { machine, screenDials } from '../instrument/machine'
 import { clamp, mod } from '../lib/music'
@@ -223,6 +225,12 @@ function Player({
     head.fraction = clamp(fraction, 0, 0.99999)
     redraw.current()
   }
+  const seekMove = (d: number) => {
+    if (!movie.entry) return
+    const idx = entryAt(movie.entry, head.fraction * movie.duration)
+    const dest = mod(idx + d + 1, movie.entry.length + 1) - 1
+    jump((dest === -1 ? movie.playAt! : previewTime(movie.entry[dest])) / movie.duration)
+  }
   return (
     <div className={'screen-player' + (large ? ' expanded' : '')}>
       <div className="display-heading">
@@ -303,7 +311,32 @@ function Player({
       <div className="screen-status" aria-live="off">
         <span ref={cue} />
       </div>
-      {large && (
+      {large && movie.entry && (
+        <div className="screen-jog">
+          <button className="chip" onClick={() => seekMove(-1)}>
+            <ChevronLeft />
+            Previous move
+          </button>
+          <button
+            className="chip"
+            onClick={() => {
+              jump(movie.playAt! / movie.duration, true)
+              if (playback.current) {
+                playback.current.stop()
+                playback.current = playScreen(movie, speed, head.fraction)
+              }
+              change(true)
+            }}
+          >
+            Play result
+          </button>
+          <button className="chip" onClick={() => seekMove(1)}>
+            Next move
+            <ChevronRight />
+          </button>
+        </div>
+      )}
+      {large && !movie.entry && (
         <div className="screen-jog">
           <button className="chip" onClick={() => jump(mod(head.fraction - 0.1 / movie.duration, 1))}>
             <ChevronLeft />
@@ -369,6 +402,36 @@ function Choices({
           </select>
         </label>
       )}
+      {['Finger', 'Pattern', 'Endless'].includes(spec.screen) && !spec.recipe && (
+        <div className="row wrap" role="group" aria-label="Sequencer demonstration">
+          <button
+            className="chip"
+            aria-pressed={!spec.enter}
+            onClick={() => choose({ ...spec, enter: false })}
+          >
+            Watch it play
+          </button>
+          <button
+            className="chip"
+            aria-pressed={!!spec.enter}
+            onClick={() => choose({ ...spec, enter: true })}
+          >
+            Enter the notes
+          </button>
+        </div>
+      )}
+      {spec.screen === 'Tempo' && (
+        <label>
+          Tempo link
+          <select value={spec.clock ?? 1} onChange={(e) => choose({ ...spec, clock: +e.target.value })}>
+            {clockLabels.map((id, i) => (
+              <option key={id} value={i}>
+                {id}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {isSequence && !spec.recipe && (
         <div className="row wrap">
           {(['drum', 'synth'] as const).map((voice) => (
@@ -376,7 +439,14 @@ function Choices({
               key={voice}
               className="chip"
               aria-pressed={type === voice}
-              onClick={() => choose({ ...spec, voice, hits: voice === type ? spec.hits : undefined })}
+              onClick={() =>
+                choose({
+                  ...spec,
+                  voice,
+                  hits: voice === type ? spec.hits : undefined,
+                  second: voice === type ? spec.second : undefined,
+                })
+              }
             >
               {voice === 'drum' ? 'Drum' : 'Synth'}
             </button>
