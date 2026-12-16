@@ -595,6 +595,12 @@ test('@portable one chat walkthrough keeps the selected step in 3D and in the ne
   expect(sent[0].context.screenWalkthrough.settings).toHaveLength(3)
   const last = p.locator('.inline-screen').last()
   await expect(last.locator('.walk-nav')).toContainText('Step 1 of 2')
+  // Simulate a busy renderer reporting just two distinct frame times per
+  // second. A walkthrough must still advance at the selected musical speed.
+  await p.evaluate(() => {
+    const request = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (draw) => request((t) => draw(Math.floor(t / 500) * 500))
+  })
   await last.getByRole('button', { name: 'Play steps' }).click()
   await expect(last.locator('.walk-nav')).toContainText('Step 2 of 2', { timeout: 12000 })
   await last.getByRole('button', { name: 'Pause screen loop' }).click()

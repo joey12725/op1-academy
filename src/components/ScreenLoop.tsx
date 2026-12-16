@@ -211,12 +211,15 @@ function Player({
     const loop = (now: number) => {
       if (!last || now - last >= 1000 / (large ? 45 : 30) - 1) {
         const before = head.fraction
-        const dt = last ? Math.min(100, now - last) : 0
-        head.fraction =
-          playback.current?.position() ?? mod(head.fraction + (dt * 0.001 * head.speed) / movie.duration, 1)
+        // A frame samples the musical clock. Dropping frames must not slow
+        // the phrase down. sync() resets last when the screen goes offstage.
+        const dt = last ? Math.max(0, now - last) : 0
+        const next = playback.current?.position() ?? before + (dt * 0.001 * head.speed) / movie.duration
+        const wrapped = next >= 1 || next < before
+        head.fraction = next >= 1 ? mod(next, 1) : next
         last = now
         const path = navigation.current
-        if (path?.through && before > head.fraction && ++plays.current * movie.duration >= 2.5) {
+        if (path?.through && wrapped && ++plays.current * movie.duration >= 2.5) {
           if (path.at + 1 < path.steps.length) path.move(path.at + 1, true)
           else path.stop()
           plays.current = 0
