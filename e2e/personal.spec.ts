@@ -1331,3 +1331,47 @@ test('hear both versions of a return over the same band, then try the gap on an 
     .toBe('gap')
   expect(calls).toHaveLength(0)
 })
+test('@portable find a played phrase inside a score by ear without changing the lesson until chosen', async ({
+  ready: p,
+}) => {
+  const calls = await teacher(p)
+  const d = sheet(p)
+  await ask(p, 'Teach me a melody lesson from this jam https://youtu.be/abc12345678?t=36')
+  const line = soloLine([67, 63, 60, 60, 65, 67, 70, 65])
+  await d
+    .getByLabel('Video or audio file')
+    .setInputFiles({
+      name: 'lead.wav',
+      mimeType: 'audio/wav',
+      buffer: Buffer.from(await wave([line], 24000).arrayBuffer()),
+    })
+  await expect(d).toContainText('Possible solo line')
+  await click(p, 'Keep excerpt & use MIDI for notes')
+  await d
+    .getByLabel('MIDI or score file')
+    .setInputFiles({
+      name: 'Sidewalk.mid',
+      mimeType: 'audio/midi',
+      buffer: Buffer.from(ensembleFile(true, true)),
+    })
+  const finder = d.getByLabel('Find the excerpt in this score')
+  await expect(finder).toContainText('Similar melody')
+  await expect(finder).toContainText('bars 3–4')
+  await expect(d.getByLabel('Start bar')).toHaveValue('1')
+  await click(p, 'Hear excerpt then score')
+  await expect(choose(p, 'Stop comparison')).toBeVisible()
+  await click(p, 'Stop comparison')
+  await finder.getByRole('button', { name: 'Bar 5', exact: true }).click()
+  await expect(d.getByLabel('Start bar')).toHaveValue('1')
+  await p.setViewportSize({ width: 390, height: 840 })
+  await noOverflow(p, 'excerpt suggestions')
+  await click(p, 'Use bars 5–6')
+  await expect(d.getByLabel('Start bar')).toHaveValue('5')
+  expect(calls).toEqual([])
+  await click(p, 'Create & save with Astra')
+  await expect(d).toContainText('MIDI arrangement · Heard audio')
+  expect(calls).toHaveLength(1)
+  expect(calls[0].source).toMatchObject({ bar: 5, bars: 2 })
+  expect(calls[0]).not.toHaveProperty('observations')
+  expect(JSON.stringify(calls[0])).not.toMatch(/"shift":|"basis":"line"|abc12345678|companions/)
+})

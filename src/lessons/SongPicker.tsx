@@ -3,6 +3,7 @@ import { ChevronRight, ExternalLink, FileMusic, Search } from 'lucide-react'
 import { api } from '../lib/teacher'
 import { clamp, timeText } from '../lib/music'
 import { bandOptions, savedSong, recoverAddress, type OriginalParts } from './band'
+import { FindPassage } from './FindPassage'
 import { ChooseBand } from './SongParts'
 import { firstBar, arrangePart, type PartSettings } from './passage'
 import {
@@ -71,6 +72,7 @@ export function distribution(song: MidiSong, index: number) {
   return bins
 }
 function PartPicker({
+  excerpt,
   choice,
   role,
   setRole,
@@ -79,6 +81,7 @@ function PartPicker({
   bar,
 }: {
   choice: Selected
+  excerpt?: Blob
   role: PartRole
   setRole: (role: PartRole) => void
   onChange: Update
@@ -186,6 +189,18 @@ function PartPicker({
           Change file
         </button>
       </div>
+      {excerpt && !saved && (
+        <FindPassage
+          song={song}
+          clip={excerpt}
+          pick={pick}
+          choose={(next) => {
+            player.stop()
+            if (next.track !== pick.track) select(undefined)
+            set(next)
+          }}
+        />
+      )}
       <div className="my-fields">
         <label>
           Instrument part
@@ -371,12 +386,14 @@ export async function arrangement(m: Match, signal: AbortSignal) {
   return loadScore(m.id, m.catalog === 'score', signal)
 }
 export function SongPicker({
+  excerpt,
   seed,
   role,
   setRole,
   onChange,
 }: {
   seed: RequestSeed
+  excerpt?: Blob
   role: PartRole
   setRole: (r: PartRole) => void
   onChange: Update
@@ -506,6 +523,7 @@ export function SongPicker({
   if (selected)
     return (
       <PartPicker
+        excerpt={excerpt}
         role={role}
         choice={selected}
         setRole={setRole}

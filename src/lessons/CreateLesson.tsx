@@ -288,6 +288,7 @@ export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?:
         )}
         {tab === 'song' && (
           <SongPicker
+            excerpt={reference?.preview}
             seed={origin}
             role={role}
             setRole={(r) => {
