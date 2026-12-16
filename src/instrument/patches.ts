@@ -52,15 +52,15 @@ export type Slice = {
   mode: number
 }
 export const knobNames: Record<Engine | Fx | Lfo, string[]> = {
-  FM: ['Amount', 'Ratio', 'Topology', 'Detune'],
+  FM: ['FM amount', 'Frequency', 'Topology', 'Detune'],
   Cluster: ['Waves', 'Wave envelope', 'Spread', 'Unitor'],
-  'Dr Wave': ['Wave length', 'Filter', 'Phase', 'Chorus'],
-  Digital: ['Wave', 'Octave', 'Ring mod', 'Digitalness'],
-  String: ['Tension', 'Impulse', 'Decay', 'Detune'],
+  'Dr Wave': ['Wave type / length', 'Filter', 'Phase', 'Chorus'],
+  Digital: ['Wave shaper', 'Octave', 'Detune / ring mod', 'Digitalness'],
+  String: ['Tension', 'Impulse decay', 'Detune', 'Impulse type'],
   Pulse: ['Filter', 'Amplitude', 'Second pulse', 'Modulation'],
   Phase: ['Phase shift', 'Distortion', 'Filter', 'Tilt'],
   'D-Synth': ['Crossfade', 'Waveform', 'Envelope', 'Cross mod'],
-  Voltage: ['Ampere', 'Induction', 'Phase filter', 'Detune'],
+  Voltage: ['Ampere mod', 'Induction shaper', 'Phase filter', 'Voltage detune'],
   DNA: ['Filter', 'Wave number', 'Modifier', 'Noise'],
   Sampler: ['Start', 'Loop in', 'Loop out', 'End'],
   Drum: ['Pitch', 'In point', 'Out point', 'Play mode'],
@@ -134,7 +134,7 @@ export function newPatch(
 export const patches: Record<Voice, Patch[]> = {
   synth: [
     newPatch('FM', 'Glass keys', [22, 18, 12, 5], [1, 45, 29, 31], 'Spring', true),
-    newPatch('String', 'Plucked wire', [49, 58, 60, 10], [0, 51, 48, 21], 'Delay', true),
+    newPatch('String', 'Plucked wire', [49, 60, 10, 45], [0, 51, 48, 21], 'Delay', true),
     newPatch('Cluster', 'Blue hour', [65, 50, 34, 10], [32, 36, 68, 55], 'Grid', true),
     newPatch('Pulse', 'Pocket bass', [28, 78, 48, 12], [1, 23, 47, 16], 'Punch', true),
     newPatch('Dr Wave', 'Pixel pop', [19, 62, 31, 21], [2, 20, 59, 15]),
@@ -147,7 +147,7 @@ export const patches: Record<Voice, Patch[]> = {
     newPatch('FM', 'Mallet', [39, 37, 56, 14], [0, 26, 3, 27], 'Delay', true),
     newPatch('Cluster', 'Octave cloud', [82, 25, 66, 70], [52, 52, 78, 75], 'Spring', true),
     newPatch('Pulse', 'Reed', [57, 36, 12, 18], [13, 21, 72, 38], 'Nitro', true),
-    newPatch('String', 'Felt', [36, 26, 42, 31], [0, 47, 48, 27]),
+    newPatch('String', 'Felt', [36, 42, 31, 19], [0, 47, 48, 27]),
     newPatch('FM', 'Sub', [8, 0, 0, 0], [2, 20, 78, 20]),
   ],
   drum: ['Studio kit', 'D-Box', 'Attic', 'Breaks', 'Soft room', 'Galactic', 'Click kit', 'Low end'].map(

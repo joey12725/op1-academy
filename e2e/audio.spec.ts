@@ -20,6 +20,15 @@ test('render every voice, drum pad, modulation and effect in Chromium', async ({
   const result = await page.evaluate(() =>
     (window as unknown as { probe: { renderProbes: typeof renderProbes } }).probe.renderProbes(),
   )
+  const k = result.timbre
+  expect(k.sweeps).toHaveLength(44)
+  for (const s of k.sweeps) expect(s.change, s.name + ' dial ' + (s.index + 1)).toBeGreaterThan(0.0005)
+  expect(k.pitch).toBeGreaterThan(8 * Math.max(k.flat, k.sharp))
+  expect(k.lowSplit).toBeGreaterThan(0.025)
+  expect(k.highSplit).toBeGreaterThan(0.025)
+  expect(k.tail).toBeGreaterThan(0.03)
+  expect(k.short).toBeLessThan(0.002)
+  expect(k.change).toBeGreaterThan(0.03)
   expect(result.sync.edges).toBe(4)
   for (const [i, x] of [0, 0.15, 0.1, 0.2].entries()) expect(result.sync.channels[i]).toBeCloseTo(x, 4)
   for (const v of result.voices) {

@@ -2,6 +2,12 @@
 
 This guide is for the mini-USB OP-1 with an orange encoder. Use the [original manual](https://teenage.engineering/guides/op-1/original) for physical controls. Some songs in the video library use the Field. Their musical ideas carry over, and their key combinations may differ.
 
+## Match your sound to the picture
+
+Hold a note while you turn one knob. For **String**, blue sets tension, green sets how long the impulse lasts, white spreads the tuning, and orange changes the kind of impulse. Listen to the attack before you judge the tail. In **Digital**, turn white slowly through detuning into ring modulation and listen for new pitches.
+
+For **FM** the [current original OP-1 reference](https://teenage.engineering/guides/op-1/original/reference) gives blue for amount, green for frequency, white for topology and orange for detune. That’s the layout Academy uses. The [older 1.2 manual, page 42](https://teenage.engineering/_img/54b7f9bf8681400300255cab_original.pdf#page=42) swaps blue and white. If you see a different layout, check which dial changes the operator diagram on your unit. Academy’s engines are independent approximations. Compare the direction of the change by ear.
+
 ## First connection
 
 1. Start Academy and open [127.0.0.1:4317](http://127.0.0.1:4317/) in desktop Chrome or Edge. Plug the OP-1 directly into the computer with a mini-USB **data** cable. Connect headphones and start with the volume low.
@@ -65,15 +71,16 @@ For an external sync cable, open the enlarged display and select **Tempo**. Choo
 
 ## Three different backups
 
-| Material | How to protect it |
-| --- | --- |
-| Physical OP-1 | Stop playback. Use Shift + Album/COM, then T3 for Disk. Copy all folders to a dated backup on your computer. Eject the disk before returning to T1. Practice Lift and Drop on a copy. There is no general hardware undo. |
-| Virtual Tape | Use **Jam → Tape → Files & backup** for the local backup slot. Export individual tracks or a rendered performance to keep outside the browser. A simulator undo cannot recover a physical edit. |
+| Material           | How to protect it                                                                                                                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Physical OP-1      | Stop playback. Use Shift + Album/COM, then T3 for Disk. Copy all folders to a dated backup on your computer. Eject the disk before returning to T1. Practice Lift and Drop on a copy. There is no general hardware undo.    |
+| Virtual Tape       | Use **Jam → Tape → Files & backup** for the local backup slot. Export individual tracks or a rendered performance to keep outside the browser. A simulator undo cannot recover a physical edit.                             |
 | Academy recordings | In **My takes**, clear any filters and choose **Back up or restore**. Save the ZIP outside the browser. It includes the matching audio, note events, progress and piece plans. Export Tape and sampler material separately. |
 
 Browser storage belongs to a particular profile and address. Clearing site data, switching ports, using private browsing or running out of space can make work unavailable. A recording in the preview is still unsaved. The camera video is temporary.
 
 AIFF export is experimental. Audition any file on your computer first. Keep your original files and use an unused destination when testing a transfer on hardware. Academy never mounts or writes to your OP-1's disk.
+
 ## Make a kit from the radio
 
 Try **Jam → Sample → Record from → Practice radio**. Tune with the green encoder or press it to seek the next station. Arm the sampler, hold a key through one interesting sound, then release. Take one dry attack, a tiny piece of background noise and a pitched tail. Play them as kick, hat and hook.

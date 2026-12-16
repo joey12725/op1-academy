@@ -15,7 +15,7 @@ export const engineTips: Record<Engine, string> = {
   Digital:
     'Pick two notes a fifth apart. Move orange, then play the same pair. Listen for the new rough edge.',
   String:
-    'Play four short notes. Lengthen the tail with white until the last note runs into the next one. Back it off a little.',
+    'Play four short notes. Lengthen the ringing tail with green. Then hold one note and raise white until you hear two strings beating against each other.',
   Pulse:
     'Turn blue down as you hold a low note. Hear the bright edge disappear. Bring it back on the first beat.',
   Phase:

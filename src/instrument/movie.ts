@@ -690,6 +690,7 @@ function parameterScene(v: ScreenSpec, m: State): Movie {
     sample(seconds) {
       const progress = smooth((seconds / duration - 0.09) / 0.51)
       const value = Math.round(from + (goal - from) * progress)
+      m.activeDial = dial
       for (let j = 0; j < 4; j++) target[j] = j === dial ? value : values[j]
       if (name === 'Drum') {
         m.slice.start = clamp(target[1] / 100, 0, 0.98)

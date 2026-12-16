@@ -1,3 +1,4 @@
+import { impulseShape, stringKnobs } from '../audio/string'
 import type { DisplayState } from './machine'
 import { clamp, keyIndex, mod, noteName } from '../lib/music'
 import {
@@ -357,7 +358,7 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
       for (const [i, [x, y]] of nodes.entries()) {
         const w = 26 + Math.sin(phase + i) * 1.15,
           h = 16
-        const k = i === Math.floor(d * 3.99) ? led[i] : '#08334f'
+        const k = i === (m.activeDial ?? 1) ? led[i] : '#08334f'
         plot(
           c,
           [
@@ -368,8 +369,6 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
             [x, y + 2 * h],
             [x - w, y + h],
             [x - w, y - h],
-            [x, y],
-            [x + w, y - h],
           ],
           k,
         )
@@ -463,26 +462,39 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
       break
     }
     case 'Dr Wave': {
+      // Paired strokes, with their discontinuity at the centre.
       for (let j = 0; j < 15; j++) {
         const x = 23 + j * 18.8,
-          y = 80 + e * 8 * Math.cos(phase + j * 0.5),
-          dx = 9 + 12 * b
-        const offset = 3 + d * 4
+          y = 80 + e * 9 * Math.cos(phase + j * 0.5)
+        const length = 16 + 21 * a,
+          slope = 7 + 11 * b
+        const bend = 8 * Math.sin(phase + j * 0.42 + d * 5) * e
+        const gap = 2 + d * 7
         plot(
           c,
           [
-            [x + dx, y - 14 - 25 * a],
-            [x, y - offset],
-            [x - 11 + 8 * Math.cos(phase + j * 0.4), y + offset],
-            [x - 17, y + 25 + 3 * b],
+            [x + slope, y - length - 5],
+            [x + 3 + bend, y - 4],
+            [x + 7 + bend, y - 4],
+            [x - gap, y + 3],
           ],
           red,
-          1.65,
+          1.55,
+        )
+        plot(
+          c,
+          [
+            [x + gap * 0.5 + bend, y + gap],
+            [x - 9 - bend, y + length + 8],
+          ],
+          red,
+          1.55,
         )
       }
       break
     }
     case 'String': {
+      const k = stringKnobs(p.params)
       const ramp = [
         '#687eff',
         '#327aff',
@@ -523,12 +535,12 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
       for (let j = 0; j < 15; j++) {
         const x = 72 + j * 8
         if (j === 0 || j === 14) c.setLineDash([3, 3])
-        const points = Array.from({ length: 30 }, (_, k): Vertex => {
-          const t = k / 29,
-            amp = (1 - t) * t * (10 + 30 * d)
+        const points = Array.from({ length: 30 }, (_, index): Vertex => {
+          const t = index / 29,
+            amp = (1 - t) * t * (10 + 27 * k.tension)
           return [
-            x + Math.pow(t, 0.6 + a * 1.65) * 81 + Math.sin(phase + 9 * t + j * e) * amp,
-            15 + t * (113 - j * 2.85) + amp * b * Math.sin(17 * t + j),
+            x + Math.pow(t, 0.6 + k.tension * 1.65) * 81 + Math.sin(phase + 9 * t + j * k.detune) * amp,
+            15 + t * (113 - j * 2.85) + amp * k.decay * Math.sin(17 * t + j),
           ]
         })
         plot(c, points, ramp[j], 1.9)
@@ -543,20 +555,25 @@ export function drawSynth(c: Pen, m: DisplayState, time: number, energy: number)
             [44, 15 + i * 4.6],
             [62, 15 + i * 4.6 - i * 0.2],
           ],
-          i > (1 - a) * 21 ? green : line,
+          i >= (1 - k.decay) * 21 ? green : line,
           1.25,
         )
-      for (const [j, v] of [d, e].entries()) dot(c, 192 + j * 33 + v * 21, 133 - j * 9, 3, white)
-      for (let j = 0; j < 8; j++)
+      for (const side of [-1, 1]) {
+        const offset = side * (10 + 33 * k.detune)
+        dot(c, 218 + offset, 126 - offset * 0.24, 3, white)
+      }
+      for (let j = 0; j < 8; j++) {
+        const y = 142 - impulseShape(j * 0.32, k.type) * 4
         plot(
           c,
           [
-            [16 + j * 10, 142 + 3 * Math.sin(j)],
-            [25 + j * 10, 142 + 3 * Math.sin(j)],
+            [16 + j * 10, y],
+            [25 + j * 10, y],
           ],
           grey,
           1.6,
         )
+      }
       text(c, p.params[3], 300, 28, 26, white, 'right', 48)
       break
     }

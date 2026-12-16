@@ -1,4 +1,5 @@
 import { modulateVoice, modulationState } from './modulation'
+import { ringString, stringKnobs } from './string'
 import { clamp, keyIndex, midiToHz } from '../lib/music'
 import { boxVoice, type Patch } from '../instrument/patches'
 
@@ -35,19 +36,6 @@ function noise(c: Ctx) {
     buffers.set(c, n)
   }
   return buffers.get(c)!
-}
-function pluck(c: Ctx, hz: number, decay: number, brightness: number, impulse: number) {
-  const n = Math.max(3, Math.round(c.sampleRate / hz))
-  const buffer = c.createBuffer(1, c.sampleRate * 3, c.sampleRate)
-  const d = buffer.getChannelData(0)
-  let prev = 0
-  for (let i = 0; i < n; i++) {
-    const s = (Math.random() * 2 - 1) * impulse + Math.sin((2 * Math.PI * i) / n) * (1 - impulse)
-    prev = d[i] = prev * (0.72 - brightness * 0.65) + s * (0.28 + brightness * 0.65)
-  }
-  const loss = Math.exp((-4.7 * n) / (c.sampleRate * (0.28 + decay * 2.9)))
-  for (let i = n; i < d.length; i++) d[i] = (d[i - n] * 0.51 + d[i - n + 1] * 0.49) * loss
-  return { buffer, n }
 }
 function pulse(c: Ctx, width: number) {
   const real = new Float32Array(65),
@@ -319,9 +307,20 @@ export function sound(
         break
       }
       case 'String': {
-        const pl = pluck(c, hz, d, b, a)
-        buffer(pl.buffer, 1.6, (hz * pl.n) / c.sampleRate)
-        if (e > 0.01) buffer(pl.buffer, e * 0.65, ((hz * pl.n) / c.sampleRate) * (1 + e * 0.019))
+        const k = stringKnobs(p.params)
+        const pluck = c.createBuffer(1, Math.ceil(c.sampleRate * (k.seconds + 0.12)), c.sampleRate)
+        const period = ringString(pluck.getChannelData(0), c.sampleRate, hz, p.params)
+        const rate = (hz * period) / c.sampleRate
+        // Split detuning evenly so the perceived pitch stays centred.
+        const left = buffer(pluck, 0.66, rate * 2 ** (-k.cents / 2400))
+        const right = buffer(pluck, 0.53, rate * 2 ** (k.cents / 2400))
+        low.frequency.value = Math.min(c.sampleRate * 0.46, hz * k.cutoff)
+        setters.push((v) => {
+          const next = stringKnobs(v.params)
+          ramp(left.playbackRate, rate * 2 ** (-next.cents / 2400))
+          ramp(right.playbackRate, rate * 2 ** (next.cents / 2400))
+          ramp(low.frequency, Math.min(c.sampleRate * 0.46, hz * next.cutoff))
+        })
         break
       }
       case 'Pulse': {
@@ -358,10 +357,16 @@ export function sound(
         }
         const wave = spectrum(a, b, d, e),
           f = hz * (p.engine === 'Digital' ? 2 ** (Math.round(b * 4) - 2) : 1)
-        const o = osc(wave, f, 0.85)
+        // Ring modulation multiplies the carrier by a second waveform.
+        // Ease from a detuned pair into the sidebands across the white dial.
+        const digital = p.engine === 'Digital'
+        const ringDepth = (amount: number) => clamp((amount - 0.46) / 0.16)
+        const ring = digital ? gain(c, bus, 1 - ringDepth(d)) : undefined
+        const o = osc(wave, f, 0.85, ring ?? bus)
+        const double = digital ? osc(wave, f, 0.34 * (1 - ringDepth(d)), bus, 56 * d) : undefined
         const second =
           p.engine === 'Digital'
-            ? osc('sine', f * 2, d * hz * 2, o.o.frequency)
+            ? osc('sine', f * (1.5 + d * 0.5), ringDepth(d), ring!.gain)
             : p.engine === 'Dr Wave'
               ? osc(wave, f, e * 0.52, bus, e * 22)
               : osc('sine', f * 0.5, e * 0.59)
@@ -373,8 +378,15 @@ export function sound(
           if (v.engine === 'Digital') {
             const f = hz * 2 ** (Math.round(b * 4) - 2)
             ramp(o.o.frequency, f)
-            ramp(second.o.frequency, f * 2)
-            ramp(second.g, d * hz * 2)
+            ramp(second.o.frequency, f * (1.5 + d * 0.5))
+            ramp(second.g, ringDepth(d))
+            ramp(ring!.gain, 1 - ringDepth(d))
+            if (double) {
+              double.o.setPeriodicWave(next)
+              ramp(double.o.frequency, f)
+              ramp(double.o.detune, 56 * d)
+              ramp(double.g, 0.34 * (1 - ringDepth(d)))
+            }
           } else if (v.engine === 'Dr Wave') {
             second.o.setPeriodicWave(next)
             ramp(second.g, e * 0.52)

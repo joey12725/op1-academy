@@ -1,13 +1,13 @@
 import { playScreenDeck } from './screenDeck'
 import { hasDeckAudio, screenScore } from '../instrument/screenScore'
-import type { Movie } from '../instrument/movie'
+import { screenMovie, type Movie } from '../instrument/movie'
 import type { Patch } from '../instrument/patches'
 import { engine } from './engine'
 import { sound, gain, type Sound } from './sound'
 import { effect } from './effects'
 import { modulationState } from './modulation'
 import { exampleRate, exampleSignal } from './crate'
-import { mod } from '../lib/music'
+import { mod, keyIndex } from '../lib/music'
 
 export type ScreenPlayback = { stop: () => void; position: () => number }
 
@@ -24,9 +24,14 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
   safe.ratio.value = 8
   safe.connect(engine.listeningBus)
   const bus = gain(c, safe, 0.55)
-  const effects = new Map<Patch, ReturnType<typeof effect>>()
+  const effects = new Map<Patch['effect'], ReturnType<typeof effect>>()
+  // Re-sample the demonstrated control on the audio clock. Give it a
+  // private clock so the lookahead cannot move the player's OLED.
+  const sweep = movie.targets && movie.request ? screenMovie(movie.request) : undefined
   const modulator = modulationState()
-  let active: Sound[] = []
+  modulator.tempo = movie.request?.bpm ?? 88
+  let previousFx = ''
+  let active: { voice: Sound; patch: Patch }[] = []
   let buffer: AudioBuffer | undefined
   if (movie.title === 'Drum' || movie.title === 'Sampler') {
     const signal = exampleSignal()
@@ -53,19 +58,41 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
       lap = Math.floor(elapsed / movie.duration)
       index = 0
     }
-    active = active.filter((voice) => voice.ends > now)
+    active = active.filter((item) => item.voice.ends > now)
+    if (sweep) {
+      const { patch, dbox } = sweep.sample(position() * sweep.duration).state
+      if (patch.fxOn && previousFx !== patch.fx.join()) {
+        const unit = effects.get(patch.effect)
+        if (unit) {
+          unit.change(patch.fx)
+          previousFx = patch.fx.join()
+        }
+      }
+      for (const current of active) {
+        if (current.voice.at > now) continue
+        // Keep each voice's attack and gate. Only move timbre, FX or LFO.
+        const target = current.patch
+        target.params = patch.params
+        target.alt = patch.alt
+        target.mod = patch.mod
+        target.shape = patch.shape
+        target.flipBend = patch.flipBend
+        if (target.engine === 'D-Box' && target.box) target.box[keyIndex(current.voice.note)] = dbox
+        current.voice.update(target)
+      }
+    }
     for (;;) {
       const hit = score[index]
       const when = from + (lap * movie.duration + hit.at - offset) / speed
       if (when > now + 0.105) return
       if (when >= now - 0.032) {
-        const p = hit.patch
-        if (p.fxOn && !effects.has(p)) effects.set(p, effect(c, bus, p.effect, p.fx))
-        if (active.length > 36) active.shift()?.stop(now, true)
+        const p = sweep ? structuredClone(hit.patch) : hit.patch
+        if (p.fxOn && !effects.has(p.effect)) effects.set(p.effect, effect(c, bus, p.effect, p.fx))
+        if (active.length > 36) active.shift()?.voice.stop(now, true)
         const at = Math.max(now, when)
         const voice = sound(
           c,
-          effects.get(p)?.input ?? bus,
+          p.fxOn ? effects.get(p.effect)!.input : bus,
           p,
           hit.note,
           hit.strength,
@@ -76,7 +103,7 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
         )
         if (hit.glide?.length) voice.glide(hit.glide, hit.gate / speed / hit.glide.length)
         voice.stop(at + hit.gate / speed)
-        active.push(voice)
+        active.push({ voice, patch: p })
       }
       index++
       if (index === score.length) {
@@ -90,7 +117,7 @@ export function playScreen(movie: Movie, speed: number, fraction: number): Scree
     ended = true
     clearInterval(timer)
     bus.gain.setTargetAtTime(0, c.currentTime, 0.004)
-    for (const v of active) v.stop(c.currentTime, true)
+    for (const { voice } of active) voice.stop(c.currentTime, true)
     setTimeout(() => {
       effects.forEach((e) => e.dispose())
       bus.disconnect()

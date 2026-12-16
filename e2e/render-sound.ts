@@ -2,6 +2,7 @@ import { effect, sidebandHz } from '../src/audio/effects'
 import { modulationState } from '../src/audio/modulation'
 import { sound } from '../src/audio/sound'
 import {
+  boxVoice,
   effects,
   engines,
   fxDefaults,
@@ -124,10 +125,65 @@ export async function renderProbes() {
   const rack = []
   for (const name of effects) rack.push(await tone(name))
   return {
+    timbre: await sweepProbes(),
     sync: await syncProbe(),
     voices,
     rack,
     upper: await tone('CWO', 99),
     lower: await tone('CWO', 0),
+  }
+}
+/** Compare dry responses with the *same* pseudo-random excitation. A
+ * new noise buffer per render must not look like a working control. */
+async function dry(p: Patch) {
+  const c = new OfflineAudioContext(1, rate, rate)
+  const random = Math.random
+  let seed = 4
+  try {
+    Math.random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+    sound(c, c.destination, p, p.engine === 'D-Box' ? 53 : 60, 0.8, 0).stop(0.93)
+  } finally {
+    Math.random = random
+  }
+  return (await c.startRendering()).getChannelData(0)
+}
+const power = (d: Float32Array) => Math.sqrt(d.reduce((a, b) => a + b * b, 0) / d.length)
+async function sweepProbes() {
+  const sweeps = []
+  for (const name of [...engines, 'D-Box' as const]) {
+    if (name === 'Sampler') continue
+    const patch = () =>
+      name === 'D-Box'
+        ? newPatch(name, 'Kick', undefined, [98, 98, 98, 9])
+        : patchFor('synth', engines.indexOf(name))
+    for (let i = 0; i < 4; i++) {
+      const render = async (value: number) => {
+        const p = patch()
+        const controls = name === 'D-Box' ? boxVoice(p, 0).main : p.params
+        controls[i] = value
+        return dry(p)
+      }
+      const left = await render(0),
+        right = await render(99)
+      sweeps.push({ name, index: i, change: power(left.map((sample, n) => sample - right[n])) })
+    }
+  }
+  const wire = async (green: number, white: number, orange: number) =>
+    dry(newPatch('String', 'Test', [60, green, white, orange], [0, 10, 99, 24]))
+  const full = await wire(85, 0, 0),
+    short = await wire(0, 0, 0)
+  const cents = await wire(85, 99, 0),
+    edgy = await wire(85, 0, 65)
+  const c4 = 261.625565
+  return {
+    sweeps,
+    pitch: bin(full, c4),
+    flat: bin(full, c4 - 10),
+    sharp: bin(full, c4 + 10),
+    lowSplit: bin(cents, c4 * 2 ** (-12 / 1200)),
+    highSplit: bin(cents, c4 * 2 ** (12 / 1200)),
+    short: power(short.slice(25000, 33000)),
+    tail: power(full.slice(25000, 33000)),
+    change: power(full.slice(0, 1920).map((v, i) => v - edgy[i])),
   }
 }

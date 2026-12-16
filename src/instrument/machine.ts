@@ -159,6 +159,7 @@ class Machine {
   held = new Set<string>()
   keys = new Map<string, number>()
   pulses = new Map<number, number>()
+  activeDial?: number
   angles = [-0.69, 0.78, 0.89, -0.07, -0.2]
   browser?: BrowserMenu
   message = ''
@@ -1178,6 +1179,7 @@ class Machine {
   turn(i: number, delta: number) {
     const d = Math.round(delta)
     if (!d || i < 0 || i > 4) return
+    if (i < 4) this.activeDial = i
     this.angles[i] += d * 0.118
     this.action(i === 4 ? 'volume' : 'k' + i, d)
     if (this.shift) this.shiftUsed = true
@@ -1560,6 +1562,7 @@ export type DisplayState = Pick<
   | 'tip'
 > & {
   controller?: Controller
+  activeDial?: number
   albumPlaying?: boolean
   albumPosition?: number
   confirmed?: number[]
