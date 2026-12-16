@@ -9,6 +9,7 @@ import { useUI, ui, panel } from '../lib/ui'
 import { useTutor, stopSpeech } from '../lib/teacher'
 import { transport } from '../lib/transport'
 import { engine } from '../audio/engine'
+import { DiskButton } from './Op1Disk'
 import { DialogBox } from './Controls'
 import { TakePreview } from './Takes'
 
@@ -240,6 +241,9 @@ export function AttachDialog({ mode }: { mode: 'record' | 'film' | 'import' }) {
             Open up to six minutes of music and choose the part to share. Try a WAV, MP3 or AIFF from the
             OP-1’s Disk mode.
           </p>
+          <div className="row">
+            <DiskButton disabled={loading} />
+          </div>
           <label className="field">
             <span className="row">
               <FolderOpen />

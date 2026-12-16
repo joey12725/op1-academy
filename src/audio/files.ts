@@ -32,7 +32,7 @@ export function wave(channels: Float32Array[], rate: number) {
   return new Blob([bytes], { type: 'audio/wav' })
 }
 // Original OP-1 DISK exports are often AIFF. Decode the linear PCM directly where the browser cannot.
-export function decodeAIFF(file: ArrayBuffer) {
+export function aiffHeader(file: ArrayBuffer) {
   const v = new DataView(file)
   const tag = (at: number) => String.fromCharCode(...new Uint8Array(file, at, 4))
   if (file.byteLength < 12 || tag(0) !== 'FORM' || !['AIFF', 'AIFC'].includes(tag(8)))
@@ -71,12 +71,33 @@ export function decodeAIFF(file: ArrayBuffer) {
     ![8, 16, 24, 32].includes(bits) ||
     channels < 1 ||
     channels > 8 ||
+    !Number.isFinite(rate) ||
     rate < 8000 ||
     rate > 192000 ||
     (frames * channels * bits) / 8 + offset > soundEnd
   )
     throw new Error('Unsupported AIFF header.')
+  return { frames, channels, bits, rate, offset, little, stride: (bits / 8) * channels }
+}
+
+export type AiffHeader = ReturnType<typeof aiffHeader>
+
+export function decodeAIFF(file: ArrayBuffer) {
+  const info = aiffHeader(file)
+  return { mono: decodeSamples(file, info, info.offset, info.frames), rate: info.rate }
+}
+
+// Decode a complete file or just the frames selected from a six-minute tape track.
+export function decodeSamples(file: ArrayBuffer, info: AiffHeader, offset: number, frames: number) {
+  const { bits, channels, little, stride } = info
+  const v = new DataView(file)
+  if (offset < 0 || frames < 0 || offset + frames * stride > v.byteLength)
+    throw new Error('The audio selection is incomplete.')
   const mono = new Float32Array(frames)
+  if (bits === 16 && channels === 1) {
+    for (let j = 0; j < frames; j++) mono[j] = v.getInt16(offset + 2 * j, little) / 32768
+    return mono
+  }
   for (let j = 0; j < frames; j++)
     for (let k = 0; k < channels; k++) {
       let value = 0
@@ -85,7 +106,7 @@ export function decodeAIFF(file: ArrayBuffer) {
       offset += bits / 8
       mono[j] += (value >= 2 ** (bits - 1) ? value - 2 ** bits : value) / 2 ** (bits - 1) / channels
     }
-  return { mono, rate }
+  return mono
 }
 export async function decode(c: BaseAudioContext, file: Blob) {
   const data = await file.arrayBuffer()

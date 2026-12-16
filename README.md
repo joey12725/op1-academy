@@ -31,6 +31,8 @@ For a searchable personal copy of the [original instrument guide](https://teenag
 - **A question.** In a lesson or Jam, ask the teacher, attach a recording, or demonstrate with recent key presses. Review the material before you send. See [teacher setup and privacy](docs/teacher.md).
 - **A phrase that needs an answer.** Record a take, choose **Trade two bars**, then listen to your own bar and a variation. You get the last two bars. Try it locally or ask Astra for one change.
 
+Have a loop on the original OP-1? In **Jam → Arrange**, choose **Open OP-1 folder**. [Find the good part of a Tape backup](docs/hardware.md#bring-a-loop-from-disk), solo its layers, then try a return with one track missing.
+
 ## See what to press
 
 Open the **monitor** next to **Ask Astra**. Choose **Finger**, select **Fill in** and tap the speaker. Add the second white key while holding the first. Lift the second one to bring the first pattern back.

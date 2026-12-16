@@ -71,6 +71,7 @@ export type TapeMessage = {
   import?: Float32Array
   sampleRate?: number
   bounce?: boolean
+  append?: { track: number; rate: number; mono: Float32Array }[]
 }
 type Clip = { sound?: SoundMemory; track: number; all: boolean; data: Float32Array; offset: number }
 export function bounceProblem(s: TapeState) {
@@ -337,6 +338,56 @@ export class Tape {
   control(m: TapeMessage) {
     const s = this.state
     s.message = ''
+    if (m.append) {
+      // Keep a Disk selection together and leave an actual gap after previous recordings.
+      // Recheck on the audio thread so the UI's cached position can never authorize an overwrite.
+      const parts = m.append
+      const end = Math.max(0, ...s.regions.flat().map((r) => r.end))
+      const at = end === 0 ? 0 : Math.ceil((end + 0.05) * this.rate) / this.rate
+      const length = Math.round((parts[0]?.mono.length * this.rate) / parts[0]?.rate)
+      if (s.playing || s.recording || s.bouncing) {
+        s.message = 'Stop Tape before importing.'
+        return
+      }
+      if (
+        !Number.isFinite(length) ||
+        length < this.rate * 0.01 ||
+        length > this.rate * 60 ||
+        new Set(parts.map((p) => p.track)).size !== parts.length ||
+        parts.some(
+          (p) =>
+            !Number.isInteger(p.track) ||
+            p.track < 0 ||
+            p.track > 3 ||
+            !Number.isFinite(p.rate) ||
+            p.rate <= 0 ||
+            Math.abs(Math.round((p.mono.length * this.rate) / p.rate) - length) > 2,
+        )
+      ) {
+        s.message = 'Choose aligned parts from 0.01 to 60 seconds.'
+        return
+      }
+      if (at + length / this.rate > s.duration) {
+        s.message = 'There is not enough empty space at the end of virtual Tape. Try a shorter selection.'
+        return
+      }
+      this.remember()
+      for (const item of parts) this.paste(item.track, at, item.mono, item.rate)
+      Object.assign(s, {
+        inPoint: at,
+        outPoint: at + length / this.rate,
+        position: at,
+        loop: true,
+        track: parts[0].track,
+        speed: 1,
+        reverse: false,
+        break: false,
+        stutter: false,
+        manual: false,
+      })
+      this.dirty = true
+      return
+    }
     if (m.sound) {
       // Virtual data blocks are silent. They retain the patch locally, never in a rendered WAV or AIFF.
       this.clipboard = [

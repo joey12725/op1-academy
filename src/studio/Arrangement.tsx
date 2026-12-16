@@ -60,6 +60,7 @@ import { transport, useTransport } from '../lib/transport'
 import { stopSpeech, tutor } from '../lib/teacher'
 import { navigate, notify, ui, useUI, panel, showRecipe, rehearseReturn } from '../lib/ui'
 import { Waveform } from '../components/Waveform'
+import { DiskButton } from '../components/Op1Disk'
 import { fileTypes } from '../components/Attach'
 import { Timer } from '../components/Controls'
 import { TakePreview, useSavedTake, MediaPlayer } from '../components/Takes'
@@ -303,7 +304,13 @@ function Monitor({
 }
 let working: Sketch | undefined
 export function Arrangement() {
-  const { arrangeSource: initialId, arrangeMission: initialMission, arrangeLesson, inspiration } = useUI()
+  const {
+    arrangeImport,
+    arrangeSource: initialId,
+    arrangeMission: initialMission,
+    arrangeLesson,
+    inspiration,
+  } = useUI()
   const [requestId] = useState(initialId)
   const [goal] = useState(initialMission)
   const [pendingSource, setPending] = useState(initialMission === 5)
@@ -484,7 +491,10 @@ export function Arrangement() {
   }
   useEffect(() => {
     active.current = true
-    if (requestId) {
+    if (arrangeImport) {
+      commit(blank(arrangeImport), true)
+      ui({ arrangeImport: undefined })
+    } else if (requestId) {
       void load(requestId, true)
       ui({ arrangeSource: undefined })
     } else if (working) commit(working, true)
@@ -511,6 +521,14 @@ export function Arrangement() {
       }
     }
   }, [])
+  useEffect(() => {
+    if (loaded && arrangeImport) {
+      ++loadNumber.current
+      setBusy(false)
+      commit(blank(arrangeImport))
+      ui({ arrangeImport: undefined })
+    }
+  }, [arrangeImport])
   useEffect(() => {
     if (loaded) working = draft
     ui({
@@ -1159,6 +1177,7 @@ export function Arrangement() {
           <FolderOpen />
           Import loop or stems
         </button>
+        <DiskButton disabled={busy} />
         <input
           hidden
           ref={input}

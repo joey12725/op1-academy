@@ -29,6 +29,7 @@ import { useUI, ui, panel, showRecipe, notify, navigate } from '../lib/ui'
 import { stopSpeech, quietForMusic } from '../lib/teacher'
 import { download } from '../lib/storage'
 import { jumpTo } from './state'
+import { DiskButton } from '../components/Op1Disk'
 import { ClipEditor, type DecodedClip } from '../components/Excerpt'
 import { Waveform, type Crop } from '../components/Waveform'
 export async function installSample(
@@ -351,7 +352,11 @@ function SampleEditor({ buf }: { buf: AudioBuffer }) {
 export function Sampler() {
   const m = useMachine(),
     cap = useCapture()
-  const [kind, setKind] = useState(m.kind)
+  const diskSample = useUI((s) => s.diskSample)
+  const [kind, setKind] = useState(diskSample?.kind ?? m.kind)
+  useEffect(() => {
+    if (diskSample?.kind) setKind(diskSample.kind)
+  }, [diskSample])
   const [source, setSource] = useState(() =>
     m.settings.input[0] === 3
       ? 'practice-radio'
@@ -614,6 +619,30 @@ export function Sampler() {
           </select>
         </label>
       </div>
+      {diskSample && (
+        <div className="tool-inset stack">
+          <b>{diskSample.name}</b>
+          <p className="small">
+            Choose Drum or Synth and a destination above. Longer clips open in the trimmer. A full drum
+            patch can restore its slice positions.
+          </p>
+          <div className="row wrap">
+            <button
+              className="btn ink small"
+              disabled={busy || locked}
+              onClick={() => {
+                ui({ diskSample: undefined })
+                void install(diskSample.blob, diskSample.name, false, true)
+              }}
+            >
+              Use in {drum ? 'Drum' : 'Synth'} slot {slot + 1}
+            </button>
+            <button className="chip" onClick={() => ui({ diskSample: undefined })}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       <div className="tool-inset stack">
         {crop ? (
           <>
@@ -788,6 +817,7 @@ export function Sampler() {
                     <FolderOpen />
                     Audio file
                   </button>
+                  <DiskButton disabled={busy} />
                   <input
                     hidden
                     ref={file}

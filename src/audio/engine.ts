@@ -99,6 +99,7 @@ export class Engine {
   private tapeNode?: AudioWorkletNode
   private queue: TapeMessage[] = []
   private pendingMemory: ((clip: TapeMemory | null) => void)[] = []
+  private pendingAppend: ((message: string) => void)[] = []
   private pendingExports: ((r: Reel) => void)[] = []
   private saving?: ReturnType<typeof setTimeout>
   private inputNode?: MediaStreamAudioSourceNode
@@ -210,6 +211,7 @@ export class Engine {
         this.onTape?.(this.tape)
       }
       if (data.reel) this.pendingExports.shift()?.(data.reel)
+      if ('appendResult' in data) this.pendingAppend.shift()?.(data.appendResult)
       if ('clip' in data) this.pendingMemory.shift()?.(data.clip)
       if (data.dirty) {
         clearTimeout(this.saving)
@@ -231,6 +233,16 @@ export class Engine {
       await mediaStore('tape', reel).catch(() =>
         this.onError?.('Tape could not be saved. Export your audio before leaving.'),
       )
+  }
+  async appendTape(parts: NonNullable<TapeMessage['append']>) {
+    this.start()
+    await this.ready
+    if (!this.tapeNode) throw new Error('Virtual Tape needs AudioWorklet in this browser.')
+    const message = await new Promise<string>((resolve) => {
+      this.tapeNode!.port.postMessage({ append: parts })
+      this.pendingAppend.push(resolve)
+    })
+    if (message) throw new Error(message)
   }
   async getTape() {
     this.start()

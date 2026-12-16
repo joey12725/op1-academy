@@ -81,6 +81,16 @@ Browser storage belongs to a particular profile and address. Clearing site data,
 
 AIFF export is experimental. Audition any file on your computer first. Keep your original files and use an unused destination when testing a transfer on hardware. Academy never mounts or writes to your OP-1's disk.
 
+## Bring a loop from Disk
+
+1. Copy your hardware files using the steps above. Open **Jam → Arrange → Open OP-1 folder**. The same picker is in Jam’s Tape and Sample tools and the chat audio importer.
+2. Choose the copy, its **tape** folder, or one or more original AIFF files. The [original 1.2 manual](https://teenage.engineering/_img/54b7f9bf8681400300255cab_original.pdf#page=24) names the four files `track_1.aif` through `track_4.aif`. They line up from time zero. Album sides are separate mixes. A mixed stereo file becomes a mono study copy.
+3. **Next sound** finds audio after a quiet stretch. Listen for the first beat, drag the selection, then **Zoom**. Tap a steady beat at least three times. Choose 1, 2, 4, 8 or 16 bars to cut at that tempo. The plus and minus buttons give you other lengths up to 32. Nudge the cut until the last beat leads naturally into the first.
+4. Try to hum one part. Press **S** on its track to check. Press **S** again to hear the mix, then mute just that track. What surprised you? **Arrange** brings the enabled parts in as separate layers. In the Shape step, leave one out and bring it back. Record a little answer over its return.
+5. **Append to Tape** adds up to 60 seconds in an empty space after the last virtual recording, with the original track numbers. It sets a loop and returns to normal speed. **Undo edit** restores the previous virtual Tape in one step. This command applies to the simulator only.
+
+**To sampler** waits for you to pick the slot. A complete drum patch can carry its 24 slice boundaries. A trimmed selection starts fresh. Choose **Review for Astra** to preview a mix of enabled parts, or **WAV** to save it. The loop and bar counts are estimates for study. Mixer levels, edits, effects, markers and tempo from a physical Tape are not reconstructed.
+
 ## Make a kit from the radio
 
 Try **Jam → Sample → Record from → Practice radio**. Tune with the green encoder or press it to seek the next station. Arm the sampler, hold a key through one interesting sound, then release. Take one dry attack, a tiny piece of background noise and a pitched tail. Play them as kick, hat and hook.

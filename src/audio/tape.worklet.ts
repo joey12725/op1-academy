@@ -13,7 +13,8 @@ class TapeProcessor extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }: MessageEvent<TapeMessage>) => {
       const tape = this.recorder
       tape.control(data)
-      this.port.postMessage({ state: tape.report() })
+      const state = tape.report()
+      this.port.postMessage({ state, ...(data.append ? { appendResult: state.message } : {}) })
       if (data.export) this.port.postMessage({ reel: tape.snapshot() })
       if (data.readMemory) {
         const clip = tape.memory(data.readMemory)

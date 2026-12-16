@@ -59,6 +59,8 @@ type UI = {
   jam: JamTool
   clipSource?: string
   arrangeSource?: string
+  arrangeImport?: import('../audio/arrange').LoopSource
+  diskSample?: { blob: Blob; name: string; kind?: 'synth' | 'drum' }
   arrangeMission?: number
   arrangeLesson?: string
   inspiration?: { move: string; prompt: string; clip: string }
@@ -137,6 +139,8 @@ export function navigate(page: Page, patch: Partial<UI> = {}) {
     jamHidden: false,
     jamContext: undefined,
     offer: undefined,
+    arrangeImport: undefined,
+    diskSample: undefined,
     arrangeMission: undefined,
     arrangeLesson: undefined,
     independent: undefined,

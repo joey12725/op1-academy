@@ -33,6 +33,7 @@ import { ui, panel, showRecipe } from '../lib/ui'
 import { stopSpeech } from '../lib/teacher'
 import { Encoders, FxControl, ShiftControl } from './Sound'
 import { TakeList, TakePreview } from '../components/Takes'
+import { DiskButton } from '../components/Op1Disk'
 import { fileTypes } from '../components/Attach'
 import { jumpTo } from './state'
 import { useDevices, toggleTapeInput } from '../lib/devices'
@@ -238,6 +239,9 @@ export function TapeLab() {
     s = m.tape
   const [bars, setBars] = useState(4)
   const [tab, setTab] = useState<'track' | 'mix' | 'album'>('track')
+  useEffect(() => {
+    if (m.page === 'tape') setTab('track')
+  }, [m.page])
   const { tapeStream, opening, radio } = useDevices()
   const external = tapeStream && !radio
   const frequency = m.settings.input[1]
@@ -288,6 +292,7 @@ export function TapeLab() {
             </button>
           ))}
         </div>
+        <DiskButton disabled={s.playing} />
         <button className="chip" onClick={() => panel('files')}>
           <FolderOpen />
           Files & backup
@@ -804,6 +809,9 @@ export function TapeFiles() {
         Back up the four virtual tracks in this browser. Keep a separate copy of real hardware files using
         Shift + COM → T3 on the OP-1.
       </p>
+      <div className="row">
+        <DiskButton disabled={s.playing || busy} />
+      </div>
       {s.playing ? (
         <button className="btn ink" onClick={() => m.stopTape()}>
           <Square />
