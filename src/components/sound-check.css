@@ -1,0 +1,68 @@
+.sound-check {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 1fr);
+  gap: 26px;
+  align-items: start;
+  border-block: 1px solid var(--soft-line);
+  padding: 20px 0;
+}
+.sound-check > div,
+.browser-test {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.sound-check .micro,
+.sound-check label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.sound-check label {
+  font-size: 13px;
+}
+.sound-check input {
+  min-width: 0;
+  flex: 1;
+}
+.sound-check .chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: white;
+}
+.sound-check .chip[data-silent='true']::before {
+  content: '';
+  height: 7px;
+  width: 7px;
+  border-radius: 4px;
+  background: #ff552c;
+}
+.sound-check .inline-screen {
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+}
+.sound-check p,
+.browser-test p {
+  font-size: 14px;
+  line-height: 1.46;
+  margin: 0;
+}
+.browser-test p,
+.sound-check .setting-hint {
+  font-size: 13px;
+  color: #59646e;
+}
+.sound-help summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 14px;
+}
+.sound-help ol {
+  margin-top: 14px;
+}
+@media (max-width: 680px) {
+  .sound-check {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}

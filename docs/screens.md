@@ -132,6 +132,14 @@ Watch [Dirtyhands by bgm, 0:50–0:59](https://makertube.net/videos/watch/5965e3
 
 Try the gesture in Mixer with your own loop. Choose an unused moment where a single sound can ring out. Raise the orange send, then tap T3 to bypass Spring as the next part enters. Try it a beat earlier. The app’s spring shape and reverb are approximations based on the [original reference](https://teenage.engineering/guides/op-1/original/reference) and the player’s visible gesture.
 
+## Find a missing sound
+
+Open **Controls → No sound?**. Use **Test browser audio** to check the computer output with a quiet middle C. This isolated note bypasses virtual master levels and never selects a patch, presses a MIDI key or writes to Tape.
+
+Choose a problem to see a [sound path](https://teenage.engineering/guides/op-1/original/mixer) example. The check reports zero levels in the virtual instrument only. On hardware, press Shift + Mixer and look for a warning. Leave Record off. Watch how to check one stage, then follow the path back. Old Tape audio can play even when new recordings have no level.
+
+Try asking *“Show me the sound path when both outputs are down.”* In the screen picker, choose **Signal flow** and select the warning you want to rehearse. These are isolated scenarios. The exact warning placement is approximate.
+
 ## Hear the master controls
 
 Choose **Drive** in the screen picker. Play the example and try the green encoder. What happens to the right speaker? Choose **Shift**, then turn blue or green. Both master levels move by the same amount until one reaches an end. On the [original mixer](https://teenage.engineering/guides/op-1/original/mixer), press Mixer and T4 to try it.

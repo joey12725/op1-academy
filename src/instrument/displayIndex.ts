@@ -45,7 +45,7 @@ const cards: Record<string, [string, string]> = {
   Drive: ['Add bite to the whole mix.', 'mixer compressor output release master level gain bars'],
   'Signal flow': [
     'Follow sound through the OP-1.',
-    'mixer master sound cable path shift routing diagram arrows',
+    'mixer master sound cable path shift routing diagram arrows muted quiet silence warning triangle no sound',
   ],
   'Master effect': ['Add one effect to the whole mix.', 'mixer master fx T3 bypass'],
   Drum: ['Chop one recording across the keys.', 'drum sampler slice kit trim waveform reverse'],

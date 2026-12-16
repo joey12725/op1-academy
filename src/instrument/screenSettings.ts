@@ -1,3 +1,4 @@
+import { stopPoints } from './signalFlow'
 import { inputNames } from './inputSources'
 import { midiPositions, midiRows } from '../audio/targets'
 import { sketchPoints } from './sketch'
@@ -226,7 +227,15 @@ export function screenSettings(m: DisplayState): { spec: ScreenSpec; detail: str
       { screen: 'Album', side: m.settings.album, bpm },
       'The selected side with a practice recording.',
     )
-  if (m.page === 'signal') return shown({ screen: 'Signal flow' })
+  if (m.page === 'signal') {
+    const point = stopPoints(m)[0]
+    return shown(
+      { screen: 'Signal flow', silent: point },
+      point
+        ? 'The example walks through the first zero level in this virtual signal path.'
+        : 'Follow the virtual signal path.',
+    )
+  }
   if (m.page === 'tools') return shown({ screen: 'Clock' }, 'This shows how to set the clock.')
   if (m.page === 'com') {
     if (m.controller) {

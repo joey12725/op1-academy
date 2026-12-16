@@ -19,6 +19,7 @@ import {
 import { playScreen, type ScreenPlayback } from '../audio/screenPlayer'
 import { engine } from '../audio/engine'
 import { capture } from '../audio/record'
+import { breaks, stopName } from '../instrument/signalFlow'
 import { dialLimits, toggleDial } from '../instrument/dialLimits'
 import { entryAt, previewTime } from '../instrument/entryMovie'
 import { canHear } from '../instrument/screenScore'
@@ -675,6 +676,29 @@ function Choices({
             </label>
           )}
         </div>
+      )}
+      {spec.screen === 'Signal flow' && (
+        <label>
+          Sound path
+          <select
+            value={spec.silent ?? ''}
+            aria-label="Sound path example"
+            onChange={(e) =>
+              choose({
+                screen: 'Signal flow',
+                silent: (e.target.value as ScreenSpec['silent']) || undefined,
+                bpm: spec.bpm,
+              })
+            }
+          >
+            <option value="">Follow the sound</option>
+            {breaks.map((point) => (
+              <option key={point} value={point}>
+                {stopName[point]} at zero
+              </option>
+            ))}
+          </select>
+        </label>
       )}
       {knobs && (
         <div className="encoder-choices">

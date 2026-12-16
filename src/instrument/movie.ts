@@ -1,3 +1,4 @@
+import { signalMovie } from './signalFlow'
 import { inputAt, inputNames, inputPosition } from './inputSources'
 import { traceAt, traceStrikes } from './dialTrace'
 import { midiPositions, setMidiPosition } from '../audio/targets'
@@ -931,6 +932,7 @@ export function screenMovie(request: ScreenSpec): Movie {
     return v.enter ? entryMovie(run, v) : run
   }
   if (['MIDI controller', 'MIDI channel', 'USB charging'].includes(screen)) return comScene(v, m)
+  if (screen === 'Signal flow' && v.silent) return signalMovie(v, v.silent)
   if (groups.Recording.includes(screen)) return { ...tapeScene(v, m), request: v }
   if (screen.endsWith(' list') || screen === 'Sounds') return chooser(v, m)
   return { ...parameterScene(v, m), request: v }

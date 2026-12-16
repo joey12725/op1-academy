@@ -47,7 +47,7 @@ export function playScreenDeck(
   let movie = screenMovie(view.request!)
   const initial = movie.sample(0).state
   const { tracks, rate } = demoTracks(movie, initial.tempo, initial.tape.track)
-  const out = gain(c, to, 0.72)
+  const out = gain(c, to, movie.request?.silent === 'volume' ? 0 : 0.72)
   const bus = new MasterBus(c, initial.settings.mix.master)
   bus.output.connect(out)
   const drive = bus.input
@@ -103,6 +103,7 @@ export function playScreenDeck(
       ramp(pan.pan, t.pans[i])
       ramp(fader.gain, t.volumes[i] / 100)
     })
+    if (movie.request?.silent === 'volume') ramp(out.gain, m.volume / 100)
     bus.set(m.master)
     ;[lo, mid, hi].forEach((n, i) => ramp(n.gain, ((m.eq[i] - 50) * 0.3 * m.eq[3]) / 99))
     fx?.change(m.fx)

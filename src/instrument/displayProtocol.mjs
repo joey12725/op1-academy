@@ -60,7 +60,7 @@ export function screenName(input) {
  * bpm?:number, swing?:number, length?:number, track?:number, key?:number,
  * hits?:{step:number,note:number}[], recipe?:string, step?:number,
  * ink?:[number,number,0|1][],grid?:boolean,rate?:number, rhythm?:number, rotation?:number, start?:number, lengths?:number[],
- * solo?:number, phases?:[number,number,number], effect?:string, second?:{hits:{step:number,note:number}[],length:number,swing:number},
+ * silent?:'record'|'tracks'|'master'|'volume', solo?:number, phases?:[number,number,number], effect?:string, second?:{hits:{step:number,note:number}[],length:number,swing:number},
  * trigger?:number,arpType?:number,gate?:number,skip?:boolean,side?:number,clock?:number,channel?:number,relative?:boolean,octaveKeys?:boolean,charging?:boolean}} Visual */
 /** @param {any} value
  * @param {readonly string[]} recipes
@@ -116,6 +116,10 @@ export function readVisual(value, recipes = []) {
         return
       v.cc = value.cc.map(([a, b]) => [a, b])
     }
+  }
+  if (screen === 'Signal flow' && value.silent !== undefined) {
+    if (!['record', 'tracks', 'master', 'volume'].includes(value.silent)) return
+    v.silent = value.silent
   }
   if (encoderColors.includes(value.turn)) v.turn = value.turn
   if (['Pattern', 'Endless', 'Finger'].includes(screen) && typeof value.enter === 'boolean')

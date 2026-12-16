@@ -1,3 +1,4 @@
+import { stopPoints } from './signalFlow'
 import { releaseMs, type OutputLevels } from '../audio/dynamics'
 import { externalClock, pulseCount, tapeBar } from './clock'
 import type { DisplayState } from './machine'
@@ -594,95 +595,122 @@ export function drawInput(c: Pen, m: DisplayState, level: number) {
   text(c, 'TRIG', 297, 148, 17, white, 'center', 44)
 }
 
+/** Shift + Mixer. The two paths through the diagram are deliberately
+ * separate. Turning the record gain down does not silence old Tape audio. */
 export function drawSignal(c: Pen, m: DisplayState, now: number) {
   const t = m.tape,
     s = m.settings.mix
-  const playing = t.playing || m.keys.size > 0
-  const active = playing ? green : grey
-  draw(c, 'M17 74Q17 63 20 63T23 70T26 77T29 70T32 63T35 70T38 77T41 70T44 63T47 70', blue, 1.65)
-  badge(c, 'LFO', 63, 32, 29, 17, green, m.patch.modOn)
-  badge(c, 'FX', 67, 69, 29, 16, blue, m.patch.fxOn)
-  draw(
-    c,
-    'M45 30H31V53L28 49M31 53L34 49M64 40V56L61 52M64 56L67 52M27 111V86L24 90M27 86L30 90M90 70H110L105 66M110 70L105 74',
-    grey,
-    1.4,
-  )
-  box(c, 109, 60, 19, 19, red)
-  plot(
-    c,
-    [
-      [118, 65],
-      [118, 73],
-    ],
-    white,
-  )
-  box(c, 117, 86, 43, 22, line)
-  for (let j = 0; j < 2; j++) {
-    dot(c, 128 + j * 21, 97, 10, black, grey)
-    spindle(c, 128 + j * 21, 97, 10, now * 0.002, grey)
-  }
-  for (let i = 0; i < 4; i++) {
-    const x = 169 + i * 20
-    const on = !t.mute[i] && t.volumes[i] > 0
-    draw(
-      c,
-      'M' + x + ' 39v12l-2-3m2 3 2-3m-8 15a6 6 0 0 1 12 0m-6 -6v6m0 6v8h' + (30 - i * 20) + 'v8',
-      on ? grey : red,
-      1.4,
-    )
-    if (!on) dot(c, x, 60, 3, red)
-  }
-  badge(c, 'EQ', 199, 95, 30, 16, blue, !!s.eq[3])
-  badge(c, 'FX', 199, 120, 30, 16, green, s.fxOn)
-  badge(c, 'DRIVE', 242, 120, 39, 16, red, !!s.master[2])
-  draw(
-    c,
-    'M19 112H45V127H19ZM72 111H93V127H72ZM48 119H67M162 95H180L176 92M180 95L176 98M197 103V111M202 103V111M214 118H222M214 122H222M262 118H273V79H284M262 122H277V83H284',
-    grey,
-    1.5,
-  )
-  for (let i = 0; i < 3; i++) dot(c, 25 + i * 7, 120, 1.8, grey)
-  for (let i = 0; i < 4; i++)
-    plot(
-      c,
-      [
-        [76 + i * 4, 112],
-        [76 + i * 4, 120],
-      ],
-      grey,
-      1.4,
-    )
-  draw(c, 'M284 74H290L304 65V94L290 86H284ZM290 74V86', red, 1.5)
-  const phase = mod(now / 1550, 1)
-  const path: Vertex[] = [
-    [91, 70],
-    [104, 70],
-    [118, 70],
-    [118, 85],
-    [155, 95],
-    [181, 95],
-    [199, 106],
-    [214, 120],
-    [274, 120],
-    [274, 80],
-    [283, 80],
-  ]
-  if (playing) {
-    const i = Math.floor(phase * (path.length - 1))
-    const [x, y] = path[i],
-      [xx, yy] = path[i + 1],
-      p = mod(phase * (path.length - 1), 1)
-    dot(c, x + p * (xx - x), y + p * (yy - y), 2.8, active)
-  }
+  const problems = stopPoints(m)
   const warn = (x: number, y: number) => {
     c.save()
     c.translate(x, y)
-    draw(c, 'M-7 4L0 -8 7 4ZM0 -3V0', red, 1.5)
-    dot(c, 0, 2, 0.8, red)
+    draw(c, 'M-7 5Q-8 5 -7 3L-1 -7Q0 -9 1 -7L7 3Q8 5 7 5ZM0 -3V0', red, 1.45)
+    dot(c, 0, 2.5, 0.7, red)
     c.restore()
   }
-  if (t.level === 0) warn(144, 70)
-  if (t.volumes.every((v, i) => !v || t.mute[i])) warn(243, 58)
-  if ((!s.master[0] && !s.master[1]) || !s.volume) warn(244, 140)
+  const arrows = (x: number, y: number, color: string) => {
+    draw(c, 'M' + x + ' ' + y + 'l-1.6 -3h3.2Z', color, 1, color)
+  }
+  const live = m.keys.size > 0
+  const playback = t.playing && !problems.includes('tracks')
+  const wire = m.patch.modOn ? grey : dim
+  // Generator, modulation and insert.
+  draw(
+    c,
+    'M18 72q2 4 4 0v-10a2.5 2.5 0 0 1 5 0v10a2.5 2.5 0 0 0 5 0v-10a2.5 2.5 0 0 1 5 0v10a2.5 2.5 0 0 0 5 0v-10q2 -4 4 0',
+    blue,
+    1.55,
+  )
+  badge(c, 'LFO', 65, 28, 28, 15, green, m.patch.modOn)
+  badge(c, 'FX', 65, 67.5, 28, 15, blue, m.patch.fxOn)
+  draw(c, 'M48 28H31V54M65 39V54', wire, 1.5)
+  arrows(31, 55, wire)
+  arrows(65, 55, wire)
+  draw(c, 'M84 68H101', grey, 1.6)
+  draw(c, 'M98 65L104 68L98 71Z', grey, 1, grey)
+  box(c, 109.5, 58.7, 18.9, 19, red)
+  draw(c, 'M119 63V73', red, 1.5)
+  if (problems.includes('record')) warn(144, 69)
+  // Sequencer and keyboard.
+  const pad = m.seq.on ? white : dim
+  box(c, 17, 102, 28, 15, pad)
+  for (const [x, y] of [
+    [24, 111],
+    [29, 107],
+    [34, 111],
+    [40, 111],
+  ])
+    dot(c, x, y, 1.45, black, pad, 1.4)
+  box(c, 71, 102, 20, 15, live ? white : dim)
+  for (let i = 0; i < 5; i++) {
+    draw(c, 'M' + (74 + 3.5 * i) + ' 103V116', live ? grey : dim, 1)
+    if (i !== 2) draw(c, 'M' + (75.5 + 3.5 * i) + ' 103V111', live ? white : dim, 1.5)
+  }
+  draw(c, 'M67 110H51l4 -2m-4 2 4 2M27 98V84l-2 3m2 -3 2 3', pad, 1.5)
+  draw(c, 'M81 98V93H35V84l-2 3m2 -3 2 3', grey, 1.5)
+  // Four tape meters converge on a stereo bus.
+  for (let i = 0; i < 4; i++) {
+    const x = [170, 193, 213, 233][i],
+      level = t.playing ? t.peaks[i] : 0
+    const on = !t.mute[i] && t.volumes[i] > 0
+    const ink = on ? grey : dim
+    draw(c, 'M' + x + ' 38V49', ink, 1.5)
+    arrows(x, 50, ink)
+    draw(c, 'M' + (x - 6) + ' 62a6 6 0 0 1 12 0', dim, 1.6)
+    const angle = (on ? clamp(level) : 0) * Math.PI
+    plot(
+      c,
+      [
+        [x, 62],
+        [x - 7 * Math.cos(angle), 62 - 7 * Math.sin(angle)],
+      ],
+      on ? white : red,
+      1.3,
+    )
+    dot(c, x, 62, 1.25, on ? grey : red)
+    if (t.mute[i]) dot(c, 270 + i * 9.5, 13, 1.5, red)
+    else dot(c, 270 + i * 9.5, 13, 1.45, black, on ? dim : red, 1.15)
+  }
+  draw(c, 'M170 68V75H198V86M193 68V72H201V86M213 68V72H203V86M233 68V75H206V86', grey, 1.45)
+  if (problems.includes('tracks')) warn(254, 61)
+  for (const x of [119, 145]) {
+    dot(c, x, 95, 10.2, black, grey, 1.55)
+    const r = t.playing ? now * 0.002 : 0
+    for (let j = 0; j < 3; j++) {
+      const a = r + (j * tau) / 3 - Math.PI / 2
+      plot(
+        c,
+        [
+          [x + 3.5 * Math.cos(a), 95 + 3.5 * Math.sin(a)],
+          [x + 7.2 * Math.cos(a), 95 + 7.2 * Math.sin(a)],
+        ],
+        grey,
+        1.45,
+      )
+    }
+    dot(c, x, 95, 1.8, black, grey, 1.3)
+  }
+  draw(c, 'M119 105H145M160 85V105', grey, 1.55)
+  draw(
+    c,
+    'M166 95H184l-4-2m4 2-4 2M200 100V111M203 100V111M216 117H225M216 120H225M259 117H270V79H282M259 120H273V82H282',
+    grey,
+    1.6,
+  )
+  badge(c, 'EQ', 201.5, 92.5, 28, 15, blue, !!s.eq[3])
+  badge(c, 'FX', 201.5, 118.5, 28, 15, green, s.fxOn)
+  badge(c, 'DRIVE', 242, 118.5, 34, 15, red, !!s.master[2])
+  if (problems.includes('master')) warn(242, 136)
+  if (problems.includes('volume')) warn(287, 107)
+  draw(c, 'M282 74H290L303 66V95L290 86H282ZM290 74V86', red, 1.5)
+  // Highlight an active segment without painting a path across the labels.
+  if (live && t.level > 0) dot(c, 84 + mod(now / 480, 1) * 17, 68, 1.8, green)
+  if (playback || live) {
+    const phase = mod(now / 1160, 1)
+    if (phase < 0.3) dot(c, 166 + phase * 60, 95, 1.75, green)
+    else if (phase < 0.51) dot(c, 201.5, 101 + (phase - 0.3) * 44, 1.75, green)
+    else if (phase < 0.65) dot(c, 216 + (phase - 0.51) * 60, 118.5, 1.75, green)
+    else if (!problems.includes('master') && !problems.includes('volume'))
+      dot(c, 271.5, 118 - (phase - 0.65) * 103, 1.75, green)
+  }
 }
