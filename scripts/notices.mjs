@@ -10,7 +10,9 @@ for (const [path, spec] of Object.entries(lock.packages)) {
     throw error
   })
   if (!list.length && spec.optional) continue
-  const licenses = list.filter((name) => /^(?:license|licence|notice|copying)(?:\..+)?$/i.test(name)).sort()
+  const licenses = list
+    .filter((name) => /^(?:license|licence|notice|copying)(?:[.-].+)?$/i.test(name))
+    .sort()
   if (!licenses.length) throw new Error('No license found for ' + path)
   const name = path.split('node_modules/').at(-1)
   texts.push(name + ' ' + spec.version + ' (' + spec.license + ')')

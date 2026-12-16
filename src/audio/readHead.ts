@@ -17,8 +17,13 @@ export function samplePath(p: Patch, note: number): SamplePath {
   const drum = p.engine === 'Drum'
   const s = p.slices[keyIndex(note)]
   const reverse = drum ? s.reverse : p.alt[0] > 49
-  const left = drum ? s.start : p.params[0] / 99
-  const right = drum ? s.end : p.params[3] / 99
+  // Short factory loops can be narrower than one virtual dial step.
+  const edge = (i: number) => {
+    const precise = p.sampleWindow?.[i]
+    return precise !== undefined && Math.round(precise * 99) === p.params[i] ? precise : p.params[i] / 99
+  }
+  const left = drum ? s.start : edge(0)
+  const right = drum ? s.end : edge(3)
   const start = reverse ? 1 - right : left
   const end = reverse ? 1 - left : right
   let loopIn = start,
@@ -26,8 +31,8 @@ export function samplePath(p: Patch, note: number): SamplePath {
   if (drum) {
     if (s.mode === 2) loopOut = end
   } else {
-    const l = p.params[1] / 99,
-      r = p.params[2] / 99
+    const l = edge(1),
+      r = edge(2)
     if (r > l && (l > 0 || r < 1)) {
       loopIn = clamp(reverse ? 1 - r : l, start, end)
       loopOut = clamp(reverse ? 1 - l : r, loopIn, end)
@@ -39,7 +44,7 @@ export function samplePath(p: Patch, note: number): SamplePath {
     loopIn,
     loopOut,
     reverse,
-    speed: 2 ** ((drum ? s.pitch : note - 60) / 12),
+    speed: 2 ** ((drum ? s.pitch : note + 12 * (p.studyOctave ?? 0) - (p.sampleRoot ?? 60)) / 12),
     gain: drum ? s.gain : p.alt[3] / 99,
     oneShot: drum && s.mode === 0,
   }

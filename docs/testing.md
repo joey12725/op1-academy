@@ -34,6 +34,10 @@ Unit tests cover curriculum consistency, pitch and timing, finger exchanges, ges
 
 [Performance tests](../tests/performance.test.ts) join overlapping exercises into a longer run. Listen for the drums entering at bar five and the bass returning at bar nine. A held chord should cross that boundary without a second attack. The twelve-bar browser check starts a new take, leaves bars five and six empty, returns, rehearses one transition and plays back the saved performance with its backing after reload. It also checks the sample count in an exported backing file and simulates returning four days later. A second browser check records both a continuous take and a return, measures the shared accompaniment during the planned rest, then puts a two-beat gap in an original loop.
 
+## Check the optional original sound library
+
+The usual tests use synthetic data and an invalid update. For the real library tests set `OP1_FACTORY_TEST` to the absolute path of your own unmodified original `op1_246.op1` outside the checkout. Run `npx vitest run tests/factory.test.ts` and, after a production build, `npx playwright test e2e/factory.spec.ts`. The latter runs with external requests blocked and traces and screenshots off. It checks import, sound selection, PCM playback, lesson edits, reload, kit key swaps, removal and fallback. Keep the file and any local media out of the repository and build artifacts.
+
 ## Manual checks before a hardware session
 
 1. Follow [hardware setup](hardware.md). Confirm a single physical key produces one note in and that a sent note plays on the expected sound. Check for a stuck note after Stop or unplugging.

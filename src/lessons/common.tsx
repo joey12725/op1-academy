@@ -1,3 +1,5 @@
+import { PresetGuide } from './PresetGuide'
+import { useLibrary } from '../instrument/factory'
 import { useRef } from 'react'
 import { pulseGrid } from '../lib/meter'
 import { Drum, Hand, Play, Square } from 'lucide-react'
@@ -163,47 +165,71 @@ export function SoundOptions({
 }: {
   value: Passage
   player: Listener
-  change: (patch: number) => void
+  change: (patch: number, factory?: Passage['factory']) => void
 }) {
   const choices = patchChoice(value)
+  const library = useLibrary((s) => s[value.kind])
+  const selected =
+    value.factory &&
+    library.some((p) => p.name === value.factory?.name && p.engine === value.factory.engine)
   const alt = schoolPatch(value, value.alternate)
   return (
-    <div className="my-sounds">
-      <label>
-        Practice sound
-        <select
-          aria-label="Practice sound"
-          value={value.patch}
-          onChange={(e) => {
+    <>
+      <div className="my-sounds">
+        <label>
+          Practice sound
+          <select
+            aria-label="Practice sound"
+            value={value.factory ? 'os:' + value.factory.name : value.patch}
+            onChange={(e) => {
+              player.stop()
+              const v = e.target.value
+              const stock = library.find((p) => 'os:' + p.name === v)
+              if (stock) change(value.patch, { name: stock.name, engine: stock.engine })
+              else change(+v)
+            }}
+          >
+            {value.factory && !selected && (
+              <option value={'os:' + value.factory.name} disabled>
+                {value.factory.name} · unavailable
+              </option>
+            )}
+            {choices.map((c) => (
+              <option key={c.index} value={c.index}>
+                {c.name} · {c.engine}
+              </option>
+            ))}
+            {library.length > 0 && (
+              <optgroup label="Original OP-1 · OS 246">
+                {library.map((p) => (
+                  <option key={p.name} value={'os:' + p.name}>
+                    {p.engine} · {p.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </label>
+        <AudioChoice
+          player={player}
+          id="alt"
+          play={() => player.play('alt', playable(value, value.alternate))}
+        >
+          Try {alt.name}
+        </AudioChoice>
+        <button
+          type="button"
+          className="chip"
+          onClick={() => {
             player.stop()
-            change(+e.target.value)
+            change(value.alternate)
           }}
         >
-          {choices.map((c) => (
-            <option key={c.index} value={c.index}>
-              {c.name} · {c.engine}
-            </option>
-          ))}
-        </select>
-      </label>
-      <AudioChoice
-        player={player}
-        id="alt"
-        play={() => player.play('alt', playable(value, value.alternate))}
-      >
-        Try {alt.name}
-      </AudioChoice>
-      <button
-        type="button"
-        className="chip"
-        onClick={() => {
-          player.stop()
-          change(value.alternate)
-        }}
-      >
-        Use {alt.name}
-      </button>
-    </div>
+          Use {alt.name}
+        </button>
+      </div>
+      <PresetGuide value={value} controls={{ change, player }} />
+    </>
   )
 }
 export function Comparison({

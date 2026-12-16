@@ -108,9 +108,13 @@ To rehearse with real buttons, try [CTRL input](docs/hardware.md#use-the-op-1-to
 
 ## Scope and limits
 
-This is a teaching simulator of the original mini-USB model. The 3D body, graphics and synthesis are independently built. Browser audio, effects, controls, sensors, storage and edit behavior can differ from the hardware. Radio examples are synthesized. There is no firmware, factory sound library or actual FM tuner. Back up your physical Tape before editing.
+This is a teaching simulator of the original mini-USB model. The 3D body, graphics and synthesis are independently built. Browser audio, effects, controls, sensors, storage and edit behavior can differ from the hardware. No firmware or factory recordings are bundled. Practice radio uses locally generated sounds. Back up your physical Tape before editing.
 
 WebGL 2 enables the skinned hands. A playable top view is available without it. Camera feedback uses selected timestamped stills and audio. For a tricky hand change, opt in to one closer look and replay that movement in slow motion beside the feedback. The app cannot verify finger identity or infer a physical tape state from MIDI. USB transfers, device timing and account eligibility depend on real equipment and providers. See [verification and known differences](docs/testing.md) before relying on a workflow.
+
+### Bring your original sounds
+
+Open **Settings → Practice → Original OP-1 sounds**. Choose your copy of the [original OS 246 update](https://teenage.engineering/downloads/op-1/original). The browser reads 169 synth presets and 24 kits locally. Try them in **Jam → Sound** or on a personal lesson under **Listen & edit → Practice sound**. The [sound guide](docs/hardware.md#try-the-preset-on-your-op-1) explains how to find a suggested sound on your hardware even if you skip the import.
 
 ### Optional Original OS lab
 

@@ -456,6 +456,10 @@ export class Engine {
     )
     return data.mono.length / rate
   }
+  removeFactorySamples() {
+    for (const key of this.sampleBuffers.keys())
+      if (key.startsWith('factory246:')) this.sampleBuffers.delete(key)
+  }
   getSample(id: string) {
     return this.sampleBuffers.get(id)
   }

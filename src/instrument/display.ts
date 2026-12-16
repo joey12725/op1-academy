@@ -11,7 +11,8 @@ import { transport } from '../lib/transport'
 import { clamp, keyIndex } from '../lib/music'
 import { engine } from '../audio/engine'
 import { machine, type DisplayState } from './machine'
-import { presetGroups, patches } from './patches'
+import { presetGroups } from './patches'
+import { panelBank } from './factory'
 import {
   badge,
   black,
@@ -70,7 +71,8 @@ function chooser(c: Pen, m: DisplayState) {
   else dot(c, 42, 29, 14, black, blue)
   if (v.type === 'preset') {
     text(c, v.button.slice(1), 42, 68, 32, white, 'center')
-    const groups = presetGroups(m.kind)
+    const bank = panelBank(m.kind, v.factory)
+    const groups = presetGroups(m.kind, bank)
     const selected = Math.max(
       0,
       groups.findIndex((g) => g.indices.includes(v.index)),
@@ -84,7 +86,7 @@ function chooser(c: Pen, m: DisplayState) {
       blue,
     )
     col(
-      group.indices.map((i) => patches[m.kind][i].name),
+      group.indices.map((i) => bank[i].name),
       group.indices.indexOf(v.index),
       197,
       110,

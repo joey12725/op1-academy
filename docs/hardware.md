@@ -8,6 +8,23 @@ Hold a note while you turn one knob. For **String**, blue sets tension, green se
 
 For **FM** the [current original OP-1 reference](https://teenage.engineering/guides/op-1/original/reference) gives blue for amount, green for frequency, white for topology and orange for detune. That’s the layout Academy uses. The [older 1.2 manual, page 42](https://teenage.engineering/_img/54b7f9bf8681400300255cab_original.pdf#page=42) swaps blue and white. If you see a different layout, check which dial changes the operator diagram on your unit. Academy’s engines are independent approximations. Compare the direction of the change by ear.
 
+## Try the preset on your OP-1
+
+In a personal lesson open **See the OP-1 steps**. Pick a starting sound by ear. A name like *fat bass* is a suggestion for your instrument. It doesn't identify the equipment on the record.
+
+1. Press **Synth** or **Drum**. Use a sound slot where you can change the current sound.
+2. Hold **Shift** and press the slot number, 1–8. Turn blue for the folder and green for the preset. The [original sound selection instructions](https://teenage.engineering/guides/op-1/original/synthesizer-mode) explain these two controls. Try a key. Return to the lesson’s octave after choosing a sound.
+3. Play the same short phrase on two sounds. Which one leaves a gap before the next note? Try that one for a whole take.
+4. For drum parts, audition the kick and snare. Use **Connect OP-1** to match any unfamiliar positions. Under **Listen & edit**, an imported kit lets you swap sounds for the roles used in the beat. A swap changes this lesson’s virtual kit. The original kit, MIDI preferences and hardware stay untouched.
+
+### Optional local library
+
+Use the [original OS 246 download](https://teenage.engineering/downloads/op-1/original) for your instrument. In **Settings → Practice → Original OP-1 sounds**, choose `op1_246.op1`. No instrument connection or OS installation is involved. Academy checks the exact file before reading the preset list and 23 recordings in a browser worker. It doesn't execute the update or send it anywhere. The sounds stay in this browser profile.
+
+Try **Jam → Sound** or **Shift + a numbered slot** on the virtual instrument. The names, sample data and settings come from your file. Synthesis, effects, knob ranges and playback behavior are approximations. For a chord lesson, Academy plays overlapping notes in Poly mode. The lesson sets the practice register.
+
+A lesson backup includes the sound name and any key swaps. The library itself stays outside the backup. If you remove it, lessons use their original Academy sound. Sample-based slots need the library again. Saved audio takes remain playable. To remove the library, open the same settings and select **Remove imported sounds → Remove library**.
+
 ## First connection
 
 1. Start Academy and open [127.0.0.1:4317](http://127.0.0.1:4317/) in desktop Chrome or Edge. Plug the OP-1 directly into the computer with a mini-USB **data** cable. Connect headphones and start with the volume low.

@@ -143,6 +143,7 @@ export async function saveStudy(
             outline: previous.outline,
             screens: previous.screens,
             patch: previous.target.patch,
+            factory: previous.target.factory,
             alternate: previous.target.alternate,
             bpm: previous.target.bpm,
             changes: previous.source.changes,
@@ -173,14 +174,14 @@ export async function saveStudy(
 export async function undoLessonEdit(s: PersonalStudy) {
   const undo = s.undo
   if (!undo) return s
-  const { author, outline, screens, changes, patch, alternate, bpm } = undo
+  const { author, outline, screens, changes, patch, factory, alternate, bpm } = undo
   return saveStudy(
     {
       ...s,
       author,
       outline,
       screens,
-      target: { ...s.target, patch, alternate, bpm },
+      target: { ...s.target, patch, factory, alternate, bpm },
       source: { ...s.source, changes },
     },
     s,

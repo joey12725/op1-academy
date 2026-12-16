@@ -22,6 +22,10 @@ The experimental AIFF interchange code uses technical format information from [t
 
 The optional score search retrieves community arrangements from [BitMidi](https://bitmidi.com/) and [Online Sequencer](https://onlinesequencer.net/). Results link to their respective sources. Their catalogs and third-party compositions are excluded from this distribution. The software license applies only to the project’s own work. Check the permissions for each piece before sharing material derived from it.
 
+## Personal sound library
+
+The optional original OP-1 sound import uses the owner's local copy of the [OS 246 update](https://teenage.engineering/downloads/op-1/original). The update, database and recordings belong to their respective rights holders. They are excluded from this distribution and its MIT license. The importer stores settings and recording data in the user's browser for personal use. Load material you have permission to use.
+
 ## Packages and fonts
 
 The build creates `dist/third-party.txt` with the licenses of installed runtime dependencies, including React, Three.js, Lucide, Zustand and the DM Sans and IBM Plex Mono fonts. The fonts are self-hosted through Fontsource under the SIL Open Font License 1.1. The software versions are recorded in [package-lock.json](package-lock.json). Keep the generated notice with redistributions of the built app.

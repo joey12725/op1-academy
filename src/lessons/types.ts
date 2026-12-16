@@ -1,3 +1,4 @@
+import { drumEngines, engines } from '../instrument/patches'
 import { meterPattern } from '../lib/meter'
 import { z } from '../lib/schema'
 import { readVisual } from '../instrument/displayProtocol.mjs'
@@ -21,6 +22,18 @@ const note = z.object({
   sourceBeat: z.number().min(0).max(32).optional(),
   sourcePitch: z.int().min(0).max(127).optional(),
 })
+// Store a reference to the local sound library, never the preset or its audio.
+const factorySound = z
+  .object({
+    name: z.string().regex(/^[a-z0-9 -]{1,13}$/),
+    engine: z.enum([...engines, ...drumEngines]),
+    keys: z
+      .array(z.int().min(0).max(23))
+      .length(24)
+      .refine((k) => new Set(k).size === 24)
+      .optional(),
+  })
+  .optional()
 export const passage = z
   .object({
     kind: voice,
@@ -31,10 +44,15 @@ export const passage = z
     octave: z.int().min(-4).max(4),
     transpose: z.int().min(-36).max(36).default(0),
     patch: z.int().min(0).max(15),
+    factory: factorySound,
     alternate: z.int().min(0).max(15),
   })
   .refine(
     (p) =>
+      (!p.factory ||
+        (p.kind === 'drum'
+          ? p.factory.engine === 'Drum' || p.factory.engine === 'D-Box'
+          : !p.factory.keys && p.factory.engine !== 'Drum' && p.factory.engine !== 'D-Box')) &&
       p.hits.every(
         (h, i) =>
           h.beat < p.beats && h.beat + h.length <= p.beats + 1e-5 && (!i || p.hits[i - 1].beat <= h.beat),
@@ -215,6 +233,7 @@ export const personalSchema = workSchema.extend({
       screens: z.array(visual).max(5),
       changes: z.array(line(260)).max(16),
       patch: z.int().min(0).max(15),
+      factory: factorySound,
       alternate: z.int().min(0).max(15),
       bpm: z.int().min(35).max(220),
     })

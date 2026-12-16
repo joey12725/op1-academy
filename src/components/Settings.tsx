@@ -21,6 +21,7 @@ import { useCapture } from '../audio/record'
 import { DialogBox, Toggle } from './Controls'
 import { Astra } from './Icons'
 
+import { FactoryLibrary } from './FactoryLibrary'
 const usage = 'https://chatgpt.com/settings/usage'
 export function Settings() {
   const t = useTutor(),
@@ -450,6 +451,7 @@ function SettingsBody({ c }: { c: ProviderStatus }) {
         </>
       ) : (
         <>
+          <FactoryLibrary />
           <Toggle
             title="Show hand hints by default"
             description="Each new practice activity starts with the hand overlay enabled."

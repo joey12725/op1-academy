@@ -1,3 +1,4 @@
+import { localPreset } from './stock'
 import { LOW, HIGH, noteName, clamp } from '../lib/music'
 import { fitOctave } from '../instrument/register'
 import { patchFor, patches } from '../instrument/patches'
@@ -48,7 +49,7 @@ export const patchChoice = (p: Passage) =>
     .map((item, i) => ({ index: i, name: item.name, engine: item.engine }))
     .filter((v) => v.engine !== 'Sampler')
 export function schoolPatch(p: Passage, which = p.patch) {
-  const patch = patchFor(p.kind, which)
+  const patch = (which === p.patch && localPreset(p)) || patchFor(p.kind, which)
   if (p.kind === 'synth') patch.studyOctave = p.octave
   return patch
 }

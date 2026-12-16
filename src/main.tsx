@@ -7,6 +7,7 @@ import './components/collections.css'
 import './components/responsive.css'
 import './studio/labs.css'
 import { App } from './App'
+import { restoreLibrary } from './instrument/factory'
 import { restoreLessons } from './lessons/shelf'
 import { restoreTakes } from './lib/progress'
 import { notify } from './lib/ui'
@@ -15,6 +16,11 @@ window.addEventListener('journal-write-failed', () =>
   notify('This browser could not save your lesson progress. Check site storage and export your work.'),
 )
 async function start() {
+  try {
+    await restoreLibrary()
+  } catch {
+    notify('Could not open the imported sounds. Academy sounds are still available.')
+  }
   try {
     await restoreLessons()
   } catch {

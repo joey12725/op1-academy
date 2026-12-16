@@ -251,7 +251,7 @@ function oneVoice(
       f2 = 29 * 2 ** (x * 5.5)
     const tail = 0.024 + 2.5 * d * d,
       tail2 = 0.023 + 1.7 * z * z
-    const kick = idx < 2
+    const kick = (p.kitKeys?.[idx] ?? idx) < 2
     const one = b > 0.86 ? null : osc(shapes[Math.floor(b * 4.6)], f * (kick ? 3.9 : 1.18), 0.81)
     if (one) {
       one.o.frequency.exponentialRampToValueAtTime(f, at + Math.min(0.068, tail * 0.28))

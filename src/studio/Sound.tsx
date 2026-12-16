@@ -13,6 +13,8 @@ import {
   Square,
   Trash2,
 } from 'lucide-react'
+import { FactoryLibrary } from '../components/FactoryLibrary'
+import { useLibrary } from '../instrument/factory'
 import { useMachine } from '../instrument/machine'
 import {
   drumEngines,
@@ -137,10 +139,13 @@ export function SoundLab() {
     m.browser = undefined
     m.emit()
   }
+  const bank = useLibrary((state) => state[kind])
   const preset = (i: number) => {
     if (i < 0) return
     pickTab(0)
-    m.replacePatch(patchFor(kind, i))
+    const choice = bank[i - patches[kind].length]
+    m.replacePatch(choice ?? patchFor(kind, i))
+    if (choice) notify('Loaded ' + choice.engine + ' · ' + choice.name + ' in slot ' + (index + 1))
   }
   const drum = kind === 'drum'
   const tab = m.tab
@@ -153,6 +158,15 @@ export function SoundLab() {
             <option disabled value="">
               Load preset…
             </option>
+            {!!bank.length && (
+              <optgroup label="Original OP-1 · OS 246">
+                {bank.map((v, i) => (
+                  <option key={v.name} value={patches[kind].length + i}>
+                    {v.engine} · {v.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
             {patches[kind].map((patch, i) => (
               <option key={patch.name} value={i}>
                 {patch.name} · {patch.engine}
@@ -183,6 +197,7 @@ export function SoundLab() {
           </button>
         </div>
       </div>
+      <FactoryLibrary />
       <div className="slot-bank">
         {s.bank[kind].map((sound, i) => (
           <button

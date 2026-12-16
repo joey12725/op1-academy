@@ -9,6 +9,7 @@ import { myLessons, newStudy, reviewStudy } from './launch'
 import { useShelf } from './shelf'
 import { evidence, studyTempo, needsEarCheck, type PersonalStudy } from './types'
 import { positionText, schoolPatch } from './passage'
+import { PresetGuide } from './PresetGuide'
 import { Panel } from './Panel'
 import './lessons.css'
 
@@ -64,6 +65,12 @@ export function StudyLink({ record: s, stage }: { record: PersonalStudy; stage: 
         </div>
       </div>
       {stage < 2 && <p>{positionText(t)}</p>}
+      {!open && t.factory && !p.factoryName && (
+        <p className="small">
+          Using {p.name} in place of {t.factory.name}. Load the original sounds again in Settings →
+          Practice.
+        </p>
+      )}
       {stage < 3 && (
         <div className="row wrap">
           {speed !== t.bpm && (
@@ -127,6 +134,7 @@ export function StudyLink({ record: s, stage }: { record: PersonalStudy; stage: 
       )}
       {open && (
         <>
+          <PresetGuide value={t} />
           <p>{s.outline.patchWhy}</p>
           <p>{s.outline.identity}</p>
           <Panel study={s} />

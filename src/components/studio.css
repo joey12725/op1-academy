@@ -1002,3 +1002,31 @@
   font: inherit;
   padding: 2px 6px;
 }
+.factory-library summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.factory-library summary::after {
+  content: '+';
+  margin-left: auto;
+}
+.factory-library[open] summary::after {
+  content: '−';
+}
+.factory-library summary svg {
+  width: 16px;
+  height: 16px;
+}
+.factory-library > div {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.factory-library p {
+  margin: 0;
+}

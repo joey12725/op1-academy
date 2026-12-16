@@ -29,6 +29,10 @@ A clear solo line can point to a particular instrument, even if the recording is
 
 A lesson holds up to 32 quarter-note beats, 96 attacks, six simultaneous voices and a single register on the original 24-key keyboard. Academy shifts a pitched passage together to preserve its shape. If it cannot fit, try a shorter passage. Practice uses one steady tempo, even if the source speeds up. The lane and metronome follow the selected time signature. In 6/8, count two main pulses. The BPM display still measures quarter notes. Select whole bars on one side of a time-signature change.
 
+## Choose a starting sound
+
+Look under **Practice sound** for a suggested original OP-1 folder and name. Try it on the hardware, then play the same part on the alternative. Keep the one that lets you hear where each note starts. With the [optional OS 246 library](hardware.md#try-the-preset-on-your-op-1), select any imported preset here. For a drum kit, expand **Choose sounds for this beat** and audition each role. **Save & practice** keeps your sound choice and practice history. You can undo the edit or use **Save as copy** to branch.
+
 ## Play the missing part
 
 For a score with several instruments, Academy suggests up to two other parts sounding in your chosen bars. Start with **Everyone**, switch to **Just my part**, then **Without me**. The short loop keeps running while you switch. Hum what disappeared. If you still hear your part, another track may double it. Use **Choose other parts** to listen to each track or select up to three. Only the selected bars are saved.

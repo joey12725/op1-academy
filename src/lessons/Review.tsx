@@ -508,7 +508,7 @@ export function Review({
       <SoundOptions
         value={working}
         player={player}
-        change={(patch) => update(selectSound(working, patch))}
+        change={(patch, factory) => update(selectSound(working, patch, factory))}
       />
       <p className="small">{plan.outline.patchWhy}</p>
       {needs && !changes && (

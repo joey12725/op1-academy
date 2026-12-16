@@ -1,3 +1,4 @@
+import { panelBank, useLibrary } from './factory'
 import {
   externalClock,
   beatMatch,
@@ -155,7 +156,13 @@ const init = () => ({
   album: 0,
 })
 type Settings = ReturnType<typeof init>
-export type BrowserMenu = { type: BrowserType; items: readonly string[]; index: number; button: string }
+export type BrowserMenu = {
+  factory?: boolean
+  type: BrowserType
+  items: readonly string[]
+  index: number
+  button: string
+}
 const tricks = ['Loop in', 'Loop out', 'Loop', 'Break', 'Reverse', 'Chop', 'Memo 1', 'Memo 2']
 
 const inputs = ['Mic', 'Line', 'USB', 'Radio', 'Resample']
@@ -730,7 +737,7 @@ class Machine {
         this.pickSeq(value as SeqName)
         break
       case 'preset':
-        this.replacePatch(patchFor(this.kind, menu.index))
+        this.replacePatch(panelBank(this.kind, menu.factory)[menu.index] ?? patchFor(this.kind, 0))
         this.savePatch()
         break
     }
@@ -834,14 +841,17 @@ class Machine {
   private number(index: number) {
     if (!this.isTape) {
       this.chooseSound(index)
-      if (this.shift)
+      if (this.shift) {
+        const factory = useLibrary.getState()[this.kind].length > 0
+        const library = panelBank(this.kind, factory)
         this.open(
           'preset',
-          patches[this.kind].map((v) => v.name),
-          this.patch.name,
+          library.map((p) => p.name),
+          this.patch.factoryName ?? this.patch.name,
           's' + (index + 1),
         )
-      else {
+        if (factory && this.browser) this.browser.factory = true
+      } else {
         clearTimeout(this.snapshotTimer)
         const kind = this.kind
         this.snapshotTimer = setTimeout(() => {
@@ -1260,7 +1270,13 @@ class Machine {
       this.flash('Volume ' + m.volume, 750)
     } else if (this.browser) {
       if (this.browser.type === 'preset')
-        this.browser.index = movePreset(this.kind, this.browser.index, i, d)
+        this.browser.index = movePreset(
+          this.kind,
+          this.browser.index,
+          i,
+          d,
+          panelBank(this.kind, this.browser.factory),
+        )
       else if (i === 0) this.browser.index = clamp(this.browser.index + d, 0, this.browser.items.length - 1)
     } else if (this.page === 'tempo') {
       if (i === 0 && !externalClock(s.clock)) this.setBpm(s.tempo + d * (shift ? 0.1 : 1))
@@ -1668,7 +1684,7 @@ export function screenDials(view: DisplayState): { labels: string[]; values: (st
   if (b?.type === 'preset')
     return out(
       ['Engine', 'Sound', '', 'Confirm'],
-      [patches[view.kind][b.index]?.engine ?? '', b.items[b.index], '', controls[b.button]],
+      [panelBank(view.kind, b.factory)[b.index]?.engine ?? '', b.items[b.index], '', controls[b.button]],
     )
   if (b) return out(['Choose', '', '', 'Confirm'], [b.items[b.index], '', '', controls[b.button]])
   if (view.page === 'seq')

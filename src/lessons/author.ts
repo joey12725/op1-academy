@@ -63,6 +63,7 @@ async function send<T>({ question, role, prepared, prior }: Plan, signal: AbortS
     target: target
       ? {
           ...target,
+          factory: undefined,
           hits: target.hits.map(({ note, beat, length, velocity }) => ({ note, beat, length, velocity })),
         }
       : undefined,

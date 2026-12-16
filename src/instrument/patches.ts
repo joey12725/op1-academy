@@ -23,6 +23,14 @@ export type Quad = [number, number, number, number]
 export type Patch = {
   /** A teaching register for a two-octave physical fingering. */
   studyOctave?: number
+  /** Imported sampler root and unrounded start/loop/end positions. */
+  sampleRoot?: number
+  sampleWindow?: Quad
+  /** Original OS name before the user renames a copy. */
+  factoryName?: string
+  presetOctave?: number
+  /** Academy drum role to original kit key in a personal lesson. */
+  kitKeys?: number[]
   name: string
   engine: Engine
   params: Quad
@@ -203,17 +211,28 @@ export function boxVoice(p: Patch, idx: number) {
 }
 // The sound browser has a blue engine column and a green patch column.
 // Keep referring to the flat bank index so existing sounds keep their slot.
-export function presetGroups(kind: Voice) {
-  const bank = patches[kind]
-  return (kind === 'drum' ? drumEngines : engines)
+export function presetGroups(kind: Voice, bank = patches[kind]) {
+  const order =
+    bank === patches[kind]
+      ? kind === 'drum'
+        ? drumEngines
+        : engines
+      : Array.from(new Set(bank.map((p) => p.engine)))
+  return order
     .map((engine) => ({
       engine,
       indices: bank.flatMap((patch, i) => (patch.engine === engine ? [i] : [])),
     }))
     .filter((group) => group.indices.length)
 }
-export function movePreset(kind: Voice, current: number, encoder: number, delta: number) {
-  const groups = presetGroups(kind)
+export function movePreset(
+  kind: Voice,
+  current: number,
+  encoder: number,
+  delta: number,
+  library = patches[kind],
+) {
+  const groups = presetGroups(kind, library)
   const index = Math.max(
     0,
     groups.findIndex((g) => g.indices.includes(current)),

@@ -35,11 +35,13 @@ export function simplifyPassage(t: Passage) {
   }))
   return checkedEdit(t, hits)
 }
-export function selectSound(t: Passage, patch: number) {
-  return { ...t, patch, alternate: patch === t.alternate ? t.patch : t.alternate }
+export function selectSound(t: Passage, patch: number, factory?: Passage['factory']) {
+  return { ...t, patch, factory, alternate: patch === t.alternate ? t.patch : t.alternate }
 }
 export function updateTarget(work: StudyWork, target: Passage): StudyWork {
-  const sound = target.patch !== work.target.patch
+  const sound =
+    target.patch !== work.target.patch ||
+    JSON.stringify(target.factory) !== JSON.stringify(work.target.factory)
   const changed =
     target.octave !== work.target.octave || JSON.stringify(target.hits) !== JSON.stringify(work.target.hits)
   const changes = [...work.source.changes]
