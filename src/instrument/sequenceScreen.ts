@@ -308,7 +308,7 @@ function arpeggio(c: Pen, m: DisplayState) {
     }
   }
   text(c, 'L ' + s.gate, 42, 132, 13, m.shift ? blue : dim, 'center')
-  badge(c, 'TYPE ' + (s.arpType + 1), 121, 132, 49, 16, m.shift ? green : teal)
+  badge(c, 'TYPE ' + s.arpType, 121, 132, 49, 16, m.shift ? green : teal)
   arrow(c, 206, 132, s.skip ? 1 : 0, m.shift ? white : grey)
   text(c, s.swing + '%', 279, 132, 15, m.shift ? red : '#833146', 'center')
 }

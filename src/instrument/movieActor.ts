@@ -77,10 +77,10 @@ export function movieActor(movie: Movie, seconds: number, hands: boolean, notes:
   } else if (m.page === 'seq') {
     const s = m.seq
     if (s.name === 'Finger') {
-      const firstUntil = s.direction === 1 ? 5.5 * q : 8 * q
-      const nextUntil = s.direction === 1 ? 8 * q : 5.5 * q
-      press('n0', 0, firstUntil, 'L', 4)
-      press('n2', 3 * q, nextUntil, 'L', 3)
+      for (const gesture of movie.fingerKeys ?? []) {
+        const first = gesture.key === 53
+        press(first ? 'n0' : 'n2', gesture.from, gesture.until, 'L', first ? 4 : 3)
+      }
       for (const [j, i] of whites.entries()) pose.marks.set(i, { label: String(j + 1), color: '#f7f7f5' })
     } else if (s.name === 'Arpeggio') {
       const indices = [...m.keys.values()].map(keyIndex)

@@ -23,6 +23,16 @@ Press the little monitor next to **Ask Astra**. You can do this in a lesson or J
 
 The same sequencer in Synth mode shows two keyboard players. The [original sequencer guide](https://teenage.engineering/guides/op-1/original/sequencers) covers the mode selector, pattern length, swing, Hold and note entry.
 
+## Change a pattern by ear
+
+Open **Timing and keys** and choose **One beat on bar 2**. Listen with the second key held for just that beat. Change the middle duration from four steps to two. Can you still hear the fill? In this example four sixteenths make a beat.
+
+Choose **Edit steps** to make your own example. Select **White key 2** and **Solo this key** to check the whole pattern. Choose a step, then tap the sound to add or remove it. Add a second hit to the same step, or choose **Rest** to leave a space. Listen again with Solo off. Try changing one snare while leaving the kick in place. Swing and length belong to each pattern separately. The step marker follows the key that is actually playing.
+
+Choose **Use these steps** to update the demonstration. **Add to chat** keeps a local copy. Your Jam, hardware and other chat examples stay as they were. On Pattern you can change which part plays by setting Start and Steps. On Endless you can enter chords and choose how many divisions a held note occupies. A rest takes one division.
+
+**Timing and keys** also lets you try Arpeggio trigger patterns on a different chord, change the gravity in Tombola or try the same Sketch drawing at different speeds. On Arpeggio, hold G, C and E in that order. Try **Trig** and listen for G on the pulse. With **Once** and type 0, the extra octave comes from E, the last note you pressed.
+
 ## Build the phrase you just heard
 
 Choose **Enter the notes** under a Finger, Pattern or Endless example. Select **Show on instrument** to see the hands. The walkthrough ends by playing the result. Press **Next move** or **Previous move** to freeze on a gesture. **Watch it play** loops just the finished music. The example uses a practice kit. If your own kick is on another key, follow its sound.

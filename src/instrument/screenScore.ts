@@ -51,7 +51,7 @@ export function screenScore(view: Movie) {
   } else if (m.page === 'seq') {
     const seq = m.seq
     if (seq.name === 'Finger') {
-      for (let i = 0; i < 32; i++) {
+      for (let i = 0; i < Math.round((movie.duration * 4) / q); i++) {
         const t = (i * q) / 4
         movie.sample(t + 0.00001)
         const beat = seqTick(seq, i, m.fingerTriggers ?? [])

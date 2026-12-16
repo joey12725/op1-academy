@@ -59,7 +59,7 @@ export function screenName(input) {
  * bpm?:number, swing?:number, length?:number, track?:number, key?:number,
  * hits?:{step:number,note:number}[], recipe?:string, step?:number,
  * ink?:[number,number,0|1][],grid?:boolean,rate?:number, rhythm?:number, rotation?:number, start?:number, lengths?:number[],
- * effect?:string, second?:{hits:{step:number,note:number}[],length:number,swing:number},
+ * solo?:number, phases?:[number,number,number], effect?:string, second?:{hits:{step:number,note:number}[],length:number,swing:number},
  * trigger?:number,arpType?:number,gate?:number,skip?:boolean,side?:number,clock?:number,channel?:number,relative?:boolean,octaveKeys?:boolean,charging?:boolean}} Visual */
 /** @param {any} value
  * @param {readonly string[]} recipes
@@ -161,6 +161,17 @@ export function readVisual(value, recipes = []) {
     )
       return
     v.lengths = [...value.lengths]
+  }
+  if (screen === 'Finger') {
+    if (value.solo !== undefined) {
+      if (!integer(value.solo, 1, 2)) return
+      v.solo = value.solo
+    }
+    if (value.phases !== undefined) {
+      const p = value.phases
+      if (!Array.isArray(p) || p.length !== 3 || !p.every((n) => integer(n, 1, 64))) return
+      v.phases = [p[0], p[1], p[2]]
+    }
   }
   if (value.second !== undefined) {
     if (screen !== 'Finger' || !value.second || !Array.isArray(value.second.hits)) return

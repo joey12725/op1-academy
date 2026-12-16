@@ -295,13 +295,15 @@ export function arpOrder(held: number[], s: SeqState) {
   const extra = (n: number) => offsets.map((k) => n + k)
   switch (s.arpTrig) {
     case 1:
-      return [...notes, ...extra(notes.at(-1)!)]
+      // Once extends the last key played, which need not be the highest.
+      return [...notes, ...extra(held.at(-1)!)]
     case 2:
       return notes.flatMap((n) => [n, ...extra(n)])
     case 3:
       return [...notes, ...offsets.flatMap((k) => notes.map((n) => n + k))]
     case 4:
-      return [notes[0], ...notes.slice(1, 4), ...Array(Math.max(0, 4 - notes.length)).fill(-1)]
+      // Trig anchors the four-step pattern to the first key pressed.
+      return [held[0], ...held.slice(1, 4), ...Array(Math.max(0, 4 - held.length)).fill(-1)]
     default:
       return notes
   }

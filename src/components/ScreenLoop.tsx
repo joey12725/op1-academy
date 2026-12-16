@@ -30,6 +30,9 @@ import { machine, screenDials } from '../instrument/machine'
 import { clamp, mod } from '../lib/music'
 import { showRecipe, ui } from '../lib/ui'
 import { ScreenInstrument } from './ScreenInstrument'
+import { StepEditor } from './StepEditor'
+import { SequenceOptions } from './SequenceOptions'
+import { canEditSteps } from '../instrument/exampleDraft'
 import './screen-loop.css'
 
 function Sheet({
@@ -574,6 +577,7 @@ function Choices({
           Hold Shift and turn orange to change how the second key comes in.
         </div>
       )}
+      <SequenceOptions spec={spec} scene={scene} choose={choose} />
       {knobs && (
         <details className="display-sliders">
           <summary>Adjust the example</summary>
@@ -620,6 +624,7 @@ function Inspector({
   const change = (spec: ScreenSpec, goal = false) => changeView({ spec, goal })
   const [current] = useState(() => (browse ? screenSettings(machine) : undefined))
   const [showInstrument, toggle] = useState(false)
+  const [editing, edit] = useState(false)
   const movie = useMemo(() => screenMovie(spec), [spec])
   const playhead = useMemo(
     () => (goal ? { fraction: 0.78, playing: false, speed: 1 } : spec === initial && head ? head : start()),
@@ -632,6 +637,20 @@ function Inspector({
     showRecipe(guide)
     if (movie.step) ui({ step: movie.step })
   }
+  if (editing)
+    return (
+      <Sheet wide title={'Edit ' + spec.screen + ' steps'} close={() => edit(false)}>
+        <StepEditor
+          spec={spec}
+          cancel={() => edit(false)}
+          apply={(value) => {
+            change(value)
+            edit(false)
+          }}
+          player={(movie, head) => <Player movie={movie} head={head} large details={false} />}
+        />
+      </Sheet>
+    )
   return (
     <Sheet wide={showInstrument} title={browse ? 'OP-1 screens' : 'Inspect screen'} close={close}>
       {browse && (
@@ -689,6 +708,11 @@ function Inspector({
         <button className="chip" aria-pressed={showInstrument} onClick={() => toggle(!showInstrument)}>
           {showInstrument ? 'Screen only' : 'Show on instrument'}
         </button>
+        {canEditSteps(spec.screen) && (
+          <button className="chip" onClick={() => edit(true)}>
+            Edit steps
+          </button>
+        )}
         {guide && (
           <button className="chip" onClick={launch}>
             Related guide

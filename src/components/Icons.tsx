@@ -88,11 +88,28 @@ export function Pulse({ active = false }: { active?: boolean }) {
     </span>
   )
 }
-/** Draw the seven sounds heard in the pattern editor. Always pair with a
+/** Shared drawings for the 24-key practice kit. Always pair with a
  * plain-language name so colour and icon recognition remain optional. */
 export function DrumIcon({ note }: { note: number }) {
-  if (note === 53 || note === 54 || note === 55 || note === 56) return <DrumArt snare={note >= 55} />
-  if (note === 61 || note === 63 || note === 66 || note === 68) {
+  if (note === 53 || note === 55) return <DrumArt snare={note === 55} />
+  if (note === 54 || note === 56)
+    return (
+      <svg viewBox="0 0 92 74" aria-hidden="true">
+        <g transform="translate(2 5) scale(.87)">
+          <DrumArt snare={note === 56} />
+        </g>
+        <circle cx="73" cy="50" r="15" fill="#ffe39c" stroke="#542714" strokeWidth="2.4" />
+        <path
+          d="M68 47c0-8 12-7 10 0-1 4-8 6-10 10h11"
+          stroke="#542714"
+          strokeWidth="3.5"
+          fill="none"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      </svg>
+    )
+  if (note === 61 || note === 63) {
     const open = note === 63
     return (
       <svg viewBox="0 0 92 74" aria-hidden="true">
@@ -110,7 +127,7 @@ export function DrumIcon({ note }: { note: number }) {
       </svg>
     )
   }
-  if (note === 58 || note === 69) {
+  if (note === 58) {
     return (
       <svg viewBox="0 0 92 74" aria-hidden="true">
         <g stroke="#512b43" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -141,7 +158,7 @@ export function DrumIcon({ note }: { note: number }) {
       </svg>
     )
   }
-  if (note === 67 || note === 59) {
+  if (note === 67) {
     return (
       <svg viewBox="0 0 92 74" aria-hidden="true">
         <g stroke="#18483e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -156,5 +173,111 @@ export function DrumIcon({ note }: { note: number }) {
       </svg>
     )
   }
-  return <DrumArt snare={note % 2 === 0} />
+  return <Percussion note={note} />
+}
+function Percussion({ note }: { note: number }) {
+  const high = note === 62 || note === 71
+  const impact = <path d="m15 17-6-6m14 0-1-7m-12 22-7-1" fill="none" />
+  return (
+    <svg viewBox="0 0 92 74" aria-hidden="true">
+      <g stroke="#333042" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" fill="none">
+        {note === 59 ? (
+          <g transform="rotate(-23 46 37)">
+            <path d="M11 26v17c0 27 70 27 70 0V26" fill="#e47762" />
+            <ellipse cx="46" cy="26" rx="35" ry="20" fill="#ff9d6d" />
+            <ellipse cx="46" cy="26" rx="27" ry="14" fill="#fff9ed" />
+            {[21, 44, 69].map((x, i) => (
+              <g key={x} transform={'translate(' + x + ' ' + (i === 1 ? 52 : 46) + ')'}>
+                <ellipse rx="9" ry="4" fill="#b2c6e5" />
+                <ellipse cy="-4" rx="9" ry="4" fill="#edf4ff" />
+                <path d="M0-10v13" />
+              </g>
+            ))}
+            <path d="m75 20-12 10m18-5 7 1M11 19 4 13" />
+          </g>
+        ) : note === 60 || note === 62 ? (
+          <g transform={high ? 'translate(11,-1) scale(.82) rotate(12,46,38)' : 'rotate(-8,46,38)'}>
+            <path d="M15 21V50c0 23 62 23 62 0V21" fill={high ? '#a5e5c9' : '#3bb593'} />
+            <path d="M15 47c0 20 62 20 62 0v5c0 20-62 20-62 0Z" fill="#e2ecf4" />
+            <path d="M15 20c0 20 62 20 62 0v5c0 20-62 20-62 0Z" fill="#d1d6e4" />
+            <ellipse cx="46" cy="21" rx="31" ry="14" fill="#f0fff9" />
+            <path d="M25 37v18m41-18v18M46 42v18" strokeWidth="4" />
+            {high && <path d="M83 23V3m-6 7 6-7 6 7" />}
+          </g>
+        ) : note === 64 ? (
+          <g>
+            <path d="m22 14 59 34q8 5 2 14-3 4-8 2L17 24Z" fill="#ffa563" />
+            <ellipse cx="19" cy="18" rx="6" ry="7" fill="#ffdc8a" />
+            <path d="M13 53 66 8q10-4 12 8L23 65Z" fill="#ffbd6c" />
+            <ellipse cx="18" cy="59" rx="6" ry="8" transform="rotate(-43,18,59)" fill="#ffe4a7" />
+            <path d="M22 52 64 17" stroke="#fff5bd" />
+            <path d="m42 15-3-9m4 46 3 12M28 39l-12 2" />
+          </g>
+        ) : note === 65 ? (
+          <g transform="rotate(17 46 37)">
+            <path d="M39 13V7Q46 -2 53 7V13" strokeWidth="4" />
+            <path fill="#ffe282" d="M29 12Q45 8 63 12L80 55H12Z" />
+            <path fill="#ffa356" d="M56 12L67 55H80L63 12Z" />
+            <ellipse cx="46" cy="55" rx="34" ry="10" fill="#a25b42" />
+            <path d="M41 53v7q5 8 10 0v-7Z" fill="#f4c269" />
+            <path d="M27 40 33 21" stroke="#fffdd7" strokeWidth="5" />
+            {impact}
+          </g>
+        ) : note === 66 || note === 68 ? (
+          <g>
+            <path d="M43 31v24L28 69m21-38v24l15 14M46 58v11" strokeWidth="3" />
+            <g transform={note === 68 ? 'rotate(24 46 32)' : 'rotate(-9 46 32)'}>
+              <ellipse cx="46" cy="32" rx="41" ry="13" fill={note === 68 ? '#ffa053' : '#ffd368'} />
+              <ellipse cx="46" cy="30" rx="31" ry="8" strokeWidth="1.5" />
+              <path d="M32 30q2-9 14-10t14 10q-12 7-28 0" fill="#f9b446" />
+              <path d="M46 13v12m-4-9h8" />
+            </g>
+            {note === 68 ? <path d="m14 45-8 4m14 2-3 9m61-41 4-8m0 15 7-1m-19-9-2-9" /> : null}
+          </g>
+        ) : note === 69 ? (
+          <g>
+            <path
+              d="M32 68l-2-9-14-14q-7-9 1-11l14 8 8-24q3-9 10-4l-4 20 16-13c7-5 12 1 7 7L55 42l11-7c8-3 13 4 6 10l-7 5q10-1 7 7l-12 9-2 4"
+              fill="#ffafb7"
+            />
+            <path d="M30 42q9 2 14 12m4-17q-1 7 7 6l-6 5q0 9 10 6l6-4m-13 5q0 5 7 6" />
+            <path d="M21 8v10m-7-7 4 5m-11 5 9 1m12-12-3 7" strokeWidth="3.5" />
+          </g>
+        ) : note === 70 || note === 71 ? (
+          <g transform={high ? 'translate(11 -1) scale(.8 1)' : 'rotate(-8 46 38)'}>
+            <path d="M20 17Q19 47 29 63q16 11 34 0 9-20 9-46Z" fill={high ? '#ed927e' : '#d97750'} />
+            <path d="m27 27 6 34m33-34-7 34M43 27l1 37" stroke="#ffe7b0" strokeWidth="3" />
+            <path d="M17 15V22c3 16 55 16 58 0v-7Z" fill="#a4bacf" />
+            <ellipse cx="46" cy="15" rx="29" ry="11" fill="#ffe6b7" />
+            <path d="M25 25v9m42-9v9M46 33v11" strokeWidth="4" />
+            <path d="M28 61q17 10 36 0v4q-17 9-36 0Z" fill="#ffb679" />
+          </g>
+        ) : (
+          <g>
+            <rect x="7" y="10" width="78" height="54" rx="10" fill="#9a91f4" />
+            <rect x="12" y="15" width="68" height="35" rx="6" fill="#302b47" />
+            <path
+              d={Array.from(
+                { length: 61 },
+                (_, i) =>
+                  (i ? 'L' : 'M') + (16 + i) + ' ' + (33 - Math.sin((Math.PI * i * (note - 70)) / 60) * 11),
+              ).join(' ')}
+              stroke="#b7fce7"
+              strokeWidth="3.5"
+            />
+            {Array.from({ length: 5 }, (_, i) => (
+              <circle
+                key={i}
+                cx={22 + i * 12}
+                cy={57}
+                r="3.6"
+                strokeWidth="1.3"
+                fill={note === 72 + i ? '#fff6ad' : '#575481'}
+              />
+            ))}
+          </g>
+        )}
+      </g>
+    </svg>
+  )
 }

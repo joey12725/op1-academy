@@ -42,6 +42,7 @@ export function entryMovie(run: Movie, spec: ScreenSpec): Movie {
     ...structuredClone(goal),
     steps: goal.steps.map((grid) => (endless ? [] : grid.map(emptyStep))),
     cursor: 0,
+    ...(finger ? timings[0] : {}),
     finger: 0,
     hold: false,
   }

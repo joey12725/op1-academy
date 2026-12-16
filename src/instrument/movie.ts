@@ -39,6 +39,7 @@ export type Movie = {
   playAt?: number
   run?: Movie
   request?: ScreenSpec
+  fingerKeys?: { key: number; from: number; until: number }[]
   pulses?: { at: number; event: SeqTick }[]
   sample: (seconds: number) => ScreenFrame
 }
@@ -180,34 +181,53 @@ function prepareSequence(v: ScreenSpec, m: State): Movie {
           if (!s.steps[1][step - 1].notes.includes(note)) s.steps[1][step - 1].notes.push(note)
       }
       const mode = ['Join', 'Replace', 'Fill in'][s.direction]
+      // One event sheet drives the players, the grid, the 3D fingertips
+      // and the sound. Times are sixteenth counts, including short fills.
+      const [before, both, after] = v.phases ?? [12, 10, 10]
+      const start = (before * quarter) / 4,
+        leave = ((before + both) * quarter) / 4
+      const key = v.solo
+      const loop = key ? s.fingerSettings[key - 1].size : 0
+      const duration = ((key ? loop * Math.ceil(16 / loop) : before + both + after) * quarter) / 4
+      const fingerKeys = key
+        ? [{ key: key === 1 ? 53 : 55, from: 0, until: duration }]
+        : [
+            { key: 53, from: 0, until: s.direction === 1 ? leave : duration },
+            { key: 55, from: start, until: s.direction === 1 ? duration : leave },
+          ]
       return {
         ...common,
         setup: setup + ' · Shift + orange to ' + mode,
-        title: 'Finger · ' + mode,
-        duration: quarter * 8,
+        title: 'Finger · ' + (key ? 'White key ' + key : mode),
+        duration,
+        fingerKeys,
         sample(seconds) {
           const beat = seconds / quarter,
-            first = beat < 3,
-            second = beat >= 3 && beat < 5.5
-          const notes = first ? [53] : second ? [53, 55] : s.direction === 1 ? [55] : [53]
+            first = seconds < start,
+            second = seconds >= start && seconds < leave
+          const notes = fingerKeys
+            .filter((event) => seconds >= event.from && seconds < event.until)
+            .map((e) => e.key)
           selectFinger(s, notes.at(-1) === 55 ? 1 : 0)
           m.fingerTriggers = notes
           m.fingerTick = beat * 4
           m.seqIndex = Math.floor(m.fingerTick) % s.size
           setKeys(m, notes)
-          const cue = first
-            ? 'Hold the first white key'
-            : second
-              ? [
-                  'Add the second key · both play',
-                  'Add the second key · it waits',
-                  'Add the second key · fill plays',
-                ][s.direction]
-              : [
-                  'Lift the second · first plays alone',
-                  'Lift the first · second takes over',
-                  'Lift the second · first returns',
-                ][s.direction]
+          const cue = key
+            ? 'Hold white key ' + key + ' · hear its pattern alone'
+            : first
+              ? 'Hold the first white key'
+              : second
+                ? [
+                    'Add the second key · both play',
+                    'Add the second key · it waits',
+                    'Add the second key · fill plays',
+                  ][s.direction]
+                : [
+                    'Lift the second · first plays alone',
+                    'Lift the first · second takes over',
+                    'Lift the second · first returns',
+                  ][s.direction]
           return { state: m, cue }
         },
       }

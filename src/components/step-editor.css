@@ -1,0 +1,228 @@
+.example-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 50px);
+  padding: 0 clamp(0px, 1vw, 16px);
+}
+.example-grid,
+.example-pad {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+}
+.example-grid button,
+.example-pad button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-width: 0;
+  padding: 3px;
+  height: 58px;
+  gap: 4px;
+  font-size: 13px;
+  color: #2d383c;
+  background: #eeefed;
+  border-radius: 10px;
+  border: 1px solid transparent;
+}
+.example-grid button:nth-child(4n + 1) {
+  background: #e2e5e1;
+}
+.example-grid button[aria-current] {
+  border-color: #e66322;
+  box-shadow: inset 0 -3px #f4773d;
+}
+.example-grid button[aria-pressed='true'],
+.example-pad button[aria-pressed='true'] {
+  color: white;
+  background: #202529;
+  outline: 2px solid #202529;
+  outline-offset: 0;
+}
+.example-grid button:focus-visible,
+.example-pad button:focus-visible {
+  outline: 3px solid #0769cc;
+  outline-offset: 1px;
+}
+.example-grid button:disabled {
+  opacity: 0.42;
+}
+.example-grid button:not(:disabled):hover,
+.example-pad button:not(:disabled):hover {
+  border-color: #2578bf;
+}
+.example-grid small {
+  font:
+    11px 'IBM Plex Mono',
+    monospace;
+}
+.example-grid strong {
+  height: 24px;
+  white-space: nowrap;
+  line-height: 24px;
+}
+.example-grid svg {
+  width: 25px;
+  height: 22px;
+}
+.example-grid sup,
+.example-grid sub {
+  font-size: 10px;
+  margin-left: 1px;
+  position: absolute;
+  right: 3px;
+  top: 3px;
+}
+.example-grid sub {
+  font-size: 11px;
+  top: auto;
+  bottom: 1px;
+}
+.example-pad {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 10px 0;
+}
+.example-pad button {
+  background: #fafaf8;
+  border-color: #e0e2dd;
+  font-size: 14px;
+  height: 54px;
+  font-weight: 650;
+  gap: 1px;
+}
+.example-pad button[data-black] {
+  background: #515e65;
+  color: white;
+}
+.example-pad button[data-black][aria-pressed='true'] {
+  background: #202529;
+}
+.example-pad svg {
+  height: 28px;
+  width: 34px;
+}
+.example-pad svg + span {
+  font-size: 11px;
+  line-height: 1.05;
+}
+.example-selected {
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+.example-selected strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.example-edit label,
+.example-tempo label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.example-edit .chip svg {
+  width: 16px;
+  height: 16px;
+}
+.example-tempo label {
+  margin: 12px 3px;
+  width: 100%;
+  font-weight: 600;
+}
+.example-tempo input {
+  min-width: 0;
+  flex: 1;
+  accent-color: #e9672b;
+}
+.example-edit .row {
+  gap: 8px;
+}
+.example-edit > div {
+  min-width: 0;
+}
+@media (max-width: 919px) {
+  .example-edit {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    gap: 8px;
+  }
+  .example-edit .screen-player {
+    max-width: 340px;
+    margin: auto;
+  }
+  .example-edit .screen-jog {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  .example-edit .example-grid {
+    gap: 4px;
+  }
+  .example-grid strong {
+    font-size: 11px;
+  }
+  .example-grid sup {
+    font-size: 9px;
+    right: 0;
+  }
+  .example-grid small {
+    font-size: 10px;
+  }
+  .example-grid button {
+    gap: 0;
+    height: 48px;
+    padding: 0;
+  }
+  .example-grid sub {
+    background: inherit;
+    bottom: 0;
+    font-size: 9px;
+  }
+  .example-edit .example-pad button {
+    height: 56px;
+  }
+  .example-pad svg + span {
+    font-size: 10px;
+  }
+  .example-pad button {
+    font-size: 12px;
+  }
+  .example-pad svg {
+    width: 28px;
+    height: 22px;
+  }
+  .example-edit .display-options {
+    gap: 5px;
+  }
+  .example-edit .display-options label {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .example-edit .display-options select {
+    padding: 7px 5px;
+  }
+}
+.example-options {
+  font-size: 13px;
+  margin: 10px 0 5px;
+}
+.example-options summary {
+  padding: 6px 0;
+  cursor: pointer;
+  font-weight: 650;
+}
+.example-options .row {
+  gap: 9px;
+  margin: 6px 0;
+}
+.example-options summary::marker {
+  color: #616564;
+}
+.example-options .setting-hint {
+  margin: 8px 0;
+}
