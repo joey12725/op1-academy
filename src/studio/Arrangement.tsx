@@ -445,7 +445,9 @@ export function Arrangement() {
       setPending(wait)
     } else setPending(!!target.plan.waiting)
     stop()
-    setStage(target.plan.mission === 5 ? 2 : 0)
+    const songLayers =
+      opening && arrangeLesson && arrangeImport?.id === target.source.id && target.source.stems.length > 1
+    setStage(target.plan.mission === 5 ? 2 : songLayers ? 1 : 0)
     choose(
       target.plan.mission === 4
         ? target.plan.sections.length - 1

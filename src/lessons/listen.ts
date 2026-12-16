@@ -4,11 +4,14 @@ import { sound, gain, type Sound } from '../audio/sound'
 import { effect } from '../audio/effects'
 import { patchFor, type Patch } from '../instrument/patches'
 import { quietForMusic } from '../lib/teacher'
+import { balanceStems } from './layers'
+import { bandEvents, bandVoice, type SongBand } from './band'
 import { drumRole, schoolPatch } from './passage'
 import type { LessonSource, Passage } from './types'
 
 type Part = NonNullable<LessonSource['reference']>
-type Preview = Part & { patch: Patch }
+export type SongMix = 'everyone' | 'solo' | 'without'
+type Preview = Part & { patch: Patch; band?: SongBand; bpm?: number }
 type Hear = Blob | Preview
 export function referencePart(part: Part): Preview {
   const patch = patchFor(part.drum ? 'drum' : 'synth', part.drum ? 0 : 14)
@@ -19,10 +22,12 @@ export function referencePart(part: Part): Preview {
     notes: part.notes.map((n) => ({ ...n, note: part.drum ? drumRole(n.note) : n.note })),
   }
 }
-export function playable(t: Passage, patch = t.patch): Preview {
+export function playable(t: Passage, patch = t.patch, band?: SongBand): Preview {
   const tick = 60 / t.bpm
   return {
     patch: schoolPatch(t, patch),
+    band,
+    bpm: t.bpm,
     drum: t.kind === 'drum',
     seconds: t.beats * tick,
     notes: t.hits.map((h) => ({
@@ -38,6 +43,7 @@ export function playable(t: Passage, patch = t.patch): Preview {
 // instrument. Cancel an older decode before it can start over a new choice.
 async function monitor(
   media: Hear,
+  mix: { current: SongMix },
   signal: AbortSignal,
   progress: (fraction: number) => void,
   done: () => void,
@@ -45,7 +51,11 @@ async function monitor(
 ) {
   const c = engine.start()
   const buffer = media instanceof Blob ? await c.decodeAudioData(await media.arrayBuffer()) : undefined
-  if (!(media instanceof Blob)) await engine.preparePatch(media.patch)
+  if (!(media instanceof Blob))
+    await Promise.all([
+      engine.preparePatch(media.patch),
+      ...(media.band?.voices.map((v) => engine.preparePatch(v.patch)) ?? []),
+    ])
   if (signal.aborted) return
   const part = media instanceof Blob ? undefined : media
   const offset = buffer && region && region.from < buffer.duration ? region.from : 0
@@ -55,7 +65,27 @@ async function monitor(
   safe.ratio.value = 8
   safe.connect(engine.listeningBus)
   const bus = gain(c, safe, buffer ? 0.85 : 0.62)
-  const fx = part?.patch.fxOn ? effect(c, bus, part.patch.effect, part.patch.fx) : undefined
+  const lead = part?.band ? gain(c, bus, mix.current === 'without' ? 0 : 1) : bus
+  const backing = part?.band ? gain(c, bus, mix.current === 'solo' ? 0 : 1) : bus
+  const fx = part?.patch.fxOn ? effect(c, lead, part.patch.effect, part.patch.fx) : undefined
+  const unit = 60 / (part?.bpm ?? 100)
+  const notes = (part?.notes ?? []).map((n) => ({ ...n, patch: part!.patch, main: true }))
+  if (part?.band) {
+    for (const h of bandEvents(part.band, part.seconds / unit)) {
+      notes.push({
+        at: h.beat * unit,
+        gate: h.length * unit,
+        level: h.velocity,
+        note: h.note,
+        patch: h.patch,
+        main: false,
+      })
+    }
+    notes.sort((a, b) => a.at - b.at)
+  }
+  const cycles = part?.band ? Math.min(4, Math.max(1, Math.floor(40 / length))) : 1
+  let pass = 0,
+    lastMix = mix.current
   const at = c.currentTime + 0.025
   let cursor = 0
   let active: Sound[] = []
@@ -67,26 +97,38 @@ async function monitor(
   }
   const tick = () => {
     const now = c.currentTime
-    progress(Math.min(1, Math.max(0, (now - at) / length)))
-    if (now - at >= length + (part ? 0.25 : 0)) {
+    progress(
+      Math.min(1, Math.max(0, now - at) >= length * cycles ? 1 : (Math.max(0, now - at) % length) / length),
+    )
+    if (now - at >= length * cycles + (part ? 0.25 : 0)) {
       done()
       return
     }
     if (!part) return
     active = active.filter((v) => v.ends > now)
-    while (cursor < part.notes.length && part.notes[cursor].at < now - at + 0.12) {
-      const n = part.notes[cursor++]
-      if (at + n.at + 0.04 < now) continue
-      if (active.length >= 18) active.shift()?.stop(now, true)
-      const start = Math.max(at + n.at, now)
+    if (part.band && mix.current !== lastMix) {
+      lead.gain.setTargetAtTime(mix.current === 'without' ? 0 : 1, now, 0.008)
+      backing.gain.setTargetAtTime(mix.current === 'solo' ? 0 : 1, now, 0.008)
+      lastMix = mix.current
+    }
+    while (pass < cycles && cursor < notes.length && notes[cursor].at + pass * length < now - at + 0.12) {
+      const n = notes[cursor++]
+      const time = at + n.at + pass * length
+      if (cursor === notes.length) {
+        cursor = 0
+        pass++
+      }
+      if (time + 0.04 < now) continue
+      if (active.length >= 32) active.shift()?.stop(now, true)
+      const start = Math.max(time, now)
       const voice = sound(
         c,
-        fx?.input ?? bus,
-        part.patch,
+        n.main ? (fx?.input ?? lead) : backing,
+        n.patch,
         n.note,
-        Math.max(0.1, n.level),
+        Math.max(n.main ? 0.1 : 0.001, n.level),
         start,
-        engine.soundFor(part.patch),
+        engine.soundFor(n.patch),
       )
       voice.stop(start + Math.max(0.018, n.gate))
       active.push(voice)
@@ -116,6 +158,12 @@ export function useListen() {
   const [problem, report] = useState('')
   const [heard, mark] = useState<string[]>([])
   const current = useRef<AbortController>(undefined)
+  const mix = useRef<SongMix>('everyone')
+  const [mixMode, updateMix] = useState<SongMix>('everyone')
+  const setMix = (mode: SongMix) => {
+    mix.current = mode
+    updateMix(mode)
+  }
   const stop = () => {
     current.current?.abort()
     current.current = undefined
@@ -146,6 +194,7 @@ export function useListen() {
     report('')
     void monitor(
       media,
+      mix,
       controller.signal,
       progress,
       () => {
@@ -159,15 +208,11 @@ export function useListen() {
       report('Could not play this sound. Check the audio output or choose another file.')
     })
   }
-  return { play, stop, playing, fraction, problem, heard, clear: () => mark([]) }
+  return { play, stop, playing, fraction, problem, heard, mixMode, setMix, clear: () => mark([]) }
 }
 export type Listener = ReturnType<typeof useListen>
-// Render exactly the selected study, including the learner's patch.
-// Arrangement treats the result as a single layer, never inferred stems.
-export async function renderStudy(
-  record: import('./types').PersonalStudy,
-  part: Preview,
-): Promise<import('../audio/arrange').LoopSource> {
+// Render one real source at a time. No inferred stems or arbitrary source files.
+async function renderPart(part: Preview, name: string): Promise<import('../audio/arrange').Stem> {
   const seconds = part.seconds,
     rate = 32000
   await engine.preparePatch(part.patch)
@@ -187,15 +232,45 @@ export async function renderStudy(
       v.stop(n.at + Math.max(0.018, n.gate))
     }
     const mono = (await c.startRendering()).getChannelData(0)
-    return {
-      id: 'file:' + crypto.randomUUID(),
-      name: record.outline.title,
-      stems: [{ name: record.role, mono, rate }],
-      bars: record.target.beats / 4,
-      start: 0,
-      seconds,
-    }
+    return { name, mono, rate }
   } finally {
     fx?.dispose()
+  }
+}
+export async function renderStudy(
+  record: import('./types').PersonalStudy,
+  part: Preview,
+  replacement?: import('../audio/arrange').Stem,
+): Promise<import('../audio/arrange').LoopSource> {
+  const t = record.target
+  if (t.meter || t.beats % 4 !== 0) throw Error('Arrange uses whole bars of 4/4.')
+  const stems = [replacement ?? (await renderPart(part, record.role))]
+  const seconds = part.seconds,
+    unit = seconds / t.beats
+  const others = record.source.companions ?? []
+  for (const track of others) {
+    const voice = bandVoice(track, t)
+    const name =
+      others.some((p) => p !== track && p.role === track.role) || record.role === track.role
+        ? track.role + ' ' + (track.part + 1)
+        : track.role
+    const notes = voice.hits.map((h) => ({
+      note: h.note,
+      at: h.beat * unit,
+      gate: h.length * unit,
+      level: h.velocity,
+    }))
+    if (notes.length)
+      stems.push(
+        await renderPart({ notes, patch: voice.patch, seconds, drum: voice.role === 'Drums' }, name),
+      )
+  }
+  return {
+    id: 'file:' + crypto.randomUUID(),
+    name: record.outline.title,
+    stems: balanceStems(stems),
+    bars: t.beats / 4,
+    start: 0,
+    seconds,
   }
 }

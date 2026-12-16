@@ -108,9 +108,59 @@ export function decodeSamples(file: ArrayBuffer, info: AiffHeader, offset: numbe
     }
   return mono
 }
+// Read uncompressed PCM directly, including our own WAV takes. This
+// preserves the original frame clock and doesn't depend on a platform
+// decoder for large Album imports. Defer other encodings to the browser.
+export function decodePcmWave(file: ArrayBuffer) {
+  const v = new DataView(file)
+  const tag = (i: number) => String.fromCharCode(...new Uint8Array(file, i, 4))
+  if (v.byteLength < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return
+  let fmt = 0,
+    offset = 0,
+    bytes = 0
+  for (let i = 12; i + 8 <= v.byteLength;) {
+    const id = tag(i),
+      size = v.getUint32(i + 4, true)
+    if (size > v.byteLength - i - 8) throw Error('The WAV file is incomplete.')
+    if (id === 'fmt ' && size >= 16) fmt = i + 8
+    if (id === 'data' && size) {
+      offset = i + 8
+      bytes = size
+    }
+    if (fmt && offset) break
+    i += 8 + size + (size & 1)
+  }
+  if (!fmt || !offset || v.getUint16(fmt, true) !== 1) return
+  const channels = v.getUint16(fmt + 2, true),
+    rate = v.getUint32(fmt + 4, true),
+    stride = v.getUint16(fmt + 12, true),
+    bits = v.getUint16(fmt + 14, true)
+  if (![16, 24, 32].includes(bits)) return
+  if (
+    channels < 1 ||
+    channels > 8 ||
+    rate < 8000 ||
+    rate > 192000 ||
+    stride !== (channels * bits) / 8 ||
+    bytes % stride !== 0
+  )
+    throw Error('Unsupported PCM layout in this WAV.')
+  const frames = bytes / stride
+  return {
+    mono: decodeSamples(
+      file,
+      { channels, rate, frames, offset, bits, stride, little: true },
+      offset,
+      frames,
+    ),
+    rate,
+  }
+}
 export async function decode(c: BaseAudioContext, file: Blob) {
   const data = await file.arrayBuffer()
   if (new TextDecoder().decode(data.slice(0, 4)) === 'FORM') return decodeAIFF(data)
+  const pcm = decodePcmWave(data)
+  if (pcm) return pcm
   const b = await c.decodeAudioData(data)
   const mono = b.getChannelData(0).slice()
   for (let ch = 1; ch < b.numberOfChannels; ch++) {

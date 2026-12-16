@@ -5,6 +5,7 @@
 export const midiLimit = 4 * 1024 * 1024
 export type SongNote = { note: number; beat: number; length: number; velocity: number }
 export type SongPart = {
+  role?: Exclude<PartRole, 'Sound' | 'Arrangement'>
   track: number
   channel: number
   program: number
@@ -285,7 +286,8 @@ export function instrumentName(p: SongPart) {
 }
 export const partRoles = ['Melody', 'Bass', 'Drums', 'Chords', 'Sound', 'Arrangement'] as const
 export type PartRole = (typeof partRoles)[number]
-export function suggestedRole(p: SongPart): PartRole {
+export function suggestedRole(p: SongPart): Exclude<PartRole, 'Sound' | 'Arrangement'> {
+  if (p.role) return p.role
   if (p.drum) return 'Drums'
   if ((p.program >= 32 && p.program <= 39) || p.mean < 49 || /\bbass\b/i.test(p.name)) return 'Bass'
   if (p.poly > 0.39 || /\b(chords?|pads?|comping)\b/i.test(p.name)) return 'Chords'

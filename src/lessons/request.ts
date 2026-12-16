@@ -13,6 +13,7 @@ export type RequestSeed = {
   videoTitle?: string
   source?: LessonSource
   take?: Take
+  savedBars?: { record: import('./types').PersonalStudy; track: number }
 }
 const youtube =
   /\b(?:(?:https?:)?\/\/)?(?:(?:m|music|www)\.)?(?:youtube(?:-nocookie)?\.com\/(?:watch\?[^\s<>"']+|(?:shorts|live|embed)\/[\w-]{11}[^\s<>"']*)|youtu\.be\/[\w-]{11}[^\s<>"']*)/i

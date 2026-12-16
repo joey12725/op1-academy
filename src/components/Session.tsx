@@ -1,3 +1,6 @@
+import { ShapeSong } from '../lessons/ShapeSong'
+import { PlayBand } from '../lessons/SongParts'
+import type { BandSettings } from '../lessons/band'
 import { pulseGrid, silentBar } from '../lib/meter'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import {
@@ -114,8 +117,20 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
   const [mistake, setMistake] = useState(false)
   const [metronome, setClick] = useState(true)
   const grid = pulseGrid(l.phrase.meter)
+  const companions = personal?.source.companions
+  const [range, setRange] = useState(-1)
+  const [songMix, setSongMix] = useState<BandSettings>(() => ({
+    lesson: l.id,
+    level: 0.58,
+    parts: companions?.map((p) => p.part) ?? [],
+  }))
+  const songControls = !!companions && !custom && (stage === 1 || stage === 2)
+  const song = useMemo(
+    () => (songControls && songMix.parts.length ? { ...songMix, offset: Math.max(0, range) } : undefined),
+    [songMix, songControls, range],
+  )
   const [backing, setBacking] = useState<Backing>(
-    !grid.common
+    !grid.common || !!companions
       ? 'off'
       : l.id === 'p3-8' && stage >= 1
         ? 'chords'
@@ -128,7 +143,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
   const [loop, setLoop] = useState(
     () => stage === 1 && getBook().preferences.autoFade && (!getBook().preferences.audioId || !!midi.input),
   )
-  const [includeBacking, setInclude] = useState(true)
+  const [includeBacking, setInclude] = useState(!companions)
   const [lastEar, setLastEar] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [one, setOne] = useState(false)
@@ -144,15 +159,15 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
   const [recordPass, setRecordPass] = useState(false)
   const [onlyAudio, setOnlyAudio] = useState(false)
   const [standard, setStandard] = useState(true)
-  const [bars, setBars] = useState(l.project === 5 ? 0 : 4)
+  const songBars = companions ? Math.max(1, Math.round(l.phrase.beats / grid.bar)) : 0
+  const [bars, setBars] = useState(songBars || (l.project === 5 ? 0 : 4))
   const [genre, setGenre] = useState(l.genre)
   useEffect(() => {
-    tutor({ band: { backing, genre } })
+    tutor({ band: { backing, genre, song } })
     return () => {
       tutor({ band: undefined })
     }
-  }, [backing, genre])
-  const [range, setRange] = useState(-1)
+  }, [backing, genre, song])
   const [final, setFinal] = useState(
     !!getBook().history[l.id]?.finished &&
       getBook().lastSession === l.id &&
@@ -286,7 +301,12 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
         lesson: l.id,
         project: l.project,
         guide: useEar ? 'By ear' : 'Cues',
-        band: { backing: options.role ? 'both' : backing, genre, chordOffset: Math.max(0, range) },
+        band: {
+          song,
+          backing: options.role && !songControls ? 'both' : backing,
+          genre,
+          chordOffset: Math.max(0, range),
+        },
         intent: l.tryIt,
         maxSeconds: maxSecs,
       })
@@ -317,7 +337,8 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
       loop: repeat,
       maxPasses: repeat && book.preferences.autoFade ? 4 : undefined,
       chordOffset: Math.max(0, range),
-      backing: options.role ? 'both' : backing,
+      song,
+      backing: options.role && !songControls ? 'both' : backing,
       genre,
       ghost: ghost && mode === 'play',
       mistake: wrong,
@@ -357,9 +378,9 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
         project: l.project,
         intent: prompt,
         guide: 'Free take',
-        band: { backing, genre },
+        band: { backing, genre, song },
         tempo: machine.tempo,
-        includeBacking: includeBacking && backing !== 'off',
+        includeBacking: includeBacking && (!!song || backing !== 'off'),
         maxSeconds: maxSecs,
         name:
           l.title + ' · ' + (takeMode ? 'B' : 'A') + (member.length >= 2 ? ' ' + (member.length + 1) : ''),
@@ -378,6 +399,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
       click: metronome,
       count: grid.bar,
       backing,
+      song,
       genre,
       onStart: (zero) => {
         if (cap.options) cap.options.downbeat = zero
@@ -439,7 +461,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
         break
       case 'role':
       case 'simplify': {
-        const role = response.action === 'role' && grid.common
+        const role = response.action === 'role' && grid.common && !songControls
         const next = role
           ? {
               ...phrase,
@@ -756,6 +778,14 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                   <Tempo />
                 </div>
               </div>
+              {songControls && (
+                <PlayBand
+                  parts={companions}
+                  settings={songMix}
+                  set={setSongMix}
+                  disabled={doing || cap.busy}
+                />
+              )}
               {backing === 'chords' && <Harmony practice={isCreate} />}
               {isCreate ? (
                 <div className="creation">
@@ -772,7 +802,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                     <Invention
                       lesson={l}
                       last={member[0]}
-                      band={{ backing, genre }}
+                      band={{ backing, genre, song }}
                       onClose={() => {
                         requestAnimationFrame(() => {
                           recordButton.current?.focus()
@@ -785,14 +815,14 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                     />
                   )}
                   <div className="row wrap">
-                    {grid.common ? (
+                    {songControls ? null : grid.common ? (
                       <BackingPicker value={backing} set={setBacking} />
                     ) : (
                       <span className="small">
                         {l.phrase.meter} · {grid.count} pulses per bar
                       </span>
                     )}
-                    {grid.common && (
+                    {grid.common && !songControls && (
                       <select
                         className="select"
                         aria-label="Genre"
@@ -812,9 +842,14 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                       value={bars}
                       onChange={(e) => setBars(+e.target.value)}
                     >
-                      {[4, 8, 16, 0].map((n) => (
+                      {(songBars
+                        ? [...new Set([songBars, songBars * 2, 4, 8, 16, 0])].filter((n) => n <= 32)
+                        : [4, 8, 16, 0]
+                      ).map((n) => (
                         <option key={n} value={n}>
-                          {n ? n + ' bars' : 'Free length'}
+                          {n
+                            ? n + (n === 1 ? ' bar' : ' bars') + (n === songBars ? ' · one pass' : '')
+                            : 'Free length'}
                         </option>
                       ))}
                     </select>
@@ -830,7 +865,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                       <ArrowRight />
                     </button>
                   </div>
-                  {backing !== 'off' && (
+                  {(song || backing !== 'off') && (
                     <label className="check small">
                       <input
                         type="checkbox"
@@ -1013,7 +1048,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                       <Timer />
                       Calibrate
                     </button>
-                    {grid.common ? (
+                    {songControls ? null : grid.common ? (
                       <BackingPicker value={backing} set={setBacking} />
                     ) : (
                       <span className="small">
@@ -1098,13 +1133,15 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
             {member.length ? (
               <>
                 <TakeList takes={member} compare />
-                <button
-                  className="chip"
-                  onClick={() => arrangeLoop(1, member.find((v) => v.keeper)?.id ?? member[0].id)}
-                >
-                  Turn this loop into a song
-                  <ArrowRight />
-                </button>
+                {!companions && (
+                  <button
+                    className="chip"
+                    onClick={() => arrangeLoop(1, member.find((v) => v.keeper)?.id ?? member[0].id)}
+                  >
+                    Turn this loop into a song
+                    <ArrowRight />
+                  </button>
+                )}
               </>
             ) : (
               <p>
@@ -1112,6 +1149,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                 remember, or go back and record a take.
               </p>
             )}
+            {personal && companions && <ShapeSong record={personal} takes={member} />}
             {former.length > 0 && (
               <details>
                 <summary>

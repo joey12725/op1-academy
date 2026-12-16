@@ -557,7 +557,11 @@ test('@portable take a returning dial gesture from the actual simulator into a q
   await expect(p.getByText('You came back to the first value.')).toBeVisible()
   const move = requests[0].context.previousScreens[0]
   expect(move.turn).toBe('blue')
-  expect(move.trace.map((point) => point[1])).toEqual([50, 52, 54, 52, 50])
+  // The Drum screen normalizes ±24 semitones to a 0–100 knob.
+  // Verify the sounding pitches of the gesture, including its return.
+  expect(move.trace.map(([, value]) => Math.round((value - 50) * 0.48 * 1000) / 1000)).toEqual([
+    0, 1, 2, 1, 0,
+  ])
   expect(move.values[0]).toBe(50)
   expect(requests[0]).not.toHaveProperty('audio')
 })

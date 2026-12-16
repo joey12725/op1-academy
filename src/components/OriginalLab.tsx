@@ -137,7 +137,20 @@ function GuestCapture({
             onClick={() => (film ? review(film) : stop.current())}
           >
             {taking ? <Square /> : <Film />}
-            {taking ? elapsed.toFixed(1) + ' / ' + clipLength + ' s · ' : ''}Review loop &amp; stop
+            {taking && (
+              <span
+                style={{
+                  fontVariantNumeric: 'tabular-nums',
+                  fontFamily: 'var(--mono)',
+                  display: 'inline-block',
+                  width: '10ch',
+                  textAlign: 'center',
+                }}
+              >
+                {elapsed.toFixed(1)} / {clipLength} s
+              </span>
+            )}
+            Review loop &amp; stop
           </button>
           <button
             className="chip"

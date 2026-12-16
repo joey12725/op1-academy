@@ -1,3 +1,6 @@
+import { personalPath } from '../course/course'
+import { bandEvents, songBand, type BandSettings } from '../lessons/band'
+import type { Patch } from '../instrument/patches'
 import { clickPositions, pulseGrid, silentBar } from './meter'
 import { useSyncExternalStore } from 'react'
 import { engine } from '../audio/engine'
@@ -30,6 +33,7 @@ export type SessionOptions = {
   maxPasses?: number
   click?: boolean
   backing?: Backing
+  song?: BandSettings
   genre?: number
   grid?: BeatGrid
   ghost?: boolean
@@ -43,7 +47,10 @@ export type SessionOptions = {
   onEnd?: (score?: Score) => void
   onPass?: (score: Score) => void
 }
-type Queued = Hit & { role: 'target' | 'click' | 'bass' | 'drums' | 'riser' | 'chord' }
+type Queued = Hit & {
+  patch?: Patch
+  role: 'companion' | 'target' | 'click' | 'bass' | 'drums' | 'riser' | 'chord'
+}
 export class Transport {
   revision = 0
   mode: RunMode = 'idle'
@@ -162,7 +169,15 @@ export class Transport {
       if (i < 0 || o.click) {
         result.push({ beat: i, note: 0, length: 0.03, role: 'click' })
       }
-    for (let bar = 0; meter.common && bar < duration; bar += 4) {
+    if (o.song) {
+      const record = personalPath.find((p) => p.id === o.song!.lesson)?.personal
+      const band = record?.source.companions && songBand(record.target, record.source.companions, o.song)
+      if (band) {
+        for (const voice of band.voices) void engine.preparePatch(voice.patch)
+        for (const h of bandEvents(band, duration)) result.push({ ...h, role: 'companion' })
+      }
+    }
+    for (let bar = 0; !o.song && meter.common && bar < duration; bar += 4) {
       if (['drums', 'both'].includes(o.backing ?? '')) {
         for (const h of gridPhrase(grid).hits)
           if (bar + h.beat < duration) result.push({ ...h, beat: bar + h.beat, role: 'drums' })
@@ -172,7 +187,7 @@ export class Transport {
           if (bar + h.beat < duration) result.push({ ...h, beat: bar + h.beat, role: 'bass' })
       }
     }
-    if (o.backing === 'chords')
+    if (!o.song && o.backing === 'chords')
       for (const h of harmony(duration, o.chordOffset)) result.push({ ...h, role: 'chord' })
     if (o.drop && o.drop !== 'off') {
       const gap = o.drop === 'half' ? 0.5 : 2
@@ -251,6 +266,20 @@ export class Transport {
       if (at < engine.time - 0.075) continue
       if (n.role === 'click') {
         engine.click(at, mod(n.beat, pulseGrid(o.phrase.meter).bar) === 0)
+        continue
+      }
+      // A score's other instruments stay in the browser, even when
+      // normal backing has a MIDI route. They never trigger key hints.
+      if (n.role === 'companion') {
+        if (n.patch)
+          engine.play(
+            'bg:song:' + this.sequence + '-' + this.index,
+            n.note,
+            n.velocity,
+            at,
+            n.length * unit,
+            n.patch,
+          )
         continue
       }
       const voice: Voice = n.role === 'target' ? o.phrase.kind : n.role === 'drums' ? 'drum' : 'synth'

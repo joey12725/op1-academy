@@ -37,6 +37,8 @@ Have a loop on the original OP-1? In **Jam → Arrange**, choose **Open OP-1 fol
 
 Type **“Teach me the drums from Take On Me by a-ha”** in Astra chat, paste a timestamped YouTube link, or choose **Course → Create a lesson**. Pick a part and a few bars from a community arrangement, describe an idea, or share a short clip you have permission to use. For a video, record the tab with audio or import a file so Astra can hear it and see the moments you choose. A URL alone opens a preview.
 
+If the song has separate parts, switch between **Everyone**, **Just my part** and **Without me** as it plays. Fill the gap, record your own answer, then send your take and up to three supporting parts to Arrange. You can pull out a part for one section and hear the difference on virtual Tape.
+
 Each lesson starts by ear. Hear the reference and the OP-1 version, edit notes, explore two suggested sounds, play slowly, then change one detail. **Course → My lessons** keeps your work in this browser. MIDI files and local score lessons also work without a teacher account. [Make and save a personal lesson](docs/personal-lessons.md).
 
 ![A personal lesson opens with a listening question and a tape player for tapping the rhythm](docs/images/listen.webp)

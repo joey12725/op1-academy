@@ -44,7 +44,37 @@ export const passage = z
         : p.octave === 0 && p.patch < 8 && p.alternate < 8),
   )
 export type Passage = z.infer<typeof passage>
+// A few parts of these bars only, in the score's key. They never need to
+// fit on the live keyboard and never become practice targets.
+export const companion = z
+  .object({
+    part: z.int().min(0).max(65535),
+    name: line(180),
+    role: z.enum(['Melody', 'Drums', 'Bass', 'Chords']),
+    program: z.int().min(0).max(127),
+    hits: z
+      .array(
+        z.object({
+          beat: z.number().min(0).lt(32),
+          length: z.number().positive().max(32),
+          note: z.int().min(0).max(127),
+          velocity: z.number().min(0.001).max(1),
+        }),
+      )
+      .min(1)
+      .max(192),
+  })
+  .refine((p) =>
+    p.hits.every((h, i) => h.beat + h.length <= 32.00001 && (!i || p.hits[i - 1].beat <= h.beat)),
+  )
+export type Companion = z.infer<typeof companion>
 export const sourceSchema = z.object({
+  companions: z
+    .array(companion)
+    .min(1)
+    .max(3)
+    .refine((parts) => new Set(parts.map((p) => p.part)).size === parts.length)
+    .optional(),
   kind: z.enum(['request', 'song', 'midi', 'score', 'clip', 'youtube']),
   title: line(220),
   artist: line(140).optional(),

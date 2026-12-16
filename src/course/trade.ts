@@ -75,6 +75,9 @@ export function openingBar(source: Source, bpm: number, start: number, kind = so
   const elapsed = Math.round((start - (source.downbeat ?? 0)) / sec)
   const band = source.band && {
     ...source.band,
+    ...(source.band.song
+      ? { song: { ...source.band.song, offset: Math.max(0, (source.band.song.offset ?? 0) + elapsed) } }
+      : {}),
     chordOffset: Math.max(0, (source.band.chordOffset ?? 0) + elapsed),
   }
   return {

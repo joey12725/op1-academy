@@ -19,6 +19,7 @@ import { useTutor } from '../lib/teacher'
 import { useBook } from '../lib/progress'
 import { study, ui, navigate } from '../lib/ui'
 import { label, clamp } from '../lib/music'
+import { HearBand } from './SongParts'
 import { useListen } from './listen'
 import { author } from './author'
 import {
@@ -372,6 +373,9 @@ export function Review({
       {index >= 0 && (
         <EventEditor target={working} at={index} select={select} update={update} fail={fail} />
       )}
+      {s.source.companions && (
+        <HearBand player={player} target={working} parts={s.source.companions} warm />
+      )}
       <Comparison value={working} source={s.source} player={player} clip={clip} />
       <div className="row wrap my-tune">
         <button
@@ -592,6 +596,43 @@ export function Review({
           </button>
         </div>
       </details>
+      {s.source.companions && (
+        <details className="my-further">
+          <summary>Learn one of the other parts</summary>
+          <p className="small">
+            Keep this lesson. Start a new one from these same bars, with your line in the backing.
+          </p>
+          <div className="row wrap">
+            {s.source.companions.map((part, i) => (
+              <button
+                className="chip"
+                type="button"
+                key={i}
+                onClick={() =>
+                  openWorkshop({
+                    page: 'create',
+                    seed: {
+                      tab: 'song',
+                      source: s.source,
+                      title: s.source.title,
+                      artist: s.source.artist,
+                      role: part.role,
+                      question:
+                        'Help me play the ' +
+                        part.role.toLowerCase() +
+                        ' in these bars. What can I listen for in the other parts?',
+                      savedBars: { record: s, track: i },
+                    },
+                  })
+                }
+              >
+                <ListMusic />
+                {part.role} · {part.name}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       {s.source.catalog && (
         <button
           className="mini-link"

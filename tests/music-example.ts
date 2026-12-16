@@ -127,3 +127,46 @@ export function soloLine(keys = [60, 64, 67, 72, 67, 64, 62, 60]) {
     )
   })
 }
+// Two bars at 150 BPM. Its 23-semitone melody can only fit with a
+// non-octave move, and the fifth track deliberately doubles that line.
+export function ensembleFile() {
+  const chunk = (name: string, bytes: number[]) => [
+    ...Array.from(name, (c) => c.charCodeAt(0)),
+    0,
+    0,
+    bytes.length >> 8,
+    bytes.length & 255,
+    ...bytes,
+  ]
+  function voice(name: string, channel: number, program: number, notes: number[]) {
+    const bytes = [
+      0,
+      255,
+      3,
+      name.length,
+      ...Array.from(name, (c) => c.charCodeAt(0)),
+      0,
+      192 + channel,
+      program,
+    ]
+    for (const [i, n] of notes.entries())
+      bytes.push(i ? 24 : 0, 144 + channel, n, 96, 72, 128 + channel, n, 0)
+    bytes.push(24, 255, 47, 0)
+    return chunk('MTrk', bytes)
+  }
+  const lead = [50, 57, 62, 73, 69, 64, 57, 62]
+  return new Uint8Array([
+    ...chunk('MThd', [0, 1, 0, 6, 0, 96]),
+    ...chunk('MTrk', [0, 255, 81, 3, 6, 26, 128, 0, 255, 47, 0]),
+    ...voice('Lead', 0, 80, lead),
+    ...voice('Pocket', 9, 0, [36, 38, 36, 38, 42, 36, 38, 36]),
+    ...voice('Bounce', 1, 34, [38, 38, 45, 38, 43, 43, 45, 38]),
+    ...voice('Chords', 2, 89, [62, 65, 65, 57, 55, 55, 53, 50]),
+    ...voice(
+      'Double',
+      3,
+      81,
+      lead.map((n) => n - 12),
+    ),
+  ])
+}

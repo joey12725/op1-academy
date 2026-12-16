@@ -290,7 +290,11 @@ export function Trade({ source }: { source: TradeSource }) {
           <h3>{phase}</h3>
           <span className="badge">
             {bpm} BPM ·{' '}
-            {turn.band?.backing && turn.band.backing !== 'off' ? turn.band.backing : 'No added backing'}
+            {turn.band?.song
+              ? 'Song tracks'
+              : turn.band?.backing && turn.band.backing !== 'off'
+                ? turn.band.backing
+                : 'No added backing'}
           </span>
         </div>
         {!idea ? (

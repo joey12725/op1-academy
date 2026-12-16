@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, ExternalLink, FileMusic, Search } from 'lucide-react'
 import { api } from '../lib/teacher'
 import { clamp, timeText } from '../lib/music'
+import { bandOptions, savedSong } from './band'
+import { ChooseBand } from './SongParts'
 import { firstBar, arrangePart, type PartSettings } from './passage'
 import {
   rankedParts,
@@ -28,7 +30,11 @@ type Match = {
   catalog?: 'score'
   author?: string
 }
-type Selected = { song: MidiSong; source: LessonSource }
+type Selected = {
+  song: MidiSong
+  source: LessonSource
+  saved?: { track: number; role: PartRole; base: number; start: number }
+}
 type Update = (p?: Prepared) => void
 const reduction = (role: PartRole) =>
   role === 'Chords' || role === 'Drums' ? 'full' : role === 'Bass' ? 'low' : 'top'
@@ -80,8 +86,13 @@ function PartPicker({
   clear: () => void
   bar?: number
 }) {
-  const { song, source } = choice
-  const [pick, set] = useState(() => suggestPassage(song, role, undefined, bar))
+  const { song, source, saved } = choice
+  const base = saved?.base ?? 0
+  const [pick, set] = useState(() => {
+    const initial = suggestPassage(song, role, saved?.track, saved ? 0 : bar)
+    if (saved) initial.bars = song.bars.length
+    return initial
+  })
   const part = song.parts[pick.track],
     player = useListen()
   const bars = song.bars.length
@@ -97,6 +108,7 @@ function PartPicker({
     next.bars = pick.bars
     next.grid = pick.grid
     player.stop()
+    select(undefined)
     set(next)
     setRole(next.role)
   }
@@ -107,10 +119,15 @@ function PartPicker({
         set({ ...pick, role })
         return
       }
+      select(undefined)
       const next = suggestPassage(song, role, undefined, pick.first)
       set({ ...next, bars: pick.bars, grid: pick.grid })
     }
   }, [role])
+  const [selection, select] = useState<number[] | undefined>(() =>
+    saved ? song.parts.map((_, i) => i).filter((i) => i !== saved.track) : undefined,
+  )
+  const band = useMemo(() => bandOptions(song, pick), [song, pick])
   const options = useMemo(() => rankedParts(song, role), [song, role])
   const shape = useMemo(() => distribution(song, pick.track), [song, pick.track])
   const max = Math.max(1, ...shape)
@@ -123,11 +140,22 @@ function PartPicker({
             : 'Only drum notes here. Choose Drums or another arrangement.',
       }
     try {
-      return { value: arrangePart(song, pick, source) }
+      const value = arrangePart(song, pick, source)
+      const others = selection ? band.available.filter((p) => selection.includes(p.part)) : band.suggested
+      if (saved) {
+        value.source.bar = base + pick.first + 1
+        value.source.start = (value.source.start ?? 0) + saved.start
+        value.source.end = (value.source.end ?? 0) + saved.start
+        value.source.anchors = value.source.anchors?.map((t) => t + saved.start)
+        value.source.part = instrumentName(song.parts[pick.track])
+        value.source.changes.unshift('From your saved bars at the lesson tempo.')
+      }
+      if (others.length) value.source.companions = others
+      return { value }
     } catch (err) {
       return { error: err instanceof Error ? err.message : 'Try another part.' }
     }
-  }, [pick, source, song, role])
+  }, [pick, source, song, role, band, selection, saved, base])
   useEffect(() => {
     onChange(result.value)
   }, [result, onChange])
@@ -140,7 +168,8 @@ function PartPicker({
       <div className="between wrap">
         <div>
           <div className="eyebrow">
-            {source.kind === 'midi' ? 'MIDI' : 'Community score'} · {timeText(song.seconds)} · {bars} bars
+            {saved ? 'Your saved passage' : source.kind === 'midi' ? 'MIDI' : 'Community score'} ·{' '}
+            {timeText(song.seconds)} · {bars} bars
           </div>
           <strong>{source.title}</strong>{' '}
           {link && (
@@ -226,11 +255,11 @@ function PartPicker({
           <input
             aria-label="Start bar"
             type="number"
-            min={1}
-            max={bars}
+            min={base + 1}
+            max={base + bars}
             key={pick.first}
-            defaultValue={pick.first + 1}
-            onBlur={(e) => update({ first: clamp(Math.round(+e.target.value || 1), 1, bars) - 1 })}
+            defaultValue={pick.first + 1 + base}
+            onBlur={(e) => update({ first: clamp(Math.round(+e.target.value || 1) - base, 1, bars) - 1 })}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
@@ -280,7 +309,8 @@ function PartPicker({
       </div>
       <div className="between wrap">
         <span className="small">
-          Bar {pick.first + 1} starts at {timeText(secondsAt(song.tempo, song.bars[pick.first].beat))} ·{' '}
+          Bar {pick.first + base + 1} starts at{' '}
+          {timeText((saved?.start ?? 0) + secondsAt(song.tempo, song.bars[pick.first].beat))} ·{' '}
           {song.bars[pick.first].meter}
         </span>
         <button className="mini-link" type="button" onClick={() => update({ first: firstBar(song, part) })}>
@@ -292,7 +322,7 @@ function PartPicker({
           <p role="alert">{result.error}</p>
           {role === pick.role && pick.first !== entry && (
             <button type="button" className="chip" onClick={() => update({ first: entry, bars: 1 })}>
-              First notes · bar {entry + 1}
+              First notes · bar {entry + 1 + base}
             </button>
           )}
         </div>
@@ -303,6 +333,13 @@ function PartPicker({
           <p className="small">
             Is this the part you remember? Move along the strip to try a different passage.
           </p>
+          <ChooseBand
+            target={chosen.target}
+            parts={chosen.source.companions ?? []}
+            player={player}
+            change={select}
+            {...band}
+          />
           <Comparison value={chosen.target} source={chosen.source} player={player} />
           {chosen.source.changes.length > 0 && (
             <p className="my-caution">{chosen.source.changes.join(' ')}</p>
@@ -341,7 +378,9 @@ export function SongPicker({
 }) {
   const [title, name] = useState(seed.title?.slice(0, 140) ?? ''),
     [artist, by] = useState(seed.artist?.slice(0, 100) ?? '')
-  const [selected, select] = useState<Selected>(),
+  const [selected, select] = useState<Selected | undefined>(() =>
+      seed.savedBars ? savedSong(seed.savedBars.record, seed.savedBars.track) : undefined,
+    ),
     [matches, setResults] = useState<Match[]>(),
     [more, showMore] = useState(false)
   const [error, report] = useState(''),

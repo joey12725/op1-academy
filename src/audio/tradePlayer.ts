@@ -93,7 +93,7 @@ export async function playTrade({
       intent: 'Change one part of the ending. Keep the pulse.',
       band,
       source: input,
-      includeBacking: !!band && band.backing !== 'off' && !!turn.includesBacking,
+      includeBacking: !!band && (!!band.song || band.backing !== 'off') && !!turn.includesBacking,
       tempo: turn.bpm,
       maxSeconds: barSeconds * 2 + 1,
     })

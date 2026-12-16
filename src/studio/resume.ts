@@ -43,3 +43,66 @@ export async function loadWorking() {
   last = stems
   return { ...plan, source: { ...source, stems } }
 }
+type Entry = { id: string; name: string; date: number }
+const listed = () => read<Entry[]>('arrangementIndex', [])
+function pendingSketch() {
+  const prev = read<Draft | null>(slot, null)
+  if (!prev) return
+  const plan = prev.plan
+  const untouched =
+    prev.source.id === 'demo' &&
+    !prev.version &&
+    !plan.aim &&
+    !plan.prediction &&
+    !plan.reflection &&
+    !plan.next &&
+    !plan.attempts.length &&
+    plan.cues.every((c) => !c.text) &&
+    plan.sections.length === 3 &&
+    plan.sections.every(
+      (s, i) =>
+        s.bars === prev.source.bars &&
+        !s.mute.length &&
+        s.move === 'full' &&
+        s.name === ['Groove', 'Leave', 'Return'][i] &&
+        s.energy === undefined &&
+        s.tension === undefined &&
+        !s.note,
+    )
+  if (untouched) return
+  return prev
+}
+export const workingName = () => pendingSketch()?.source.name
+// Keep a named version of the current sketch before replacing it from a
+// lesson. Wait for PCM and plan writes first. On failure leave both alone.
+export async function protectWorking() {
+  await pending
+  const prev = pendingSketch()
+  if (!prev) return
+  const old = read<{ stamp: string; id: string } | null>('arrange:preserved', null)
+  const stamp = JSON.stringify(prev)
+  if (old?.stamp === stamp && listed().some((p) => p.id === old.id)) return old.id
+  const item = await loadWorking()
+  if (!item) throw Error('The previous sketch could not be read. Reopen Arrange and save it first.')
+  const { sourceKey } = await import('./workshop')
+  if (item.source.id.startsWith('project:')) {
+    const named = await mediaStore<Sketch>('arrangement:' + item.source.id)
+    const summary = ({ source: { stems, ...source }, ...plan }: Sketch) =>
+      JSON.stringify({
+        source,
+        plan,
+        stems: stems.map(({ mono, ...s }) => ({ ...s, length: mono.length })),
+      })
+    if (named && summary(item) === summary(named)) return item.source.id
+  }
+  const id = 'project:' + crypto.randomUUID()
+  const copy = { ...item, source: { ...item.source, id, origin: sourceKey(item.source) } }
+  const key = 'arrangement:' + id
+  await mediaStore(key, copy)
+  if (!write('arrangementIndex', [{ id, date: Date.now(), name: item.source.name }, ...listed()])) {
+    await mediaStore(key, null)
+    throw Error('Could not keep the current sketch. Free some storage or save it from Arrange first.')
+  }
+  write('arrange:preserved', { id, stamp })
+  return id
+}

@@ -51,6 +51,14 @@ const meta = z.object({
       backing: z.enum(['off', 'drums', 'bass', 'both', 'chords']),
       genre: z.int().min(0).max(500),
       chordOffset: z.number().min(0).max(4096).optional(),
+      song: z
+        .object({
+          lesson: personalId,
+          parts: z.array(z.int().min(0).max(65535)).max(3),
+          level: z.number().min(0).max(1),
+          offset: z.number().min(0).max(4096).optional(),
+        })
+        .optional(),
       grid: z
         .object({
           name: z.string().max(400),

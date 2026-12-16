@@ -790,3 +790,164 @@ fieldset.my-stack {
     margin: 6px auto;
   }
 }
+.song-options,
+.band-practice,
+.listen-band.lesson-band {
+  padding: 12px 14px;
+  background: #f3f6f6;
+  border-radius: 14px;
+}
+.listen-band p.small,
+.band-practice p.small {
+  margin: 7px 0 0;
+  line-height: 1.5;
+}
+.song-options .listen-band + details,
+.song-options details[open] p {
+  margin-top: 10px;
+}
+.song-options .listen-band + details {
+  border-top: 1px solid #dce3e4;
+  padding-top: 9px;
+}
+.band-title {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.45;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.band-title svg,
+.band-modes svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+summary.band-title {
+  cursor: pointer;
+}
+summary.band-title::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  margin-left: 3px;
+}
+details[open] > summary.band-title::after {
+  transform: rotate(45deg) translateY(-1px);
+}
+.band-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: stretch;
+  padding: 3px;
+  background: #e1e7e8;
+  border-radius: 12px;
+  max-width: 100%;
+}
+.band-modes button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 13px;
+  flex: auto;
+  font-weight: 630;
+  background: transparent;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 0;
+  min-height: 32px;
+}
+.band-modes button[aria-pressed='true'],
+.band-modes button:hover {
+  background: white;
+  box-shadow: 0 1px 3px #0001;
+}
+.band-modes button[aria-pressed='true'] {
+  color: #ac3602;
+}
+.band-checklist {
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 4px 0 8px;
+}
+.band-choice,
+.band-practice {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.band-choice {
+  padding: 6px 0;
+  border-bottom: 1px solid #dce3e4;
+  font-size: 14px;
+}
+.band-choice .my-check {
+  overflow-wrap: anywhere;
+}
+.band-choice .chip {
+  flex: none;
+}
+.band-practice {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 8px 12px;
+}
+.band-practice details[open] {
+  width: 100%;
+}
+.band-practice details[open] .row {
+  margin-top: 4px;
+}
+.band-practice details button.chip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.band-practice input {
+  min-width: 70px;
+  max-width: 120px;
+}
+.band-practice .chip[aria-pressed='true'] {
+  background: #1e3536;
+  color: white;
+}
+@media (max-width: 520px) {
+  .band-modes button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .band-practice .small {
+    line-height: 1.45;
+  }
+}
+.song-arrange {
+  display: grid;
+  gap: 10px;
+  background: #f2f6f7;
+  padding: 18px;
+  border-radius: 14px;
+  min-width: 0;
+}
+.song-arrange h3,
+.song-arrange p {
+  margin: 0;
+}
+.song-arrange label {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.song-arrange select {
+  max-width: min(280px, 100%);
+  text-overflow: ellipsis;
+}
+.song-arrange .small {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}

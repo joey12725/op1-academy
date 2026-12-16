@@ -3,6 +3,8 @@ import { ArrowRight, Ear, Hand, Play, Square } from 'lucide-react'
 import { machine, useMachine } from '../instrument/machine'
 import { goStage, navigate, ui } from '../lib/ui'
 import { useCapture } from '../audio/record'
+import { protectWorking } from '../studio/resume'
+import { HearBand } from './SongParts'
 import { EarTape } from './EarTape'
 import { engine } from '../audio/engine'
 import { patchFor } from '../instrument/patches'
@@ -89,6 +91,9 @@ export function ListenFirst({ record: s, ready }: { record: PersonalStudy; ready
       </div>
       <h2>{split?.[1] ?? s.outline.listen}</h2>
       {split && <p>{split[2]}</p>}
+      {s.source.companions && (
+        <HearBand target={s.target} parts={s.source.companions} player={player} warm />
+      )}
       <EarTape
         player={player}
         hits={taps}
@@ -208,6 +213,8 @@ export function PersonalCreative({ record: s, notes }: { record: PersonalStudy; 
     try {
       const loop = await renderStudy(s, heard)
       if (!mounted.current) return
+      await protectWorking()
+      if (!mounted.current) return
       navigate('jam', {
         jam: 'arrange',
         arrangeImport: loop,
@@ -215,8 +222,12 @@ export function PersonalCreative({ record: s, notes }: { record: PersonalStudy; 
         arrangeMission: 1,
         showArrangerKeys: false,
       })
-    } catch {
-      warn('The loop could not be rendered. Try the original sound or record your version.')
+    } catch (e) {
+      warn(
+        e instanceof Error
+          ? e.message
+          : 'The loop could not be rendered. Try the original sound or record your version.',
+      )
     } finally {
       if (mounted.current) setBusy(false)
     }
@@ -314,6 +325,11 @@ export function PersonalCreative({ record: s, notes }: { record: PersonalStudy; 
             </Listen>
           </div>
           <div className="row wrap">
+            {(t.meter || t.beats % 4 !== 0) && (
+              <span className="small">
+                Arrange uses whole bars of 4/4. You can still try the return here.
+              </span>
+            )}
             {!t.meter && t.beats % 4 === 0 && (
               <button className="btn primary" disabled={busy || capture.busy} onClick={() => void open()}>
                 {busy ? 'Preparing loop…' : 'Shape this loop'}

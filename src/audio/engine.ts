@@ -491,6 +491,7 @@ export class Engine {
     const sounding = this.active.filter(
       (item) =>
         item.id.startsWith('bg:') === !!backing &&
+        (!id.startsWith('bg:song:') || item.patch === patch) &&
         item.voice.at <= at &&
         item.voice.ends > at &&
         item.kind === (drum ? 'drum' : 'synth'),
@@ -502,7 +503,11 @@ export class Engine {
       })
     // Maintain six simultaneous live voices while letting short drum transients finish.
     if (!drum && sounding.length >= 6) for (const old of sounding.slice(0, -5)) old.voice.stop(at, true)
-    if (this.active.length >= 120) this.active.shift()!.voice.stop(at, true)
+    if (this.active.length >= 120) {
+      // A dense accompaniment must not steal a held key from the player.
+      const oldest = this.active.findIndex((v) => v.id.startsWith('bg:'))
+      this.active.splice(Math.max(0, oldest), 1)[0].voice.stop(at, true)
+    }
     const buffer = this.soundFor(patch)
     const v = sound(
       c,

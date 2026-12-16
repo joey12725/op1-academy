@@ -25,6 +25,17 @@ The studio proposes Melody, Bass, Drums, Chords, Sound or Arrangement. Change it
 
 A lesson holds up to 32 quarter-note beats, 96 attacks, six simultaneous voices and a single register on the original 24-key keyboard. Academy shifts a pitched passage together to preserve its shape. If it cannot fit, try a shorter passage. Practice uses one steady tempo, even if the source speeds up. The lane and metronome follow the selected time signature. In 6/8, count two main pulses. The BPM display still measures quarter notes. Select whole bars on one side of a time-signature change.
 
+## Play the missing part
+
+For a score with several instruments, Academy suggests up to two other parts sounding in your chosen bars. Start with **Everyone**, switch to **Just my part**, then **Without me**. The short loop keeps running while you switch. Hum what disappeared. If you still hear your part, another track may double it. Use **Choose other parts** to listen to each track or select up to three. Only the selected bars are saved.
+
+1. **Play along** starts slowly. Hear the whole passage with **Hear demo**. **Start practice** leaves your part out. If you pick just one bar, the others play that bar with you. **Song tracks** toggles the band. Adjust **Band level & parts** if you cannot hear your keys. The band plays in the browser even when regular backing is routed to MIDI.
+2. In **Make it yours**, change the last note or take out one drum. Let the full pass finish. Leave **Record the backing too** off to keep each part separate. Use headphones when recording a microphone. Keep a take and choose **Listen back**.
+3. For whole bars of 4/4, **Arrange these parts** puts a full, separate take on track 1 and matches the other tracks to your tempo. You can choose another take or the lesson notes. The app keeps the first pass after the count-in and preserves your full recording. It also keeps your previous working sketch in Arrange. Pick a part to leave out, play the sketch, then try **Perform → Add sketch to virtual Tape**.
+4. In **Listen & edit**, choose **Learn one of the other parts**. A new lesson can use the saved bars without looking up the song again. Your previous line becomes part of the backing. Return to **My lessons** to play either role. If you want another passage, reopen the catalog arrangement or original file.
+
+The keyboard adaptation can change the key of the whole group. All pitched instruments move by the same amount. Drum sounds stay on their kit keys. Each part uses a suggested Academy sound. Practice playback keeps a steady tempo. Backups include these short note sequences. Only the part being taught goes to the lesson writer. If you explicitly share a recording that includes backing, Astra can hear the mix.
+
 ## Learn from a video or recording
 
 1. Paste a YouTube link or open a Library workshop and choose **Make a lesson from this**. Preview it and find one gesture. Stop before the part changes. A video from another instrument works too.

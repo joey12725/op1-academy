@@ -13,7 +13,7 @@ import { ui } from '../lib/ui'
 import { noteName, colorFor, type Phrase } from '../lib/music'
 import { MediaPlayer, useSavedTake } from './Takes'
 
-type Accompaniment = { backing: Backing; genre: number }
+type Accompaniment = { backing: Backing; genre: number; song?: import('../lessons/band').BandSettings }
 function playIdea(phrase: Phrase, band: Accompaniment, bpm = machine.tempo, practice = false) {
   if (transport.live) transport.stop()
   if (!phrase.hits.length) return

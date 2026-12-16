@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { Tape, tapeRange, extractTrack, cutRegion, insertRegion, segmentAt } from '../src/audio/tape'
-import { decodeAIFF, saveMidi, wave } from '../src/audio/files'
+import { decodeAIFF, decodePcmWave, saveMidi, wave } from '../src/audio/files'
 
 const input = (n: number) => Float32Array.from({ length: n }, (_, i) => Math.sin(i * 0.43) * 0.44)
 function render(t: Tape, n: number, data?: Float32Array, rate = t.rate) {
@@ -415,4 +415,24 @@ describe('live arrangement between two loops', () => {
     expect(left[2]).toBeCloseTo(0.400125, 6)
     expect(t.state.position).toBeCloseTo(4.00175, 6)
   })
+})
+it('reads local WAV takes on their original sample clock with stereo downmix and bounds checks', async () => {
+  const bytes = await wave(
+    [Float32Array.of(0.5, 0.4, -1), Float32Array.of(-0.5, 0.4, 0.2)],
+    44100,
+  ).arrayBuffer()
+  const result = decodePcmWave(bytes)!
+  expect(result.rate).toBe(44100)
+  expect(result.mono).toHaveLength(3)
+  // Rounding opposite half-steps can leave half a 16-bit sample.
+  expect(Math.abs(result.mono[0])).toBeLessThanOrEqual(1 / 65536)
+  expect(result.mono[1]).toBeCloseTo(0.4, 4)
+  expect(result.mono[2]).toBeCloseTo(-0.4, 4)
+  expect(() => decodePcmWave(bytes.slice(0, -1))).toThrow(/incomplete/)
+  const view = new DataView(bytes)
+  view.setUint16(20, 3, true)
+  expect(decodePcmWave(bytes)).toBeUndefined()
+  view.setUint16(20, 1, true)
+  view.setUint16(32, 0, true)
+  expect(() => decodePcmWave(bytes)).toThrow(/layout/)
 })
