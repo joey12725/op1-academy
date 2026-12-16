@@ -24,7 +24,7 @@ import {
   FolderOpen,
   Video,
 } from 'lucide-react'
-import { ScreenLoop, ScreenPicker } from './ScreenLoop'
+import { ScreenLoop, ScreenPicker, ChatFilm } from './ScreenLoop'
 import { KeyboardMusic } from 'lucide-react'
 import { recentKeys as recent, type KeyClip } from '../lib/keyHistory'
 import { useBook, prefs } from '../lib/progress'
@@ -416,6 +416,7 @@ export function Coach({
           <div key={i} className={'chat message-' + v.role}>
             {v.source && <div className="source">{v.source}</div>}
             {v.text && <p>{v.text}</p>}
+            {v.panelLoop && <ChatFilm loop={v.panelLoop} />}
             {v.visual && <ScreenLoop owner={v} spec={v.visual} add={busy ? undefined : postScreen} />}
             {v.movement && cap.preview?.video && v.movement.take === cap.preview.meta.id && (
               <MovementReplay video={cap.preview.video} movement={v.movement} />

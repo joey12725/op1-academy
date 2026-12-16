@@ -3,6 +3,7 @@ import {
   Camera,
   Crop,
   ImagePlus,
+  Film,
   RotateCcw,
   Scan,
   Send,
@@ -20,7 +21,7 @@ import { panel } from '../lib/ui'
 import { getBook } from '../lib/progress'
 import './screen-compare.css'
 
-function CornerEditor({
+export function CornerEditor({
   frame,
   corners,
   change,
@@ -128,7 +129,7 @@ function CornerEditor({
     </div>
   )
 }
-function PhotoSource({ onFrame }: { onFrame: (frame: PanelFrame) => void }) {
+function PhotoSource({ onFrame, motion }: { onFrame: (frame: PanelFrame) => void; motion: () => void }) {
   const input = useRef<HTMLInputElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const stream = useRef<MediaStream | undefined>(undefined)
@@ -265,6 +266,10 @@ function PhotoSource({ onFrame }: { onFrame: (frame: PanelFrame) => void }) {
               }}
             />
           </div>
+          <button className="chip" onClick={motion}>
+            <Film />
+            Compare motion
+          </button>
           <small>Camera only · no microphone · local preview</small>
         </>
       )}
@@ -281,6 +286,7 @@ export function ScreenCompare({
   spec,
   fraction,
   initialCrop = '',
+  motion,
   back,
   finish,
 }: {
@@ -288,6 +294,7 @@ export function ScreenCompare({
   spec: ScreenSpec
   fraction: number
   initialCrop?: string
+  motion: () => void
   back: () => void
   finish: () => void
 }) {
@@ -443,7 +450,7 @@ export function ScreenCompare({
                   </span>
                 </div>
               ) : (
-                <PhotoSource onFrame={selected} />
+                <PhotoSource onFrame={selected} motion={motion} />
               )}
             </div>
           )}

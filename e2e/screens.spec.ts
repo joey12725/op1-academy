@@ -734,3 +734,115 @@ test('@portable browse moving pictures and post two steps from the instrument di
   expect(posts).toEqual([])
   await noOverflow(p, 'Display gallery and walkthrough')
 })
+test('@portable a private display recording sends only the pairs I mark and keeps my question', async ({
+  ready: p,
+}) => {
+  const sent: {
+    displayCheck?: { pairs: { seconds: number; at: number; target: string; crop: string }[] }
+    history: unknown[]
+    context: object
+  }[] = []
+  await p.route('**/api/status', (r) =>
+    r.fulfill({ json: { teacher: true, mode: 'chatgpt', audio: false, model: 'test' } }),
+  )
+  await p.route('**/api/teacher', (r) => {
+    sent.push(r.request().postDataJSON())
+    return r.fulfill({
+      json: { reply: 'Notice when the second player moves.', grounding: '2 display comparisons' },
+    })
+  })
+  await p.reload()
+  await expect(p.locator('.teacher-name .online')).toBeVisible()
+  await p.evaluate(() => {
+    const data = document.documentElement.dataset
+    // WebKit may retire the JS wrapper for navigator.mediaDevices while
+    // the user is in the picker. Keep the synthetic media object reachable.
+    const mock = navigator.mediaDevices
+    Object.defineProperty(navigator, 'mediaDevices', { value: mock, configurable: true })
+    mock.getUserMedia = async (opts) => {
+      if (!opts?.video || opts.audio !== false) throw Error('This should only ask for video.')
+      const canvas = document.createElement('canvas')
+      canvas.width = 560
+      canvas.height = 330
+      const cx = canvas.getContext('2d')!
+      let n = 0
+      const paint = () => {
+        cx.fillStyle = '#f7f7f7'
+        cx.fillRect(0, 0, 560, 330)
+        cx.fillStyle = '#060608'
+        cx.fillRect(80, 65, 400, 200)
+        cx.fillStyle = '#22edac'
+        cx.fillRect(100 + (n++ % 50) * 4, 165, 120, 3)
+      }
+      paint()
+      const stream = canvas.captureStream(25)
+      const interval = window.setInterval(paint, 40)
+      const track = stream.getVideoTracks()[0]
+      const stop = track.stop.bind(track)
+      track.stop = () => {
+        clearInterval(interval)
+        stop()
+        data.motion = track.readyState
+      }
+      data.motion = 'live'
+      return stream
+    }
+  })
+  await btn(p, 'Show an OP-1 screen in chat').click()
+  const dialog = p.locator('dialog.display-sheet')
+  await btn(p, 'Compare my screen').click()
+  await btn(p, 'Compare motion').click()
+  expect(await p.evaluate(() => document.documentElement.dataset.motion)).toBeUndefined()
+  await btn(p, 'Open camera').click()
+  await btn(p, 'Frame the display').click()
+  await btn(p, 'Record display').click()
+  await expect(btn(p, 'Stop and review')).toBeEnabled()
+  await btn(p, 'Stop and review').click()
+  await expect(dialog.getByAltText('Recording frame')).toBeVisible()
+  expect(await p.evaluate(() => document.documentElement.dataset.motion)).toBe('ended')
+  await dialog.getByLabel('Recording moment').fill('0')
+  await dialog.getByLabel('Align example').fill('1.25')
+  await dialog.getByLabel('Example rate').selectOption('0.75')
+  await btn(p, 'Mark pair').click()
+  await btn(p, 'Next recorded frame').click()
+  await btn(p, 'Mark pair').click()
+  await p.setViewportSize({ width: 390, height: 860 })
+  await noOverflow(p, 'compare my motion')
+  await btn(p, 'Review pairs (2)').click()
+  await dialog.getByLabel('Ask about screen motion').fill('When does the move happen?')
+  expect(sent).toEqual([])
+  await btn(p, 'Send 2 pairs to Astra').click()
+  await expect(dialog).toHaveCount(0)
+  await p.setViewportSize({ width: 1440, height: 960 })
+  await expect(p.getByText('Notice when the second player moves.')).toBeVisible()
+  const loop = p.getByRole('group', { name: 'My display recording' })
+  await expect(loop).toBeVisible()
+  expect(sent).toHaveLength(1)
+  expect(Object.keys(sent[0]).sort()).toEqual(['context', 'displayCheck', 'history', 'question'])
+  expect(sent[0]).toMatchObject({ history: [], context: {} })
+  const pairs = sent[0].displayCheck!.pairs
+  expect(pairs).toHaveLength(2)
+  expect(pairs[0].at).toBe(0)
+  expect(pairs[0].seconds).toBeCloseTo(1.25)
+  expect(pairs[1].at).toBeGreaterThan(0)
+  expect(pairs[1].seconds).toBeCloseTo(1.25 + pairs[1].at * 0.75)
+  for (const pair of pairs) {
+    expect(Object.keys(pair).sort()).toEqual(['at', 'crop', 'seconds', 'target'])
+    expect(pair.crop).toMatch(/^data:image\/jpeg;base64,/)
+    expect(pair.target).toMatch(/^data:image\/jpeg;base64,/)
+  }
+  const storage = await p.evaluate(() => JSON.stringify(localStorage))
+  expect(storage).not.toContain('data:image')
+  expect(storage).toContain('When does the move happen?')
+  await loop.getByRole('button', { name: 'Compare' }).click()
+  await expect(dialog.getByLabel('Example rate')).toHaveValue('0.75')
+  await p.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await btn(p, 'Remove display recording').click()
+  await expect(loop).toHaveCount(0)
+  await expect(p.getByText('When does the move happen?')).toBeVisible()
+  await p.reload()
+  await expect(p.getByText('When does the move happen?')).toBeVisible()
+  await expect(loop).toHaveCount(0)
+  expect(sent).toHaveLength(1)
+})

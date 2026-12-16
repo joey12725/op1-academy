@@ -141,6 +141,18 @@ Try the gesture in Mixer with your own loop. Choose an unused moment where a sin
 
 An example and a camera still can look different because of glare, lens angle, a moving indicator, the user's software version or a simulator approximation. Compare the page and the controls before trying to match individual pixels. This is especially useful when plugging in MIDI cannot tell Academy which screen is open.
 
+### Compare motion
+
+Open **Compare my screen → Compare motion**. Use this for a change that’s hard to describe, such as which drummer takes over, when a pattern wraps or how the Spring drawing reacts to a turn.
+
+1. **Open camera** requests video only. You can also choose a local video file. Set a starting point for a file if your browser knows its length. Choose **Frame the display**, correct the four corners and keep the camera still. The same crop applies throughout.
+2. **Record display** or **Capture selection** keeps up to eight seconds of silent 400 × 200 frames in memory. Stop when you have the move. The camera is released automatically. Check the crop through the entire move, especially if the instrument shifted.
+3. Pause on the first change and use **Align** to move the example to the same instant. **Example rate** changes how the example advances against your recording. The playback speed button slows both. Step between actual captured frames with the arrows. You can trim the local loop to repeat just the change.
+4. **Add private loop to chat** keeps it in this tab for another look. Select **Compare** on that message to reopen it. Removing it or reloading the page clears the loop. Nothing is uploaded by posting this local item.
+5. For help, select **Mark pair** at a few moments, then **Review pairs**. Each mark fixes the two images and their times. Re-aligning or trimming does not change marks. Remove any you don’t want to share. Only the separate Send button sends these one to six pairs of JPEGs, the example configuration, times and your question. The full recording, audio, other messages and source file stay out of the request. The question and response stay in chat after reload.
+
+The recording samples at most about 16 frames per second. Real frame spacing depends on the source and browser. A comparison can establish which indicators are visible at each marked instant. Use the note and timing exercises for playing accuracy.
+
 ## What the example is doing
 
 The miniature screen and the playable instrument use the same drawing code. Each chat example has its own state and clock. Playback never presses a hardware button, writes to the sequencer, arms a track, requests camera access or sends MIDI. A speaker button enables local audio on supported examples. Speech pauses during these previews. Closing, scrolling away or starting a take stops the sound. To open examples paused, enable reduced motion.
@@ -150,4 +162,4 @@ A demonstration shows a configuration or gesture. It cannot read the real instru
 The [original OP-1 screen reference](https://teenage.engineering/guides/op-1/original/reference) and individual chapters informed these independent drawings. They use geometric lettering, distinct synth and modulation panels, moving machines, a sampler waveform and handling for Shift and the soft keys. There is no firmware or vendor artwork in the player. Timings, fonts, indicator positions, patch ranges, DSP and some gesture responses are approximations. The [verification notes](testing.md) distinguish browser checks from comparisons that require hardware.
 ## Can I try this in my own firmware?
 
-An expanded demonstration also offers [Original OS lab](original-os.md). The optional processor emulator needs device-specific files. For a physical instrument, use **Compare my screen** with a photo instead.
+An expanded demonstration also offers [Original OS lab](original-os.md). The optional processor emulator needs device-specific files. For a physical instrument, **Compare my screen** works with stills and short recordings.

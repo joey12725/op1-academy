@@ -58,6 +58,7 @@ export type Suggestion = { label: string; band?: Accompaniment } & (
   | ({ type: 'groove'; offer?: BeatOffer } & GrooveRequest)
 )
 export type ChatMessage = {
+  panelLoop?: import('../instrument/screenFilm').PanelLoop
   references?: string[]
   role: 'student' | 'coach'
   text: string
@@ -265,10 +266,43 @@ export async function dictate() {
     tutor({ error: captureError(e), transcribing: false })
   }
 }
+function withoutClip(entry: ChatMessage): ChatMessage[] {
+  if (!entry.panelLoop) return [entry]
+  if (!entry.text) return []
+  const saved = { ...entry }
+  delete saved.panelLoop
+  return [saved]
+}
 function setConversation(key: string, list: ChatMessage[]) {
   const messages = { ...useTutor.getState().messages, [key]: list.slice(-24) }
   tutor({ messages })
-  write('dialogue', messages)
+  // Only the local tab holds cropped recordings. Neither stored chat nor a
+  // later question contains the frames, even after a subsequent chat write.
+  write(
+    'dialogue',
+    Object.fromEntries(Object.entries(messages).map(([key, list]) => [key, list.flatMap(withoutClip)])),
+  )
+}
+export function postPanelLoop(loop: NonNullable<ChatMessage['panelLoop']>) {
+  const key = threadKey(),
+    state = useTutor.getState()
+  if (state.busy) return false
+  setConversation(key, [
+    ...(state.messages[key] ?? []),
+    { role: 'student', text: '', source: 'My screen · this session only', panelLoop: loop },
+  ])
+  panel()
+  ui({ showTeacher: true })
+  return true
+}
+export function removePanelLoop(loop: NonNullable<ChatMessage['panelLoop']>) {
+  const key = threadKey(),
+    state = useTutor.getState()
+  if (!state.busy)
+    setConversation(
+      key,
+      (state.messages[key] ?? []).flatMap((v) => (v.panelLoop === loop ? withoutClip(v) : [v])),
+    )
 }
 export function postScreen(visual: ScreenSpec, next?: ScreenSpec[]) {
   const key = threadKey(),
@@ -310,7 +344,9 @@ export function resetConversation() {
   setConversation(threadKey(), [])
   tutor({ error: '', draft: '', busy: false, inspecting: undefined })
 }
-export type DisplayCheck = { visual: ScreenSpec; seconds: number; target: string; crop: string }
+export type DisplayCheck =
+  | { visual: ScreenSpec; seconds: number; target: string; crop: string }
+  | { visual: ScreenSpec; pairs: import('../instrument/screenFilm').Pair[] }
 export async function ask(
   text: string,
   attachment?: Take | PairAudio,
@@ -321,8 +357,10 @@ export async function ask(
     motion,
     trade,
     displayCheck,
+    localFilm,
   }: {
     displayCheck?: DisplayCheck
+    localFilm?: ChatMessage['panelLoop']
     trade?: Turn
     range?: ReviewRange
     frames?: CameraFrame[]
@@ -367,8 +405,14 @@ export async function ask(
   const entry: ChatMessage = {
     role: 'student',
     text: question,
+    panelLoop: localFilm,
     source: displayCheck
-      ? 'Cropped display + example'
+      ? 'pairs' in displayCheck
+        ? displayCheck.pairs.length +
+          (displayCheck.pairs.length === 1
+            ? ' selected pair · screen only'
+            : ' selected pairs · screen only')
+        : 'Cropped display + example'
       : comparison
         ? 'Audio comparison · A then B'
         : take

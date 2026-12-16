@@ -23,7 +23,7 @@ Try *“I like the first four bars. Where could I take something out so the next
 
 - **Recent keys** includes selected pitches and approximate timing from your input. MIDI carries no recorded sound.
 - **Record an OP-1 sample** lets you select an instrument input, microphone or the virtual OP-1. Use the plus button to import an audio file or open a saved take. Listen locally, choose an excerpt and press Send when ready.
-- **Compare my screen** is in the [screen viewer](screens.md#compare-a-real-display). You can use a photo without recording audio. Only **Send both screens** requests a model comparison of the displayed crop and example. This needs image input on the selected provider.
+- **Compare my screen** is in the [screen viewer](screens.md#compare-a-real-display). You can use a photo without recording audio. Only **Send both screens** requests a model comparison of the displayed crop and example. **Compare motion** can keep a short private loop in the current tab. Mark and review up to six pairs of still images, then use its separate Send button to share only those pairs, example settings, times and a question. These comparisons need image input on the selected provider.
 - **Record a camera clip** lets you see the framing before recording. Use **Check my hands** for a guided pass with a count-in. Point the camera at the keys and keep other people and identifying details out of frame.
 - **Compare two takes** in My takes, listen blind and choose a version. Select **Ask Astra to compare**, adjust the start of each excerpt and review the combined audio before sending. The comparison request omits the take names, your choice and prior messages. Include any detail you want to discuss in the question.
 

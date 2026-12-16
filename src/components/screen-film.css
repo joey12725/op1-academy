@@ -1,0 +1,176 @@
+.film-source,
+.film-review {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.film-source p,
+.film-review p {
+  margin: 0;
+}
+.film-source {
+  width: min(100%, 760px);
+  margin: auto;
+}
+.film-source .film-start {
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+  background: #f5f7f6;
+  padding: 32px;
+  border-radius: 16px;
+  text-align: center;
+}
+.film-start h4 {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.film-start p {
+  max-width: 47ch;
+}
+.film-start .row {
+  justify-content: center;
+}
+.film-source video {
+  background: #060609;
+  border-radius: 12px;
+  max-height: 55dvh;
+  width: 100%;
+  object-fit: contain;
+}
+.film-source > button {
+  justify-self: center;
+}
+.film-source label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.film-source input {
+  flex: 1;
+  min-width: 0;
+}
+.film-review .film-comparison {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.film-comparison section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
+}
+.film-comparison section > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+}
+.film-comparison section > div:first-child span {
+  font-variant-numeric: tabular-nums;
+  color: #596164;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.film-comparison .oled-bezel img,
+.film-inline .oled-bezel img,
+.film-pair img {
+  width: 100%;
+  aspect-ratio: 2;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  background: #060609;
+}
+.film-review .film-comparison .row {
+  justify-content: center;
+}
+.film-comparison .screen-transport span {
+  font-size: 12px;
+  padding: 4px 2px 4px 6px;
+}
+.film-review .setting-hint {
+  font-size: 13px;
+}
+.film-review details summary {
+  font-size: 13px;
+  cursor: pointer;
+}
+.film-review details[open] summary {
+  margin-bottom: 10px;
+}
+.film-review .film-pin img {
+  width: 46px;
+  border-radius: 4px;
+}
+.film-review .film-pairs {
+  height: auto;
+  max-height: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 14px;
+}
+.film-pair {
+  display: grid;
+  gap: 14px;
+  align-items: center;
+  grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1fr) 32px;
+}
+.film-pair img {
+  border-radius: 9px;
+  margin-bottom: 4px;
+}
+.film-pair span {
+  font-size: 13px;
+  color: #515960;
+}
+.film-review textarea {
+  font: inherit;
+  padding: 12px 15px;
+  background: #f5f7f6;
+  border: 1px solid #dee6e3;
+  border-radius: 11px;
+  width: 100%;
+  resize: vertical;
+}
+.chat .film-inline {
+  color: #22292b;
+}
+.film-inline .setting-hint {
+  font-size: 11px;
+  margin-top: 7px;
+}
+@media (max-width: 750px) {
+  .film-review .film-comparison {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+  .film-review .film-comparison section {
+    gap: 4px;
+  }
+  .film-comparison .oled-bezel img,
+  .film-comparison .oled-bezel canvas {
+    max-height: 22dvh;
+    object-fit: contain;
+  }
+  .film-pair {
+    gap: 5px;
+    grid-template-columns: 10px minmax(0, 1fr) minmax(0, 1fr) 27px;
+  }
+  .film-pair span {
+    font-size: 11px;
+  }
+  .film-source .film-start {
+    padding: 19px;
+  }
+  .film-review textarea {
+    font-size: 16px;
+  }
+}

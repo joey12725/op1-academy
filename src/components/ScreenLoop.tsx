@@ -43,6 +43,9 @@ import { PathPracticeBoard } from './PathPracticeBoard'
 import { DialPracticeBoard } from './DialPracticeBoard'
 import { canRehearseDial } from '../instrument/dialPractice'
 import { OriginalLab } from './OriginalLab'
+import { FilmSource } from './FilmSource'
+import { FilmReview, InlineFilm, makePanelLoop } from './ScreenFilm'
+import type { ScreenFilm, PanelLoop } from '../instrument/screenFilm'
 import { ScreenCompare } from './ScreenCompare'
 import { ScreenInstrument } from './ScreenInstrument'
 import { EntryPracticeBoard } from './EntryPracticeBoard'
@@ -772,6 +775,7 @@ function Inspector({
   const [showInstrument, toggle] = useState(Boolean(initial.find))
   const [original, emulate] = useState(false)
   const [still, freeze] = useState('')
+  const [film, recordFilm] = useState<ScreenFilm | 'source'>()
   const [comparing, compare] = useState(false)
   const [editing, edit] = useState(false)
   const [rehearsal, rehearse] = useState(false)
@@ -804,12 +808,33 @@ function Inspector({
         />
       </Sheet>
     )
+  if (film) {
+    const back = () => recordFilm(undefined)
+    return (
+      <Sheet title={'Compare motion · ' + spec.screen} wide close={back}>
+        {film === 'source' ? (
+          <FilmSource back={back} accept={recordFilm} />
+        ) : (
+          <FilmReview
+            initial={makePanelLoop(film, spec)}
+            back={back}
+            finish={close}
+            retry={film.origin === 'guest' ? undefined : () => recordFilm('source')}
+          />
+        )}
+      </Sheet>
+    )
+  }
   if (original)
     return (
       <Sheet wide title="Original OS lab" close={() => emulate(false)}>
         <OriginalLab
           movie={movie}
           back={() => emulate(false)}
+          record={(clip) => {
+            emulate(false)
+            recordFilm(clip)
+          }}
           freeze={(image) => {
             freeze(image)
             emulate(false)
@@ -828,6 +853,7 @@ function Inspector({
           spec={spec}
           fraction={playhead.fraction}
           initialCrop={still}
+          motion={() => recordFilm('source')}
           back={() => compare(false)}
           finish={close}
         />
@@ -1110,6 +1136,18 @@ export function ScreenLoop({
         </>
       )}
     </div>
+  )
+}
+
+export function ChatFilm({ loop }: { loop: PanelLoop }) {
+  const [open, show] = useState(false)
+  const close = () => show(false)
+  return open ? (
+    <Sheet title={'Compare motion · ' + loop.spec.screen} wide close={close}>
+      <FilmReview initial={loop} back={close} finish={close} posted />
+    </Sheet>
+  ) : (
+    <InlineFilm loop={loop} inspect={() => show(true)} />
   )
 }
 

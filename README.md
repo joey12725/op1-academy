@@ -49,7 +49,7 @@ After turning a virtual dial, click the instrument’s display and choose **Repl
 
 To train your ears, choose **Spring → Try these moves**. Compare the two sounds, adjust the orange dial and listen again with the example hidden. [Match a dial by ear](docs/screens.md#match-one-dial-by-ear) works on synthesis, sampler, effect, modulation and mixer examples.
 
-For a patch that changes over time, select **Value → See what it moves**. Read the routing on T4 and follow the moving control on its own screen. To check a physical setup, pause the example and choose **Compare my screen**. Take a still or choose a photo, adjust the crop and slide between the two images. Sending them to Astra is a separate action.
+For a patch that changes over time, select **Value → See what it moves**. Read the routing on T4 and follow the moving control on its own screen. To check a physical setup, pause the example and choose **Compare my screen**. Take a still or choose a photo, adjust the crop and slide between the two images. For a moving display, choose **Compare motion**. Line up a short recording with the animation, slow them down together and keep a private loop in this tab. Sharing specific pairs of frames with Astra is a separate action.
 
 ## Learn at your own pace
 

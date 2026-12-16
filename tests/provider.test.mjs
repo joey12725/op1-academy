@@ -388,6 +388,36 @@ describe('two stills for one OP-1 screen check', () => {
       visual: { screen: 'Finger' },
     })
   })
+  it('keeps ordered display pairs together and allows a wrapped or slowed reference clock', () => {
+    const { visual, ...images } = displayCheck
+    const a = { ...images, at: 0.125 },
+      b = { ...images, at: 1.257, seconds: 0.31, target: jpeg + 'c', crop: jpeg + 'd' }
+    const input = (pairs) => ({ ...check, displayCheck: { visual, pairs } })
+    const req = validateMedia(input([a, b]))
+    const body = prompt(req)
+    const content = body.input[0].content
+    expect(content.filter((x) => x.type === 'input_image').map((x) => x.image_url)).toEqual([
+      a.target,
+      a.crop,
+      b.target,
+      b.crop,
+    ])
+    expect(content[5].text).toContain('0.310')
+    expect(content[7].text).toContain('1.257')
+    expect(body.instructions).toContain('ordered pairs')
+    expect(cleanResponse('{"reply":"Listen for the return."}', req).grounding).toBe('2 display comparisons')
+    for (const list of [
+      [],
+      [a, a],
+      [b, a],
+      [{ ...a, at: 8.1 }],
+      [{ ...a, source: 'private' }],
+      [{ ...a, crop: 'file:///video' }],
+      Array.from({ length: 7 }, (_, i) => ({ ...a, at: i })),
+    ])
+      expect(() => validateMedia(input(list))).toThrow()
+    expect(() => validateMedia({ ...input([a]), displayCheck: { ...displayCheck, pairs: [a] } })).toThrow()
+  })
   it('rejects remote references, unknown screens, or extra media and history', () => {
     for (const bad of [
       { target: 'https://example.org/source.jpg' },

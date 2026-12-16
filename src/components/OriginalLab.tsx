@@ -6,11 +6,14 @@ import {
   Download,
   FileKey2,
   Focus,
+  Film,
+  Square,
   HardDrive,
   Power,
   ShieldCheck,
 } from 'lucide-react'
 import { deviceSizes, LocalGuest, type Phase } from '../instrument/emulator'
+import { ScreenRecorder, clipLength, type ScreenFilm } from '../instrument/screenFilm'
 import { useMidi } from '../instrument/machine'
 import { panelShortcut } from '../instrument/panelKeys'
 import type { Movie } from '../instrument/movie'
@@ -22,6 +25,7 @@ type Props = {
   movie: Movie
   back: () => void
   freeze: (image: string) => void
+  record: (clip: ScreenFilm) => void
   children: ReactNode
 }
 type Status = { ready: boolean; release: string }
@@ -68,6 +72,99 @@ function DevicePicker({ item, file, change }: { item: Device; file?: File; chang
   )
 }
 
+/** Sample the same display that is blitted onto the panel. Stopping the
+ * emulator is a separate, explicit choice even at the eight-second cap. */
+function GuestCapture({
+  screen,
+  review,
+}: {
+  screen: HTMLCanvasElement
+  review: (clip: ScreenFilm) => void
+}) {
+  const [taking, start] = useState(false)
+  const [elapsed, mark] = useState(0)
+  const [film, save] = useState<ScreenFilm>()
+  const [error, show] = useState('')
+  const stop = useRef<() => void>(() => {})
+  const onReview = useRef(review)
+  onReview.current = review
+  useEffect(() => {
+    if (!taking) return
+    const recorder = new ScreenRecorder('guest', () => screen.toDataURL('image/jpeg', 0.95))
+    const began = performance.now()
+    let id = 0
+    const finish = (watch: boolean) => {
+      cancelAnimationFrame(id)
+      start(false)
+      try {
+        const clip = recorder.finish((performance.now() - began) / 1000)
+        if (watch) onReview.current(clip)
+        else save(clip)
+      } catch (e) {
+        show((e as Error).message)
+      }
+    }
+    stop.current = () => finish(true)
+    const frame = () => {
+      const t = (performance.now() - began) / 1000
+      try {
+        if (!recorder.push(t)) {
+          finish(false)
+          return
+        }
+        mark(Math.floor(10 * t) / 10)
+        id = requestAnimationFrame(frame)
+      } catch (e) {
+        show((e as Error).message)
+        start(false)
+      }
+    }
+    frame()
+    return () => cancelAnimationFrame(id)
+  }, [screen, taking])
+  return (
+    <>
+      {error && (
+        <small className="error-message" role="alert">
+          {error}
+        </small>
+      )}
+      {taking || film ? (
+        <>
+          <button
+            className="chip"
+            disabled={taking && elapsed < 0.2}
+            onClick={() => (film ? review(film) : stop.current())}
+          >
+            {taking ? <Square /> : <Film />}
+            {taking ? elapsed.toFixed(1) + ' / ' + clipLength + ' s · ' : ''}Review loop &amp; stop
+          </button>
+          <button
+            className="chip"
+            onClick={() => {
+              start(false)
+              save(undefined)
+            }}
+          >
+            Discard loop
+          </button>
+        </>
+      ) : (
+        <button
+          className="chip"
+          onClick={() => {
+            show('')
+            mark(0)
+            start(true)
+          }}
+        >
+          <Film /> Record screen loop
+        </button>
+      )}
+    </>
+  )
+}
+
 function Live({
   phase,
   guest,
@@ -75,6 +172,7 @@ function Live({
   screen,
   stop,
   freeze,
+  record,
   children,
 }: Props & {
   phase: Step
@@ -146,6 +244,7 @@ function Live({
               : 'Waiting for the first frame…'}
         </span>
         <div className="row wrap">
+          {ready && <GuestCapture screen={screen} review={record} />}
           <button
             className="chip"
             disabled={!ready}
@@ -247,7 +346,8 @@ function Live({
             {bridge.input ? ' MIDI input plays this panel only.' : ''}
           </p>
           <p className="setting-hint">
-            Closing clears all changes. Only the lit display will be kept for comparison if you freeze.
+            Closing clears all changes. Freeze a frame or record up to eight seconds of the display for
+            comparison. No audio is captured.
           </p>
         </div>
         <div>
