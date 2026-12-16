@@ -134,7 +134,7 @@ export const recipes = {
     'recording-external-sources',
     'drum shift+s8|Choose a spare Drum slot. Select a sample-based kit and confirm with the slot key.',
     'shift+mic k0|Open input with Shift + Mic. Choose FM radio using blue. You may need to enable it the first time.',
-    'k1|Tune with green. Look for a burst of static, a vowel and a little click. The Jam studio has a simulated radio for practice.',
+    'k1|Tune with green. Listen for static, a vowel and a click. In Academy, use Practice radio offline or choose a city in Settings → Radio.',
     'k2 k3|White sets the trigger threshold. Set a clear level with orange.',
     'n0|Hold a key to sample. Release before 12 seconds. In the browser, open Sample and arm key recording first.',
     't1 n0 k1 k2|Pick a key, then turn green and white until it plays just the click. Choose another key and find the vowel.',

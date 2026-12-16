@@ -146,8 +146,17 @@ On the other computer, choose **Open backup**. Check the listed sketches, then *
 
 ## Make a kit from the radio
 
-Try **Jam → Sample → Record from → Practice radio**. Tune with the green encoder or press it to seek the next station. Arm the sampler, hold a key through one interesting sound, then release. Take one dry attack, a tiny piece of background noise and a pitched tail. Play them as kick, hat and hook.
+Choose a station in another city and turn one sound into a kit. You need no microphone, GPS, account or physical OP-1.
 
-For a longer pass, use **Jam → Tape → Route radio to Tape**. Choose an unused track and start an overdub. Turn the tuner slowly across the edge of a station. End the overdub and stop the radio to hear the recording alone. The practice radio plays five generated signals locally and requires no microphone permission. It also works as the external signal for the Element LFO.
+1. Open **Settings → Radio**. Pick a suggested city or search for a city or country and choose a result. Academy remembers this dial in your browser. It waits for you to start listening.
+2. In **Jam → Sample**, choose a spare Drum slot and set **Record from** to **World radio**. Press **Tune in**. You can also change location here. For offline practice, choose **Use Practice radio** to hear five original loops.
+3. Turn the green encoder or drag the tuner. Pause on a mark until **Live** appears. Press green to seek to the next station, including the next group of 16, or choose one by name. The frequencies and static are simulated. Location and distance come from directory listings. If coverage is sparse, look for nearby, regional or country listings.
+4. Press **Arm for key hold**. Hold a virtual key or **Z** through a sound and release to load it. You can also use **Record radio → Stop & load**. Try three short slices from the same recording. Pitch a thump down for the kick, take a little hiss for the hat and use a vowel for the hook.
+
+For a longer pass, use **Jam → Tape → Route radio to Tape**. Wait for **Live**, choose a spare track and press **Overdub**. Turn green slowly to add a little static at the edge of the station. End the overdub and stop the radio to hear the recording alone. Both radios also work as the external signal for the Element LFO.
+
+**No signal?** Use **Retry station** or **Seek next**. A station may be offline, blocked in your region or using an unsupported stream. **Refresh stations** rebuilds your dial. **Forget location** clears the saved listing and switches to Practice radio. Hiding the tab stops the receiver.
+
+**Network use.** A place search sends the terms you submit to [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api). The local server asks [Radio Browser](https://docs.radio-browser.info/) for listings by country and sometimes by region or city name. It connects to the selected broadcaster and reports a sustained play to the directory. Direct MP3, AAC and Ogg streams depend on browser support. The radio needs no teacher connection.
 
 On the physical OP-1, use **Shift + Mic** to choose the radio and green to tune. In Tape or Mixer, Mic toggles the external input. See [Recording external sources](https://teenage.engineering/guides/op-1/original/recording-external-sources). Use recordings you have permission to share when releasing your music.

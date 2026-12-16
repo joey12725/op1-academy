@@ -1,3 +1,4 @@
+import { inputBus } from './inputBus'
 import { engine } from './engine'
 import { simulationName } from './simulatedInput'
 import { capture, openInput, stopTracks, type Take } from './record'
@@ -44,7 +45,7 @@ export async function rememberJam(
     signal.throwIfAborted()
     // Stay on the instrument's audio clock. Going through a MediaStream
     // destination and back can lag or lose blocks under rendering load.
-    const input = device ? c.createMediaStreamSource(device) : undefined
+    const input = device ? inputBus(c, device) : undefined
     if (device) device.getAudioTracks()[0].onended = lost
     const nodes = engine.recordingNodes(false, opts.includeBacking, input)
     const tap = new AudioWorkletNode(c, 'op1-jam-memory', {

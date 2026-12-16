@@ -1,3 +1,4 @@
+import { inputBus, disconnectInput } from '../audio/inputBus'
 import { useState, useRef, useEffect } from 'react'
 import {
   Cable,
@@ -429,7 +430,7 @@ function InputSetup() {
   useEffect(() => {
     if (!meter) return
     const c = engine.start(),
-      src = c.createMediaStreamSource(meter),
+      src = inputBus(c, meter),
       fft = c.createAnalyser()
     src.connect(fft)
     const data = new Float32Array(512)
@@ -440,7 +441,7 @@ function InputSetup() {
     }, 68)
     return () => {
       clearInterval(timer)
-      src.disconnect()
+      disconnectInput(src, fft)
       fft.disconnect()
     }
   }, [meter])

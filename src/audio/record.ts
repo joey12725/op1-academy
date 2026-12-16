@@ -1,3 +1,4 @@
+import { inputBus } from './inputBus'
 import { useSyncExternalStore } from 'react'
 import { pcmRecorder, type AudioRecorder } from './pcm'
 import { engine } from './engine'
@@ -216,7 +217,7 @@ export class Capture {
       if (this.backing) this.inputName += options.mixTape ? ' + virtual Tape' : ' + backing'
       if ((prefs.lossless || !window.MediaRecorder) && c.audioWorklet) {
         const nodes = input
-          ? (this.backing?.nodes ?? [c.createMediaStreamSource(sound)])
+          ? (this.backing?.nodes ?? [inputBus(c, sound)])
           : engine.recordingNodes(options.solo, options.includeBacking && !options.mixTape)
         const recorder = await pcmRecorder(c, nodes)
         if (id !== this.openId) {

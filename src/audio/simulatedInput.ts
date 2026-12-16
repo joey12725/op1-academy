@@ -1,3 +1,4 @@
+import { localOutput } from './inputBus'
 import { foleySignal } from './crate'
 import { midiToHz } from '../lib/music'
 
@@ -77,11 +78,10 @@ const live = new WeakMap<
 >()
 
 export function simulateInput(c: AudioContext, signal: Signal, waitForTrigger = false) {
-  const out = c.createMediaStreamDestination()
   const node = c.createBufferSource()
   node.buffer = signalBuffer(c, signal)
   node.loop = true
-  node.connect(out)
+  const out = localOutput(c, node)
   let started = false
   const trigger = () => {
     if (!started) {

@@ -21,6 +21,7 @@ import { useCapture } from '../audio/record'
 import { DialogBox, Toggle } from './Controls'
 import { Astra } from './Icons'
 
+import { RadioSettings } from './RadioSettings'
 import { FactoryLibrary } from './FactoryLibrary'
 const usage = 'https://chatgpt.com/settings/usage'
 export function Settings() {
@@ -142,8 +143,8 @@ function SettingsBody({ c }: { c: ProviderStatus }) {
     )
   return (
     <>
-      <div className="segmented">
-        {['Teacher', 'Voice', 'Practice'].map((s, i) => (
+      <div className="segmented settings-tabs">
+        {['Teacher', 'Voice', 'Practice', 'Radio'].map((s, i) => (
           <button
             key={s}
             className={tab === i ? 'selected' : ''}
@@ -158,7 +159,9 @@ function SettingsBody({ c }: { c: ProviderStatus }) {
           </button>
         ))}
       </div>
-      {tab === 0 ? (
+      {tab === 3 ? (
+        <RadioSettings />
+      ) : tab === 0 ? (
         <>
           <div className="teacher-id">
             <Astra />

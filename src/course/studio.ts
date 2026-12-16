@@ -47,7 +47,8 @@ const tools: Partial<Record<RecipeId, StudyTool>> = {
   radio: {
     tool: 'sample',
     label: 'Radio kit',
-    prompt: 'Tune the practice radio. Capture a few seconds and give two different noises their own keys.',
+    prompt:
+      'Tune Practice radio or a live station on World radio. Capture a few seconds and give two different noises their own keys.',
   },
   layerSample: {
     tool: 'sample',

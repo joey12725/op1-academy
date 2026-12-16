@@ -9,14 +9,15 @@ import {
   RotateCcw,
   Scissors,
   Square,
-  Volume2,
 } from 'lucide-react'
 import { fileTypes, Level, SourcePicker } from '../components/Attach'
 import { useCapture, getTake, openInput, captureError, stopTracks } from '../audio/record'
 import { sampleInput, type SampleProgress } from '../audio/sampleInput'
 import { simulatedInput, triggerSimulation } from '../audio/simulatedInput'
 import { thresholdDb } from '../audio/sampling'
-import { practiceRadio, radioFrequency, reception, seekStation } from '../audio/radio'
+import { reception, seekStation } from '../audio/radio'
+import { useRadio, radioName } from '../lib/radio'
+import { RadioTuner } from '../components/RadioTuner'
 import { engine } from '../audio/engine'
 import { prepareSample } from '../audio/samplePatch'
 import { resample44100, samplePatch, patchName } from '../audio/aiff'
@@ -27,7 +28,7 @@ import type { Slice, Patch } from '../instrument/patches'
 import { clamp, LOW, keyIndex, shortcutKeys, type Voice } from '../lib/music'
 import { useNoteNames } from '../instrument/noteNames'
 import { useBook } from '../lib/progress'
-import { useDevices } from '../lib/devices'
+import { useDevices, receiveRadio } from '../lib/devices'
 import { useUI, ui, panel, showRecipe, notify, navigate } from '../lib/ui'
 import { stopSpeech, quietForMusic } from '../lib/teacher'
 import { download } from '../lib/storage'
@@ -382,7 +383,7 @@ export function Sampler() {
   }, [diskSample])
   const audioId = useBook((s) => s.preferences.audioId)
   const samplerPort = useDevices((s) => s.samplerPort)
-  const [which, frequency, threshold, gain] = m.settings.input
+  const [which, , threshold, gain] = m.settings.input
   const selectedSource =
     which === 3 ? 'practice-radio' : which === 4 ? '' : samplerPort || audioId || 'default'
   const [source, setSource] = useState(selectedSource)
@@ -448,11 +449,12 @@ export function Sampler() {
   const [meter, level] = useState<SampleProgress>()
   const [armed, arm] = useState(false)
   const [listening, listen] = useState(false)
-  const monitor = useRef<ReturnType<typeof practiceRadio> | undefined>(undefined)
+  const monitor = useRef<ReturnType<typeof receiveRadio> | undefined>(undefined)
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const gate = useRef<((id: string) => void) | undefined>(undefined)
   const radio = source === 'practice-radio'
-  const { name: station } = reception(frequency)
+  const { band, state: broadcast } = useRadio()
+  const tuning = !!(radio && band && (!listening || broadcast?.phase !== 'live'))
   const off = () => {
     monitor.current?.stop()
     monitor.current = undefined
@@ -460,8 +462,7 @@ export function Sampler() {
   }
   const on = () => {
     stopSpeech()
-    if (!monitor.current) monitor.current = practiceRadio(engine.start())
-    monitor.current.tune(m.settings.input[1])
+    if (!monitor.current) monitor.current = receiveRadio(true, cancel)
     listen(true)
     return monitor.current.stream
   }
@@ -500,9 +501,6 @@ export function Sampler() {
     }
   }, [])
   useEffect(() => {
-    monitor.current?.tune(frequency)
-  }, [frequency])
-  useEffect(() => {
     rec.current?.set(gain, threshold)
   }, [gain, threshold])
   useEffect(() => {
@@ -517,7 +515,8 @@ export function Sampler() {
     if (s && s !== 'practice-radio') useDevices.setState({ samplerPort: s })
     setSource(s)
     const n = s === 'practice-radio' ? 3 : s === '' ? 4 : s === 'default' ? Number(m.lineIn) : 2
-    if (n === 3 && m.settings.input[0] !== 3) m.settings.input[1] = seekStation(m.settings.input[1])
+    if (n === 3 && !band && m.settings.input[0] !== 3 && reception(m.settings.input[1]).signal < 0.08)
+      m.settings.input[1] = seekStation(m.settings.input[1])
     m.settings.input[0] = n
     if (n === 3 || m.page === 'input') {
       m.inputFromTape = undefined
@@ -544,7 +543,7 @@ export function Sampler() {
       const ctrl = await sampleInput(ctx, s, seconds, level, (audio) => {
         if (n !== ticket.current) return
         const name = radio
-          ? reception(m.settings.input[1]).name
+          ? radioName(m.settings.input[1])
           : (simulatedInput(source)?.name ?? (source ? 'Found sound' : 'Resample'))
         close()
         if (audio instanceof Error) {
@@ -575,6 +574,11 @@ export function Sampler() {
       if (hold) {
         arm(true)
         gate.current = (id) => {
+          const live = useRadio.getState()
+          if (radio && live.band && live.state?.phase !== 'live') {
+            m.flash('Wait for a live signal')
+            return
+          }
           m.onSampleRelease(id, () => {
             if (ctrl === rec.current) stop()
           })
@@ -715,47 +719,11 @@ export function Sampler() {
           <>
             <SourcePicker value={source} onChange={choose} disabled={busy || locked} radio />
             {radio && (
-              <div className="radio-tuner stack">
-                <div className="between wrap">
-                  <span className="mono">
-                    {radioFrequency(frequency)} MHz · {station}
-                  </span>
-                  <div className="row wrap">
-                    <button
-                      className="chip"
-                      disabled={busy || locked}
-                      onClick={() => (listening ? off() : on())}
-                    >
-                      {listening ? (
-                        <>
-                          <Square />
-                          Stop radio
-                        </>
-                      ) : (
-                        <>
-                          <Volume2 />
-                          Tune in
-                        </>
-                      )}
-                    </button>
-                    <button className="chip" onClick={() => m.seek()}>
-                      Seek next
-                    </button>
-                  </div>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={99}
-                  aria-label="Practice radio tuning"
-                  value={frequency}
-                  onChange={(e) => gainControl(1, +e.target.value)}
-                />
-                <p className="micro">
-                  Five original loops simulate FM reception locally. Turn green to tune. Press it to seek.
-                  Sample a short sound near the edge of a station.
-                </p>
-              </div>
+              <RadioTuner
+                listening={listening}
+                locked={busy || locked}
+                toggle={() => (listening ? off() : on())}
+              />
             )}
             <details className="sample-trigger">
               <summary>Threshold & gain</summary>
@@ -808,7 +776,7 @@ export function Sampler() {
             <div className="row wrap">
               <button
                 className={'btn small ' + (recording ? 'danger' : 'ink')}
-                disabled={busy || cap.busy}
+                disabled={busy || cap.busy || (tuning && !recording)}
                 onClick={
                   recording
                     ? stop
@@ -841,7 +809,7 @@ export function Sampler() {
                 )}
               </button>
               {!locked && !!source && (
-                <button className="chip" disabled={busy || cap.busy} onClick={() => record(true)}>
+                <button className="chip" disabled={busy || cap.busy || tuning} onClick={() => record(true)}>
                   Arm for key hold
                 </button>
               )}
@@ -902,7 +870,7 @@ export function Sampler() {
             </div>
             <p className="micro">
               {radio
-                ? 'Practice radio uses no microphone.'
+                ? 'Radio uses no microphone.'
                 : source
                   ? 'The input opens while armed or recording.'
                   : 'Samples your virtual sound and Tape without the click. Play some notes or start Tape.'}{' '}

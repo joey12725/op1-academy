@@ -40,6 +40,12 @@ The [hook rehearsal](../e2e/hooks.spec.ts) records a synthetic 971 Hz drum sampl
 
 The [sketch transfer test](../e2e/sketch.spec.ts) exports a four-layer project and a second version. A separate browser profile imports them while a different draft is open. It checks both curves and the performance cues, renders the project and imports the same ZIP again after a local edit. [Archive tests](../tests/sketchBackup.test.ts) check exact samples, deduplication and rejection of damaged layers.
 
+## Check the radio input
+
+Run `npx vitest run tests/radio.test.mjs tests/radioSignal.test.ts tests/instrumentControls.test.ts` without an internet connection. These checks use synthetic frames and a local server with a mock directory. They cover dial boundaries, regional fallbacks, relay restrictions, interrupted streams, keyboard controls and measuring sound before recording. The sampler and hardware browser tests use Practice radio.
+
+To check the live path, use a fresh profile with the microphone blocked. In **Settings → Radio**, pick a city. Confirm that returning to the app remembers the dial without opening a stream. In **Jam → Sample**, choose **World radio**, tune in, sweep quickly, then pause. Only the station where you stop should stay connected. Record a short sample and listen to the downloaded WAV. Also route a station to an empty Tape track, end the overdub, stop the radio and check the exported track. A **Live** indicator alone cannot establish that an export has sound. Check that a failed station can be retried, that Stop closes the request, and that Practice radio still works offline. Keep any live recordings out of fixtures and commits.
+
 ## Check the optional original sound library
 
 The usual tests use synthetic data and an invalid update. For the real library tests set `OP1_FACTORY_TEST` to the absolute path of your own unmodified original `op1_246.op1` outside the checkout. Run `npx vitest run tests/factory.test.ts` and, after a production build, `npx playwright test e2e/factory.spec.ts`. The latter runs with external requests blocked and traces and screenshots off. It checks import, a two-frame Finger animation with both sets of drawings, the saved display preference, sound selection, PCM playback, lesson edits, reload, kit key swaps, removal and fallback. Keep the file and any local media out of the repository and build artifacts.

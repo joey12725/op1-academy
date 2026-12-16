@@ -1,3 +1,6 @@
+import { localOutput } from './inputBus'
+import type { RadioBand, BroadcastState } from '../lib/radio'
+import { worldRadio } from './worldRadio'
 import { clamp, midiToHz } from '../lib/music'
 
 /** Local, original signals for practicing the tune → capture → chop gesture.
@@ -141,15 +144,27 @@ export function broadcast(index: number, rate = 24000) {
     pcm[i] = clamp(pcm[i] * Math.min(1, (pcm.length - i) / 210), -0.95, 0.95)
   return pcm
 }
-export function practiceRadio(c: AudioContext, listenHere = true) {
-  const output = c.createMediaStreamDestination()
+export function receptionAt(n: number, band: RadioBand) {
+  const nearest = band.stations.reduce((a, b) => (Math.abs(a.index - n) <= Math.abs(b.index - n) ? a : b))
+  // Scale the detuning to the station spacing, even in a sparsely covered area.
+  const spacing = 99 / Math.max(1, band.stations.length - 1)
+  const signal = Math.max(0.12, Math.cos((Math.PI * (nearest.index - n)) / spacing) ** 2)
+  return { nearest, signal }
+}
+
+export function radioReceiver(
+  c: AudioContext,
+  listenHere: boolean,
+  report: (status?: BroadcastState) => void,
+) {
+  let station: ReturnType<typeof worldRadio> | undefined
   const mix = c.createBiquadFilter()
   mix.type = 'lowpass'
-  if (listenHere) mix.connect(output)
   const monitor = c.createGain()
   monitor.gain.value = 0.41
   mix.connect(monitor)
-  monitor.connect(listenHere ? c.destination : output)
+  if (listenHere) monitor.connect(c.destination)
+  const output = localOutput(c, listenHere ? mix : monitor)
   const voices = new Map<number, { src: AudioBufferSourceNode; level: GainNode }>()
   const add = (i: number) => {
     if (voices.has(i)) return
@@ -166,9 +181,34 @@ export function practiceRadio(c: AudioContext, listenHere = true) {
     voices.set(i, { src, level })
   }
   add(-1)
+  let strength = 1
+  let air: BroadcastState['phase'] = 'connecting'
+  const hiss = () => {
+    const detune = (1 - strength) * 0.66
+    const amount = air === 'failed' ? 0 : air === 'connecting' ? Math.max(0.22, detune) : detune
+    voices.get(-1)!.level.gain.setTargetAtTime(amount, c.currentTime, 0.022)
+  }
   return {
     stream: output.stream,
-    tune(n: number) {
+    tune(n: number, band?: RadioBand, retry = false) {
+      if (band) {
+        const { signal, nearest } = receptionAt(n, band)
+        strength = signal
+        station ??= worldRadio(c, mix, (status) => {
+          if (status) {
+            air = status.phase
+            hiss()
+          }
+          report(status)
+        })
+        station.tune(nearest, band.place.code, signal, retry)
+        for (const [i, { level }] of voices) if (i >= 0) level.gain.setTargetAtTime(0, c.currentTime, 0.022)
+        hiss()
+        mix.frequency.setTargetAtTime(2100 + signal * 12500, c.currentTime, 0.022)
+        return
+      }
+      station?.stop()
+      station = undefined
       const { signal, nearest } = reception(n)
       const next = stations.indexOf(nearest)
       if (signal > 0.001) add(next)
@@ -181,6 +221,7 @@ export function practiceRadio(c: AudioContext, listenHere = true) {
       mix.frequency.setTargetAtTime(2500 + signal * 5600, c.currentTime, 0.02)
     },
     stop() {
+      station?.stop()
       for (const { src, level } of voices.values()) {
         src.stop()
         src.disconnect()

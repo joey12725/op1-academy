@@ -11,6 +11,7 @@ import { saveConfig, PublicError } from './local.mjs'
 import { authorization, callback, pickAccount, signOut, accountStatus } from './session.mjs'
 import { status, teach, speak, transcribe } from './teacher.mjs'
 import { authorLesson } from './lesson.mjs'
+import { radioService } from './radio.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const build = join(root, 'dist')
@@ -114,7 +115,11 @@ function secureHeaders(res, dev) {
       "default-src 'self'; script-src 'self'; connect-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     )
 }
-export function createApp({ dev = false, providers = { teach, speak, transcribe } } = {}) {
+export function createApp({
+  dev = false,
+  providers = { teach, speak, transcribe },
+  radio = radioService(),
+} = {}) {
   const pending = new Map(),
     tickets = new Map()
   let activeRequests = 0
@@ -131,6 +136,17 @@ export function createApp({ dev = false, providers = { teach, speak, transcribe 
     const url = new URL(raw, origin)
     if (url.origin !== origin) throw missing()
     const path = url.pathname
+    if (path.startsWith('/radio/stream/')) {
+      if (
+        method !== 'GET' ||
+        !/^\/radio\/stream\/[\w-]{32}$/.test(path) ||
+        (req.headers.origin && req.headers.origin !== origin) ||
+        (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') ||
+        (req.headers['sec-fetch-dest'] !== 'audio' && req.headers['x-academy'] !== '1')
+      )
+        throw missing()
+      return radio.stream(path.slice('/radio/stream/'.length), res)
+    }
     if (path.startsWith('/runtime/op1/')) {
       if (method !== 'GET') throw missing()
       const { bytes, type } = await emulatorAsset(path.slice('/runtime/op1/'.length))
@@ -235,6 +251,9 @@ export function createApp({ dev = false, providers = { teach, speak, transcribe 
     })
     activeRequests++
     try {
+      if (path === '/api/radio-places') return json(res, await radio.places(await data(req), abort.signal))
+      if (path === '/api/radio-dial') return json(res, await radio.dial(await data(req), abort.signal))
+      if (path === '/api/radio-tune') return json(res, await radio.tune(await data(req), abort.signal))
       if (path === '/api/find-scores') return json(res, await findScores(await data(req), abort.signal))
       if (path === '/api/score-file')
         return end(res, 200, await readScore(await data(req), abort.signal), 'application/octet-stream')

@@ -1,3 +1,4 @@
+import { localOutput, inputBus, disconnectInput } from './inputBus'
 import { clamp, type Voice } from '../lib/music'
 import { printBuffers, type PrintedTape, type TapeLayout } from './tapeLayout'
 import { clearsQueue, queueLoop } from './loopQueue'
@@ -117,7 +118,7 @@ export class Engine {
   private pendingAppend: ((message: string) => void)[] = []
   private pendingExports: ((r: Reel) => void)[] = []
   private saving?: ReturnType<typeof setTimeout>
-  private inputNode?: MediaStreamAudioSourceNode
+  private inputNode?: AudioNode
   readonly modulation = modulationState()
   private inputTap?: AnalyserNode
   private inputMeter?: ReturnType<typeof setInterval>
@@ -185,14 +186,12 @@ export class Engine {
   start() {
     const c = this.listen()
     if (!this.masterBus) {
-      this.output = c.createMediaStreamDestination()
-      this.direct = c.createMediaStreamDestination()
       this.full = c.createMediaStreamDestination()
       this.masterBus = new MasterBus(c, this.mix.master)
       this.playback = this.masterBus.input
       const out = this.masterBus.output
       out.connect(this.master)
-      out.connect(this.output)
+      this.output = localOutput(c, out)
       out.connect(this.full)
       this.insert = gain(c, this.playback)
       const hi = filter(c, this.insert, 'highshelf', 5300)
@@ -201,7 +200,7 @@ export class Engine {
       this.eq = [lo, mid, hi]
       this.monitor = gain(c, lo)
       this.signal = gain(c, this.monitor)
-      this.signal.connect(this.direct)
+      this.direct = localOutput(c, this.signal)
       this.dry = gain(c, this.signal)
       this.tapeInput = c.createGain()
       this.signal.connect(this.tapeInput)
@@ -385,7 +384,7 @@ export class Engine {
   }
   withBacking(stream: MediaStream, tape = false) {
     const c = this.start(),
-      sensor = c.createMediaStreamSource(stream),
+      sensor = inputBus(c, stream),
       mix = c.createMediaStreamDestination()
     const balance = gain(c, mix, 0.85)
     sensor.connect(balance)
@@ -397,7 +396,7 @@ export class Engine {
       stream: mix.stream,
       nodes: [balance, bus],
       dispose: () => {
-        sensor.disconnect()
+        disconnectInput(sensor, balance)
         balance.disconnect()
         bus.disconnect(mix)
         mix.stream.getTracks().forEach((t) => t.stop())
@@ -406,7 +405,7 @@ export class Engine {
   }
   connectInput(stream?: MediaStream, level = 1, listen = false) {
     clearInterval(this.inputMeter)
-    this.inputNode?.disconnect()
+    if (this.inputNode && this.inputGain) disconnectInput(this.inputNode, this.inputGain)
     this.inputNode = undefined
     this.inputGain?.disconnect()
     this.inputGain = undefined
@@ -415,10 +414,10 @@ export class Engine {
     this.refreshModulation()
     if (stream) {
       const c = this.start()
-      this.inputNode = c.createMediaStreamSource(stream)
+      this.inputNode = inputBus(c, stream)
       this.inputGain = gain(c, this.tapeInput, level)
       this.inputNode.connect(this.inputGain)
-      // Only generated radio is safe to monitor without a separate loopback check.
+      // Only the internal radio bus is safe to monitor without a separate loopback check.
       if (listen) this.inputGain.connect(this.monitor)
       this.inputTap = c.createAnalyser()
       this.inputTap.fftSize = 512

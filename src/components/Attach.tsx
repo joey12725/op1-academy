@@ -1,6 +1,8 @@
+import { inputBus, disconnectInput } from '../audio/inputBus'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, AudioLines, Camera, FolderOpen, RefreshCw, Video } from 'lucide-react'
 import { captureError, openInput, stopTracks, useCapture } from '../audio/record'
+import { useRadio } from '../lib/radio'
 import { listDevices, useDevices } from '../lib/devices'
 import { getBook, prefs, useBook } from '../lib/progress'
 import { clamp } from '../lib/music'
@@ -31,6 +33,7 @@ export function SourcePicker({
   disabled?: boolean
 }) {
   const { inputs, cameras } = useDevices()
+  const stationPlace = useRadio((s) => s.band?.place.name)
   const cameraId = useBook((s) => s.preferences.cameraId)
   const [listing, setListing] = useState(false)
   const [issue, setIssue] = useState('')
@@ -67,7 +70,11 @@ export function SourcePicker({
         Record from
         <select disabled={disabled || listing} value={value} onChange={(e) => onChange(e.target.value)}>
           {virtual && <option value="">Virtual OP-1 · no mic</option>}
-          {radio && <option value="practice-radio">Practice radio · original loops</option>}
+          {radio && (
+            <option value="practice-radio">
+              {stationPlace ? 'World radio · ' + stationPlace : 'Practice radio · original loops'}
+            </option>
+          )}
           <SimulatedOptions />
           <option value="default">Default audio input · mic or line in</option>
           {value &&
@@ -85,7 +92,7 @@ export function SourcePicker({
         </select>
       </label>
       <SimulatedPreview id={value} key={value} disabled={disabled} />
-      {!disabled && !simulatedInput(value) && (
+      {!disabled && value !== 'practice-radio' && !simulatedInput(value) && (
         <button className="text-link" disabled={listing} onClick={list}>
           <RefreshCw />
           {listing ? 'Finding inputs…' : 'Allow audio and find USB OP-1'}
@@ -122,7 +129,7 @@ export function Level({ stream }: { stream?: MediaStream }) {
   useEffect(() => {
     if (!stream) return
     const c = engine.start(),
-      src = c.createMediaStreamSource(stream),
+      src = inputBus(c, stream),
       fft = c.createAnalyser()
     src.connect(fft)
     const data = new Float32Array(512)
@@ -133,7 +140,7 @@ export function Level({ stream }: { stream?: MediaStream }) {
     }, 65)
     return () => {
       clearInterval(timer)
-      src.disconnect()
+      disconnectInput(src, fft)
       fft.disconnect()
     }
   }, [stream])

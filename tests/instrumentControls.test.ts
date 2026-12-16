@@ -3,6 +3,7 @@ import { machine as m } from '../src/instrument/machine'
 import { engine } from '../src/audio/engine'
 import { effects, engines, lfos, movePreset, patches } from '../src/instrument/patches'
 import { seqNames } from '../src/instrument/sequencers'
+import { useRadio } from '../src/lib/radio'
 
 const initial = structuredClone(m.settings)
 beforeEach(() => {
@@ -203,6 +204,62 @@ describe('browsing on the instrument', () => {
   })
 })
 describe('Recording from the panel', () => {
+  it('uses green to tune by ticks and seeks one station when pressed by keyboard or pointer', () => {
+    m.openInputPage()
+    m.settings.input = [3, 20, 0, 75]
+    m.turn(1, 2)
+    expect(m.settings.input[1]).toBe(22)
+    m.clickKnob(1)
+    expect(m.settings.input[1]).toBe(29)
+    m.press('k1')
+    m.clickKnob(1)
+    m.release('k1')
+    expect(m.settings.input[1]).toBe(54)
+  })
+  it('leaves Tape armed until a routed station is live and always lets an overdub stop', () => {
+    const previous = engine.tape
+    const radio = useRadio.getState()
+    try {
+      engine.tape = { ...previous, loop: true, inPoint: 1, outPoint: 3 }
+      touch('tape')
+      m.settings.input[0] = 3
+      m.inputEnabled = true
+      useRadio.setState({
+        band: {
+          place: {
+            name: 'London',
+            region: 'England',
+            country: 'United Kingdom',
+            code: 'GB',
+            latitude: 51.5,
+            longitude: 0,
+            countryWide: false,
+          },
+          stations: [
+            { id: 'fm', index: 50, name: 'FM', region: '', tags: '', area: 'local', codec: 'MP3' },
+          ],
+        },
+        state: { id: 'fm', phase: 'connecting' },
+      })
+      m.armOneLoop()
+      touch('play')
+      expect(m.tape.recording).toBe(false)
+      expect(m.oneLoopArmed).toBe(true)
+      useRadio.setState({ state: { id: 'fm', phase: 'live' } })
+      touch('play')
+      expect(m.tape.recording).toBe(true)
+      useRadio.setState({ state: { id: 'fm', phase: 'failed' } })
+      touch('rec')
+      expect(m.tape.recording).toBe(false)
+      touch('rec')
+      expect(m.tape.recording).toBe(false)
+      touch('stop')
+    } finally {
+      useRadio.setState(radio, true)
+      m.inputEnabled = false
+      engine.tape = previous
+    }
+  })
   it('disarms on Stop all, and Play starts only the next armed loop at its left marker', () => {
     const previous = engine.tape
     try {

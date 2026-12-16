@@ -540,7 +540,17 @@ dialog::backdrop {
 .tap-target:active {
   background: #acd9ff;
 }
+.tape-station-name {
+  max-width: 23ch;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.tape-input-live .text-link {
+  flex-shrink: 0;
+}
 .tape-input-live {
+  max-width: calc(100vw - 28px);
   position: fixed;
   bottom: 10px;
   right: 14px;

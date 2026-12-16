@@ -1,3 +1,4 @@
+import { inputBus, disconnectInput } from './inputBus'
 import { wave } from './files'
 import source from './sampling.worklet.ts?worker&url'
 
@@ -21,7 +22,7 @@ export async function sampleInput(
       }),
     )
   await loaded.get(c)
-  const input = c.createMediaStreamSource(stream)
+  const input = inputBus(c, stream)
   const node = new AudioWorkletNode(c, 'op1-sampler', {
     numberOfInputs: 1,
     numberOfOutputs: 1,
@@ -39,7 +40,7 @@ export async function sampleInput(
     closed = true
     clearTimeout(timer)
     node.port.close()
-    input.disconnect()
+    disconnectInput(input, node)
     node.disconnect()
   }
   const done = (audio: Blob | Error) => {

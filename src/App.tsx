@@ -17,6 +17,7 @@ import { Practice } from './components/Session'
 import { Course } from './components/Course'
 import { MyTakes, ReviewDialog, CameraDialog, RecordingBar } from './components/Takes'
 import { Logo } from './components/Icons'
+import { useRadio } from './lib/radio'
 import { closeTapeInput, useDevices, toggleTapeInput } from './lib/devices'
 import { AttachDialog } from './components/Attach'
 import { machine, useMidi } from './instrument/machine'
@@ -91,6 +92,28 @@ function Header() {
     </header>
   )
 }
+function TapeRadioStatus() {
+  const { band, state, retry } = useRadio()
+  if (!band || !state) return <>Radio to Tape</>
+  const station = band.stations.find((s) => s.id === state.id)
+  return (
+    <>
+      <span className="tape-station-name" title={station?.name} role="status">
+        {state.phase === 'live' ? 'Tape' : state.phase === 'failed' ? 'No signal' : 'Tuning…'} ·{' '}
+        {station?.name}
+      </span>
+      {state.phase === 'failed' && (
+        <button className="text-link" onClick={retry}>
+          Retry
+        </button>
+      )}
+      <button className="text-link" onClick={() => machine.seek()} aria-label="Seek next station on Tape">
+        Seek
+      </button>
+    </>
+  )
+}
+
 function Overlays() {
   const lessonScreen = useWorkspace((s) => s.screen)
   const { modal, notice, teacherPrompt, page } = useUI()
@@ -128,11 +151,13 @@ function Overlays() {
       {tapeInput && (
         <div className="tape-input-live">
           <span className="red-dot" />
-          {tapeRadio
-            ? 'Radio to Tape'
-            : simulationName(tapeInput)
-              ? simulationName(tapeInput) + ' → Tape'
-              : 'Tape input live'}
+          {tapeRadio ? (
+            <TapeRadioStatus />
+          ) : simulationName(tapeInput) ? (
+            simulationName(tapeInput) + ' → Tape'
+          ) : (
+            'Tape input live'
+          )}
           <button className="text-link" onClick={closeTapeInput}>
             <Square />
             Stop

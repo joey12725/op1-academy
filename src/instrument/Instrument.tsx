@@ -554,17 +554,7 @@ export function Instrument({
   function stop(e: PointerEvent<HTMLCanvasElement>) {
     const p = pointers.current.get(e.pointerId)
     if (p) {
-      if (
-        !rehearsal &&
-        !m.browser &&
-        p.id === 'k1' &&
-        m.page === 'input' &&
-        m.settings.input[0] === 3 &&
-        !p.moving &&
-        e.type === 'pointerup'
-      )
-        m.seek()
-      else if (!rehearsal && knob(p.id) && !p.moving && e.type === 'pointerup')
+      if (!rehearsal && knob(p.id) && !p.moving && e.type === 'pointerup')
         m.clickKnob(p.id === 'volume' ? 4 : +p.id[1])
       press(p.id, e.pointerId, false, e.type === 'pointerup')
       if (p.shift) m.release('shift')

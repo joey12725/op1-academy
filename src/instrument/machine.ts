@@ -22,7 +22,8 @@ import {
 } from '../lib/controller'
 import { pocketRoute } from '../audio/sync'
 import { useSyncExternalStore } from 'react'
-import { radioFrequency, seekStation } from '../audio/radio'
+import { radioFrequency } from '../audio/radio'
+import { seekOnDial, selectRadio, useRadio } from '../lib/radio'
 import {
   destinations,
   elementSources,
@@ -249,8 +250,11 @@ class Machine {
   onSampleRelease(id: string, finish: () => void) {
     this.sampleReleases.set(id, finish)
   }
-  seek() {
-    this.settings.input[1] = seekStation(this.settings.input[1])
+  seek(direction: 1 | -1 = 1) {
+    const radio = useRadio.getState()
+    const next = seekOnDial(this.settings.input[1], direction, radio)
+    this.settings.input[1] = next.index
+    if (next.bank !== radio.bank) selectRadio(radio.dial, next.bank, true)
     this.changed()
   }
   recordingSample = false
@@ -398,7 +402,9 @@ class Machine {
       this.switchCC('k' + i, true)
       this.switchCC('k' + i, false)
       this.flash('CC ' + (64 + i) + '  127 / 0', 550)
-    } else this.turn(i, 1)
+    } else if (!this.browser && i === 1 && this.page === 'input' && this.settings.input[0] === 3)
+      this.seek()
+    else this.turn(i, 1)
   }
   leaveController() {
     if (this.ctrl) {
@@ -1012,7 +1018,15 @@ class Machine {
     }
     this.emit()
   }
+  private waitingForRadio() {
+    if (!this.inputEnabled || this.settings.input[0] !== 3) return false
+    const { band, state } = useRadio.getState()
+    if (!band || state?.phase === 'live') return false
+    this.flash(state?.phase === 'failed' ? 'No signal · seek or retry' : 'Wait for a live signal')
+    return true
+  }
   playTape(record = false) {
+    if (record && this.waitingForRadio()) return
     if (this.oneLoopArmed && !this.tape.loop) {
       this.oneLoopArmed = this.tapeArmed = false
       this.flash('Set a loop first')
@@ -1223,6 +1237,12 @@ class Machine {
           }
           break
         case 'rec':
+          if (
+            !this.tape.recording &&
+            (this.tape.playing || (this.shift && this.isTape)) &&
+            this.waitingForRadio()
+          )
+            break
           this.oneLoopArmed = false
           this.recordHeld = true
           if (this.shift && this.isTape) {

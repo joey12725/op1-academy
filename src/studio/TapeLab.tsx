@@ -21,7 +21,9 @@ import {
   VolumeX,
 } from 'lucide-react'
 import { useMachine } from '../instrument/machine'
-import { radioFrequency, reception } from '../audio/radio'
+import { useRadio } from '../lib/radio'
+import { RadioTuner } from '../components/RadioTuner'
+import { ChooseRadio } from '../components/RadioSettings'
 import { engine } from '../audio/engine'
 import { captureError, useCapture } from '../audio/record'
 import { decode, wave } from '../audio/files'
@@ -262,7 +264,8 @@ export function TapeLab() {
   }, [m.page])
   const { tapeStream, opening, radio } = useDevices()
   const external = tapeStream && !radio
-  const frequency = m.settings.input[1]
+  const { band, state: broadcast } = useRadio()
+  const tuning = !!(radio && band && broadcast?.phase !== 'live')
   const audioId = useBook((s) => s.preferences.audioId)
   const [mixTab, setMixTab] = useState(0)
   const page = (name: typeof tab) => {
@@ -337,6 +340,7 @@ export function TapeLab() {
             </button>
             <button
               className="btn small ink"
+              disabled={!s.playing && m.tapeArmed && tuning}
               onClick={() => (s.playing ? m.stopTape() : m.playTape(m.tapeArmed))}
             >
               {s.playing ? (
@@ -353,6 +357,8 @@ export function TapeLab() {
             </button>
             <button
               className={'btn small ' + (s.recording ? 'danger' : 'outline')}
+              disabled={!s.recording && tuning}
+              title={tuning ? 'Wait for the station to go live, or stop the radio.' : undefined}
               onClick={() => (s.recording ? m.stopTape() : s.playing ? m.tap('rec') : m.playTape(true))}
             >
               <i className="red-dot" />
@@ -643,7 +649,7 @@ export function TapeLab() {
                     }}
                   >
                     <Radio />
-                    {radio ? 'Stop practice radio' : 'Route radio to Tape'}
+                    {radio ? (band ? 'Stop world radio' : 'Stop practice radio') : 'Route radio to Tape'}
                   </button>
                   <button
                     className="chip"
@@ -658,43 +664,10 @@ export function TapeLab() {
                     <ArrowRight />
                   </button>
                 </div>
-                {radio && (
-                  <div className="radio-tuner stack">
-                    <div className="between wrap">
-                      <span className="mono">
-                        {radioFrequency(frequency)} MHz · {reception(frequency).name}
-                      </span>
-                      <div className="row wrap">
-                        <button className="chip" onClick={() => m.seek()}>
-                          Seek next
-                        </button>
-                        <button
-                          className="chip"
-                          onClick={() => {
-                            m.tap('tape')
-                            m.openInputPage()
-                          }}
-                        >
-                          Show input dials
-                        </button>
-                      </div>
-                    </div>
-                    <input
-                      aria-label="Tape radio tuning"
-                      type="range"
-                      min="0"
-                      max="99"
-                      value={frequency}
-                      onChange={(e) => {
-                        m.settings.input[1] = +e.target.value
-                        m.changed()
-                      }}
-                    />
-                    <p className="micro">
-                      These stations are generated locally. No microphone is active for radio. Tap Overdub
-                      on an empty track and turn green to catch the edge of a sound. Stop after one bar.
-                    </p>
-                  </div>
+                {radio ? (
+                  <RadioTuner tape listening locked={s.recording} />
+                ) : (
+                  <ChooseRadio disabled={s.recording || opening} />
                 )}
                 <p className="micro">
                   Recording adds to what is already on a track. With Loop on, Lift and Copy use the marked

@@ -1,3 +1,4 @@
+import { inputBus } from '../audio/inputBus'
 import { renderOffline } from '../audio/offline'
 import { liveStills, pickStills, frameGaps } from './tabFrames'
 import { decode, wave } from '../audio/files'
@@ -170,7 +171,7 @@ export async function startRecording(
   try {
     signal.throwIfAborted()
     const tail = tab && rolling ? tailSeconds : undefined
-    const audio = await pcmRecorder(c, [c.createMediaStreamSource(stream)], 1, tail)
+    const audio = await pcmRecorder(c, [inputBus(c, stream)], 1, tail)
     let film: ReturnType<typeof makeRecorder> | undefined
     let snapshots: ReturnType<typeof liveStills>
     let done = false

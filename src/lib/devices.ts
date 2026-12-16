@@ -1,4 +1,5 @@
-import { practiceRadio, reception, seekStation } from '../audio/radio'
+import { radioReceiver, reception, seekStation } from '../audio/radio'
+import { useRadio } from './radio'
 import { simulatedInput } from '../audio/simulatedInput'
 import { create } from 'zustand'
 import { engine } from '../audio/engine'
@@ -25,13 +26,52 @@ export async function listDevices() {
   })
 }
 let sourceNumber = 0
-let radioSource: ReturnType<typeof practiceRadio> | undefined
-let stopTuning: (() => void) | undefined
+// The sampler and Tape share one dial. Switching between them closes the
+// previous monitor before starting a new one, including a pending station.
+let releaseRadio: (() => void) | undefined
+export function receiveRadio(monitor: boolean, close: () => void) {
+  releaseRadio?.()
+  const receiver = radioReceiver(engine.start(), monitor, (state) => useRadio.setState({ state }))
+  let frequency = machine.settings.input[1]
+  const tune = (retry = false) => receiver.tune(frequency, useRadio.getState().band, retry)
+  const onDial = machine.subscribe(() => {
+    const [source, n] = machine.settings.input
+    if (source !== 3) return close()
+    if (n !== frequency) {
+      frequency = n
+      tune()
+    }
+  })
+  const onBand = useRadio.subscribe((next, prev) => {
+    if (next.band !== prev.band) {
+      frequency = machine.settings.input[1]
+      // Refresh can give the same station ID a working stream address.
+      tune(prev.state?.phase === 'failed')
+    }
+  })
+  const hide = () => {
+    if (document.hidden) close()
+  }
+  document.addEventListener('visibilitychange', hide)
+  releaseRadio = close
+  useRadio.setState({ retry: () => tune(true) })
+  tune()
+  return {
+    stream: receiver.stream,
+    stop() {
+      document.removeEventListener('visibilitychange', hide)
+      onDial()
+      onBand()
+      releaseRadio = undefined
+      receiver.stop()
+      useRadio.setState({ retry: undefined })
+    },
+  }
+}
+let radioSource: ReturnType<typeof receiveRadio> | undefined
 export function closeTapeInput() {
   sourceNumber++
   const s = useDevices.getState().tapeStream
-  stopTuning?.()
-  stopTuning = undefined
   radioSource?.stop()
   radioSource = undefined
   stopTracks(s)
@@ -56,19 +96,10 @@ export async function toggleTapeInput(radio = false) {
   try {
     const dials = machine.settings.input
     if (radio) {
-      if (dials[0] !== 3 && reception(dials[1]).signal < 0.08) dials[1] = seekStation(dials[1])
+      if (!useRadio.getState().band && dials[0] !== 3 && reception(dials[1]).signal < 0.08)
+        dials[1] = seekStation(dials[1])
       dials[0] = 3
-      radioSource = practiceRadio(engine.start(), false)
-      let frequency = dials[1]
-      radioSource.tune(frequency)
-      stopTuning = machine.subscribe(() => {
-        const [source, tune] = machine.settings.input
-        if (source !== 3) {
-          closeTapeInput()
-          return
-        }
-        if (tune !== frequency) radioSource?.tune((frequency = tune))
-      })
+      radioSource = receiveRadio(false, closeTapeInput)
     } else if (simulatedInput(id) || dials[0] > 2) dials[0] = id === 'default' ? Number(machine.lineIn) : 2
     const stream = radioSource?.stream ?? (await openInput(id))
     if (ticket !== sourceNumber) {
