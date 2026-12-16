@@ -1,13 +1,20 @@
 import { create } from 'zustand'
 import { read, write, mediaStore, updateMediaIndex } from './storage'
-import { corePath, course, path, type Lesson } from '../course/course'
+import { corePath, course, path, personalPath, type Lesson } from '../course/course'
 import type { Voice } from './music'
 import type { TimingGuide } from './audioTiming'
 import type { Piece, PiecePlan } from '../course/pieces'
 import type { Score } from './scoring'
 
 export type Evidence = {
-  revisit?: { at: number; note: string; reminder: boolean; again: boolean }
+  revisit?: {
+    at: number
+    note: string
+    reminder: boolean
+    again: boolean
+    evidence?: 'recording' | 'self'
+    takeId?: string
+  }
   transfer?: number
   guided?: number
   ear?: number
@@ -27,6 +34,7 @@ export type Accompaniment = {
   grid?: import('../course/patterns').BeatGrid
 }
 export type TakeMeta = {
+  studyOctave?: number
   includesBacking?: boolean
   band?: Accompaniment
   latencyMs?: number
@@ -190,7 +198,7 @@ export const nextLesson = (id: string) => {
   return ring.find((l) => !state.history[l.id]?.finished) ?? path[(current + 1) % path.length]
 }
 export const recallLesson = (book: Journal, now = Date.now()) => {
-  const due = course.flatMap((l) => {
+  const due = [...course, ...personalPath.filter((l) => !l.personal?.archived)].flatMap((l) => {
     const e = book.history[l.id]
     if (!e || !(e.guided || e.ear || e.created || e.finished || e.transfer)) return []
     const last = Math.max(
@@ -203,7 +211,7 @@ export const recallLesson = (book: Journal, now = Date.now()) => {
       e.ear ?? 0,
     )
     const retry = e.revisit?.again ?? e.confidence === 'again'
-    const days = retry ? 2 : e.recall || e.revisit ? 7 : 2
+    const days = retry || (l.personal && e.revisit?.evidence === 'self') ? 2 : e.recall || e.revisit ? 7 : 2
     const age = now - last
     return age >= days * 86400000 ? [{ l, priority: age / days }] : []
   })

@@ -1,0 +1,339 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  Boxes,
+  FileMusic,
+  Headphones,
+  ListMusic,
+  LoaderCircle,
+  MessageSquareText,
+  Video,
+} from 'lucide-react'
+import { ask, useTutor, tutor, threadKey, postLesson } from '../lib/teacher'
+import { panel } from '../lib/ui'
+import { ClipPicker } from './ClipPicker'
+import { SongPicker } from './SongPicker'
+import { saveStudy, previewReference } from './shelf'
+import { partRoles } from './midi'
+import { openWorkshop, myLessons } from './launch'
+import { removeLinks, roleFrom, lessonRequest, youtubeLink, type RequestSeed } from './request'
+import { makeLocal } from './local'
+import { type Prepared, type Focus, author, explore } from './author'
+
+export function CreateLesson({ seed, fromChat }: { seed: RequestSeed; fromChat?: boolean }) {
+  const [tab, select] = useState(seed.tab),
+    [role, choose] = useState(seed.role)
+  const [description, write] = useState(seed.question)
+  const [fixed, lockRole] = useState(!!seed.take || !!seed.source)
+  const [origin, setOrigin] = useState(seed)
+  const pasted = tab === 'describe' ? youtubeLink(description) : undefined
+  const song = tab === 'describe' && description ? lessonRequest(description) : undefined
+  const switchTo = (next: RequestSeed) => {
+    prepare(undefined)
+    report('')
+    show([])
+    setOrigin(next)
+    select(next.tab)
+    write(next.question)
+    if (!fixed) choose(next.role)
+  }
+  const [selection, prepare] = useState<Prepared>()
+  const [busy, status] = useState(''),
+    [error, report] = useState('')
+  const [angles, show] = useState<Focus[]>([])
+  const active = useRef<AbortController>(undefined)
+  const context = useRef(threadKey())
+  const config = useTutor((s) => s.config)
+  const question = removeLinks(description)
+  const prepared: Prepared | undefined =
+    tab === 'describe'
+      ? question
+        ? { source: { kind: 'request', title: question.slice(0, 140), changes: [] } }
+        : undefined
+      : selection
+  useEffect(() => () => active.current?.abort(), [])
+  const clear = () => {
+    active.current?.abort()
+    status('')
+    report('')
+  }
+  const generate = async (mode: 'listen' | 'create' | 'local') => {
+    if (!prepared || busy) return
+    clear()
+    const c = new AbortController()
+    active.current = c
+    const request = { question, role, prepared }
+    window.dispatchEvent(new Event('stop-players'))
+    try {
+      if (mode === 'listen') {
+        status(prepared.audio ? 'Listening for parts you could try…' : 'Looking for one visible move…')
+        const result = await explore(request, c.signal)
+        if (!c.signal.aborted) show(result.focuses)
+        return
+      }
+      status(mode === 'create' ? 'Astra is building your lesson…' : 'Putting the part on the OP-1…')
+      const work = mode === 'local' ? makeLocal(request) : await author(request, c.signal)
+      c.signal.throwIfAborted()
+      status('Saving your lesson…')
+      const study = await saveStudy(work, undefined, prepared.keep ? prepared.preview : undefined)
+      if (c.signal.aborted) return
+      if (!study.audioRef) previewReference(study.family, prepared.preview)
+      if (fromChat) {
+        postLesson(context.current, study, question)
+        tutor({ draft: '' })
+      }
+      openWorkshop({ page: 'review', id: study.id, clip: prepared.preview, fresh: true })
+    } catch (e) {
+      if (!c.signal.aborted)
+        report(e instanceof Error ? e.message : 'Could not create that lesson. Try a different part.')
+    } finally {
+      if (!c.signal.aborted) status('')
+    }
+  }
+  const hearing = prepared?.audio || prepared?.frames?.length
+  const onlyText = !prepared?.target && !hearing
+  const sendable = !pasted && !!prepared && (!onlyText || !!question || tab === 'song')
+  const media = prepared?.target
+  const text =
+    tab === 'describe'
+      ? 'What would you like to learn?'
+      : tab === 'video'
+        ? 'What should Astra focus on?'
+        : 'What do you want to do with this part?'
+  return (
+    <div className="my-stack">
+      <fieldset disabled={!!busy} className="my-stack">
+        <div className="my-nav">
+          {(
+            [
+              ['describe', 'Describe', MessageSquareText],
+              ['song', 'Song or MIDI', FileMusic],
+              ['video', 'Video or audio', Video],
+            ] as const
+          ).map(([k, name, Icon]) => (
+            <button
+              type="button"
+              key={k}
+              aria-pressed={tab === k}
+              onClick={() => {
+                if (tab === k) return
+                if (k === 'video' && pasted) {
+                  switchTo({ ...origin, role, tab: 'video', link: pasted.address, question })
+                  return
+                }
+                if (k === 'song' && song?.tab === 'song') {
+                  switchTo(song)
+                  return
+                }
+                prepare(undefined)
+                report('')
+                show([])
+                select(k)
+              }}
+            >
+              <Icon />
+              {name}
+            </button>
+          ))}
+        </div>
+        <label>
+          {text}
+          <textarea
+            value={description}
+            rows={tab === 'describe' ? 3 : 2}
+            maxLength={2200}
+            onChange={(e) => {
+              write(e.target.value)
+              if (!fixed && tab === 'describe') choose(roleFrom(e.target.value))
+            }}
+            placeholder={
+              tab === 'describe'
+                ? 'I want to turn a kettle click into a house beat, then play a bass drop after a pause.'
+                : tab === 'video'
+                  ? 'Show me how to play the rising line just before the beat comes back.'
+                  : 'Help me find the hook slowly, then change its ending.'
+            }
+          />
+        </label>
+        {pasted ? (
+          <button
+            type="button"
+            className="chip"
+            onClick={() => switchTo({ ...origin, role, tab: 'video', link: pasted.address, question })}
+          >
+            Use this video and choose an excerpt
+          </button>
+        ) : (
+          song?.tab === 'song' && (
+            <button className="chip" type="button" onClick={() => switchTo(song)}>
+              Find an arrangement of {song.title}
+            </button>
+          )
+        )}
+        <div className="my-focus">
+          <span>Focus</span>
+          {partRoles.map((r) => (
+            <button
+              type="button"
+              aria-pressed={role === r}
+              key={r}
+              onClick={() => {
+                lockRole(true)
+                choose(r)
+              }}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+        {tab === 'song' && (
+          <SongPicker
+            seed={origin}
+            role={role}
+            setRole={(r) => {
+              lockRole(true)
+              choose(r)
+            }}
+            onChange={prepare}
+          />
+        )}
+        {tab === 'video' && <ClipPicker seed={origin} role={role} onChange={prepare} />}
+        {tab === 'video' && !!hearing && config?.teacher && (
+          <div className="my-explore my-stack">
+            <button className="mini-link" type="button" onClick={() => generate('listen')}>
+              <Headphones />
+              Send excerpt to Astra for focus ideas
+            </button>
+            {!!angles.length && (
+              <div className="my-results">
+                {angles.map((s, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => {
+                      choose(s.role)
+                      write((description.trim() + ' ' + s.idea).trim().slice(0, 2200))
+                      show([])
+                    }}
+                  >
+                    <b>{s.role}</b>
+                    <span>{s.idea}</span>
+                    <ArrowRight />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {tab === 'describe' && (
+          <div className="my-examples">
+            <span>Try an idea</span>
+            {(
+              [
+                ['Bass', 'Leave a beat of silence before a deep bass drop.'],
+                ['Drums', 'Turn one spoken word into a whole drum kit.'],
+                ['Arrangement', 'Turn a 15-second loop into three different sections.'],
+              ] as const
+            ).map(([r, q]) => (
+              <button
+                type="button"
+                key={r}
+                onClick={() => {
+                  choose(r)
+                  write(q)
+                }}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
+      </fieldset>
+      {!!prepared && config?.teacher && (
+        <div className="my-summary">
+          <span>To Astra</span>
+          <span>
+            {[
+              question ? 'Your request' : 'Your focus',
+              ...(media ? [media.hits.length + ' selected notes'] : []),
+              ...(prepared.audio ? ['selected audio'] : []),
+              ...(prepared.frames?.length ? [prepared.frames.length + ' stills'] : []),
+            ].join(' · ')}
+          </span>
+        </div>
+      )}
+      {!config?.teacher && (
+        <p className="my-caution">
+          Set up Astra for custom coaching. A MIDI part or a clear solo line also works locally.{' '}
+          <button
+            type="button"
+            className="mini-link"
+            onClick={() => {
+              openWorkshop()
+              panel('settings')
+            }}
+          >
+            Teacher settings
+          </button>
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {busy ? (
+        <div className="between">
+          <span className="row" role="status">
+            <LoaderCircle className="spin" />
+            {busy}
+          </span>
+          <button className="chip" type="button" onClick={clear} disabled={busy.startsWith('Saving')}>
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <div className="between wrap my-actions">
+          <div className="row wrap">
+            {config?.teacher && (
+              <button
+                type="button"
+                className="btn primary"
+                disabled={!sendable}
+                onClick={() => generate('create')}
+              >
+                Create &amp; save with Astra <ArrowRight />
+              </button>
+            )}
+            {fromChat && config?.teacher && question && !selection?.preview && (
+              <button
+                className="chip"
+                type="button"
+                onClick={() => {
+                  openWorkshop()
+                  void ask(question)
+                }}
+              >
+                Just answer in chat
+              </button>
+            )}
+            {media && (
+              <button
+                type="button"
+                className={config?.teacher ? 'chip' : 'btn primary'}
+                onClick={() => generate('local')}
+              >
+                <Boxes />
+                Save locally without AI
+              </button>
+            )}
+          </div>
+          <button className="mini-link" type="button" onClick={myLessons}>
+            <ListMusic />
+            My lessons
+          </button>
+        </div>
+      )}
+      <p className="small">
+        Saved on this device as a 20-minute lesson. You can edit the notes and compare sounds before
+        practicing.
+      </p>
+    </div>
+  )
+}

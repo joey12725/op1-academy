@@ -48,6 +48,8 @@ import {
 import { jumpTo, openLessonTool } from '../studio/state'
 import { machine } from '../instrument/machine'
 
+import { openWorkshop } from '../lessons/launch'
+import { roleFrom } from '../lessons/request'
 export const official = 'https://teenage.engineering/guides/op-1/original/'
 type Chapter = (typeof chapters)[number]
 const entries = Object.entries(clips) as [ClipId, Video][]
@@ -347,6 +349,24 @@ function PracticeVideo({ v, id }: { v: Video; id: ClipId | 'personal' }) {
       </div>
       <div className="between wrap">
         <h3>{v.by}</h3>
+        <button
+          type="button"
+          className="chip"
+          onClick={() =>
+            openWorkshop({
+              page: 'create',
+              seed: {
+                tab: 'video',
+                link: videoURL(excerpt ? { ...v, ...excerpt } : v),
+                videoTitle: v.title,
+                question: v.challenge,
+                role: roleFrom(v.challenge),
+              },
+            })
+          }
+        >
+          Make a lesson from this
+        </button>
         <a
           className="text-link"
           href={videoURL(excerpt ? { ...v, ...excerpt } : v)}

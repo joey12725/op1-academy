@@ -20,6 +20,8 @@ Linked videos, creator transcripts and publications belong to their authors. The
 
 The experimental AIFF interchange code uses technical format information from [teoperator](https://github.com/schollz/teoperator/tree/master/src/op1) and [op1-drumkit-reader](https://github.com/brentvatne/op1-drumkit-reader), checked against published examples. No external kit is bundled.
 
+The optional score search retrieves community arrangements from [BitMidi](https://bitmidi.com/) and [Online Sequencer](https://onlinesequencer.net/). Results link to their respective sources. Their catalogs and third-party compositions are excluded from this distribution. The software license applies only to the project’s own work. Check the permissions for each piece before sharing material derived from it.
+
 ## Packages and fonts
 
 The build creates `dist/third-party.txt` with the licenses of installed runtime dependencies, including React, Three.js, Lucide, Zustand and the DM Sans and IBM Plex Mono fonts. The fonts are self-hosted through Fontsource under the SIL Open Font License 1.1. The software versions are recorded in [package-lock.json](package-lock.json). Keep the generated notice with redistributions of the built app.

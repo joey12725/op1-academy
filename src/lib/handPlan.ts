@@ -168,7 +168,9 @@ export function playableHands(phrase: Phrase): Phrase {
     : phrase.kind === 'drum'
       ? drumFingers(phrase.hits)
       : plan(phrase.hits)
-  const result = supplied ? phrase : { ...phrase, hits }
+  // Missing a feasible grip must never remove the music. The keys still
+  // play, and a different voicing can make a hand demo possible later.
+  const result = supplied || hits.length !== phrase.hits.length ? phrase : { ...phrase, hits }
   cache.set(phrase, result)
   cache.set(result, result)
   return result

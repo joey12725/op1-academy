@@ -7,6 +7,7 @@ import './components/collections.css'
 import './components/responsive.css'
 import './studio/labs.css'
 import { App } from './App'
+import { restoreLessons } from './lessons/shelf'
 import { restoreTakes } from './lib/progress'
 import { notify } from './lib/ui'
 
@@ -14,6 +15,11 @@ window.addEventListener('journal-write-failed', () =>
   notify('This browser could not save your lesson progress. Check site storage and export your work.'),
 )
 async function start() {
+  try {
+    await restoreLessons()
+  } catch {
+    notify('Some personal lessons could not be opened. Check site storage or restore a backup.')
+  }
   try {
     await restoreTakes()
   } catch {

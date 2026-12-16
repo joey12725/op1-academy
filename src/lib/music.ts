@@ -122,7 +122,7 @@ export type Hit = {
   swap?: number
 }
 export type Played = { note: number; at: number; duration?: number; velocity: number }
-export type Phrase = { hits: Hit[]; beats: number; kind: Voice }
+export type Phrase = { hits: Hit[]; beats: number; kind: Voice; meter?: string }
 export const timeText = (seconds: number) =>
   [Math.floor(Math.abs(seconds) / 60), Math.floor(Math.abs(seconds) % 60)]
     .map((x) => String(x).padStart(2, '0'))

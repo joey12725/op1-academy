@@ -1,6 +1,6 @@
 import { useRef, useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { X, MonitorPlay } from 'lucide-react'
+import { X, MonitorPlay, BookOpen } from 'lucide-react'
 import './screen-loop.css'
 
 export function Sheet({
@@ -8,11 +8,13 @@ export function Sheet({
   children,
   close,
   wide,
+  lesson,
 }: {
   title: string
   children: ReactNode
   close: () => void
   wide?: boolean
+  lesson?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -26,7 +28,7 @@ export function Sheet({
   return createPortal(
     <dialog
       ref={ref}
-      className={'display-sheet' + (wide ? ' with-instrument' : '')}
+      className={'display-sheet' + (wide ? ' with-instrument' : '') + (lesson ? ' lesson-sheet' : '')}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
@@ -40,10 +42,14 @@ export function Sheet({
       <div>
         <header className="between">
           <h3>
-            <MonitorPlay />
+            {lesson ? <BookOpen /> : <MonitorPlay />}
             {title}
           </h3>
-          <button className="icon" aria-label="Close screen viewer" onClick={close}>
+          <button
+            className="icon"
+            aria-label={lesson ? 'Close lesson window' : 'Close screen viewer'}
+            onClick={close}
+          >
             <X />
           </button>
         </header>

@@ -1,3 +1,4 @@
+import { pulseGrid } from './meter'
 import { type Phrase } from './music'
 
 export type Hints = 'full' | 'one' | 'ear'
@@ -7,12 +8,13 @@ export function prompts(hidden: boolean, first: boolean, fade: boolean, pass: nu
   return 'full'
 }
 export function firstInBar(phrase: Phrase) {
+  const { bar: size } = pulseGrid(phrase.meter)
   const first = new Map<number, number>()
   for (const h of phrase.hits) {
-    const bar = Math.floor(h.beat / 4)
+    const bar = Math.floor(h.beat / size)
     first.set(bar, Math.min(first.get(bar) ?? Infinity, h.beat))
   }
-  return { ...phrase, hits: phrase.hits.filter((h) => h.beat === first.get(Math.floor(h.beat / 4))) }
+  return { ...phrase, hits: phrase.hits.filter((h) => h.beat === first.get(Math.floor(h.beat / size))) }
 }
 // A player can anticipate the first note of the next loop before the playhead wraps.
 // Keep it with that loop, unless the current bar has a closer matching pickup.

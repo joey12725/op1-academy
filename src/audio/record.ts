@@ -343,6 +343,7 @@ export class Capture {
         downbeat: o.downbeat ?? o.practice?.zero,
         lesson: o.lesson,
         kind: machine.kind,
+        studyOctave: machine.patch.studyOctave,
         notes: this.notes
           .filter((n) => n.time < seconds)
           .map((n) => ({ ...n, length: Math.min(n.length, seconds - n.time) })),

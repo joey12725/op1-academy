@@ -3,6 +3,7 @@ import type { RecipeId } from './recipes'
 import { drums as d, notes as n, repeat } from './patterns'
 import type { ClipId } from './videos'
 export type Lesson = {
+  personal?: import('../lessons/types').PersonalStudy
   id: string
   project: number
   order: number
@@ -828,8 +829,20 @@ song(
 
 export const corePath = course.filter((l) => !l.advanced)
 export const path = [...corePath, ...course.filter((l) => l.advanced)]
-export function lessonById(id: string) {
-  return course.find((s) => s.id === id) ?? course[0]
+// Personal versions share practice and recall without entering the 18
+// core sessions, changing the course order or inheriting another ID.
+export const personalPath: Lesson[] = []
+export function lessonById(id: string): Lesson {
+  const found = course.find((s) => s.id === id) ?? personalPath.find((s) => s.id === id)
+  if (found) return found
+  if (id?.startsWith('my-'))
+    return {
+      ...course[0],
+      id,
+      title: 'Saved lesson unavailable',
+      skill: 'Restore this lesson from a backup',
+    }
+  return course[0]
 }
 export const stages = [
   { name: 'Warm up', minutes: 3 },
@@ -837,17 +850,20 @@ export const stages = [
   { name: 'Make it yours', minutes: 11 },
   { name: 'Listen back', minutes: 2 },
 ]
+import { pulseGrid } from '../lib/meter'
 export function warmup(lesson: Lesson, part: number): Phrase {
   const { kind, hits } = lesson.phrase
   const unique = [...new Map(hits.map((h) => [h.note, h])).values()].slice(0, 2)
-  const count = part === 0 ? 4 : 16
+  const grid = pulseGrid(lesson.phrase.meter)
+  const count = grid.count * (part === 0 ? 1 : 4)
   return {
     kind,
-    beats: count,
+    ...(lesson.phrase.meter ? { meter: lesson.phrase.meter } : {}),
+    beats: count * grid.pulse,
     hits: Array.from({ length: count }, (_, i) => ({
       ...unique[part === 0 ? i % unique.length : 0],
-      beat: i,
-      length: 0.55,
+      beat: i * grid.pulse,
+      length: 0.55 * grid.pulse,
       swap: undefined,
     })),
   }

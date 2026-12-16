@@ -106,6 +106,7 @@ export function SkillMarks({ marks }: { marks?: Evidence }) {
   )
 }
 
+import { ShelfLink } from '../lessons/StudyLink'
 export function Course() {
   const b = useBook()
   const current = lessonById(b.lessonId)
@@ -155,6 +156,7 @@ export function Course() {
         Each project has three core sessions and six deep dives. Start anywhere, then bring a sound you like
         into your next project.
       </p>
+      <ShelfLink />
       {!words.length && <ProjectPractice />}
       {!words.length && (
         <div className="project-picker">

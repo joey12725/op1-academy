@@ -125,7 +125,8 @@ function oneVoice(
   p = soundingPatch(owner, controller, phaseStart, phaseStart, note, velocity)
   const drum = p.engine === 'Drum' || p.engine === 'D-Box'
   const idx = keyIndex(note)
-  const hz = midiToHz(note)
+  const register = drum ? 0 : 12 * (p.studyOctave ?? 0)
+  const hz = midiToHz(note + register)
   const box = p.engine === 'D-Box' ? boxVoice(p, idx) : undefined
   const type = p.engine
   const [a, b, d, e] = (box?.main ?? p.params).map((n) => n / 99)
@@ -157,7 +158,7 @@ function oneVoice(
     else o.setPeriodicWave(type)
     o.frequency.setValueAtTime(clamp(f, 0.01, c.sampleRate * 0.485), t)
     if (bend && fromNote !== undefined && p.glide > 0) {
-      o.frequency.setValueAtTime((f * midiToHz(fromNote)) / hz, t)
+      o.frequency.setValueAtTime((f * midiToHz(fromNote + register)) / hz, t)
       o.frequency.exponentialRampToValueAtTime(f, t + p.glide * 0.006)
     }
     o.detune.value = detune

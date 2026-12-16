@@ -1,0 +1,464 @@
+import type { Page } from '@playwright/test'
+import { test, expect, btn, tab, noOverflow, instrumentKey } from './academy'
+import { scoreFile, invented, soloLine } from '../tests/music-example'
+import { wave } from '../src/audio/files'
+
+const sheet = (p: Page) => p.locator('dialog.lesson-sheet')
+const choose = (p: Page, name: string) => sheet(p).getByRole('button', { name, exact: true })
+const click = (p: Page, name: string) => choose(p, name).click()
+const stage = (p: Page, index: number) => p.locator('nav.stages button').nth(index).click()
+async function ask(p: Page, text: string) {
+  const input = p.getByLabel('Ask Astra', { exact: true })
+  await input.fill(text)
+  await input.press('Enter')
+  await expect(sheet(p)).toBeVisible()
+}
+async function teacher(p: Page, audio = true) {
+  const calls: Record<string, unknown>[] = []
+  await p.route('**/api/status', (r) =>
+    r.fulfill({ json: { teacher: true, audio, mode: audio ? 'api' : 'chatgpt', model: 'test' } }),
+  )
+  await p.route('**/api/lesson', (r) => {
+    const input = r.request().postDataJSON()
+    calls.push(input)
+    return r.fulfill({
+      json:
+        input.action === 'listen'
+          ? { focuses: [{ role: 'Bass', idea: 'Catch the last two low notes.' }] }
+          : {
+              ...invented,
+              ...(input.target ? { phrase: undefined } : {}),
+              ...(input.action === 'revise'
+                ? { outline: { ...invented.outline, listen: 'Tap once at the end.' } }
+                : {}),
+            },
+    })
+  })
+  await p.reload()
+  await expect(p.locator('.loading-device')).toHaveCount(0)
+  return calls
+}
+
+test('@portable create from an idea, listen first, play slowly and reopen a saved revision', async ({
+  ready: p,
+}) => {
+  const requests = await teacher(p)
+  await ask(p, 'Make a lesson about a bass line with silence before the drop')
+  const d = sheet(p)
+  await expect(choose(p, 'Bass')).toHaveAttribute('aria-pressed', 'true')
+  expect(requests.length).toBe(0)
+  await click(p, 'Create & save with Astra')
+  await expect(choose(p, 'Start lesson')).toBeVisible()
+  expect(requests).toMatchObject([{ action: 'create', role: 'Bass' }])
+  await expect(d).toContainText('Original exercise')
+  await click(p, 'Start lesson')
+  await expect(p.locator('h1')).toContainText(invented.outline.title)
+  await expect(p.locator('.lane')).toHaveCount(0)
+  await btn(p, 'Hear full phrase').click()
+  await expect(p.locator('.listen-first progress')).not.toHaveAttribute('value', '0')
+  await btn(p, 'Tap along').click()
+  await btn(p, 'Find the keys').click()
+  await expect(p.locator('.lane')).toBeVisible()
+  await expect(btn(p, 'Practice speed · 68')).toHaveAttribute('aria-pressed', 'true')
+  await btn(p, 'Song speed · 95').click()
+  await stage(p, 1)
+  await expect(btn(p, 'Song speed · 95')).toHaveAttribute('aria-pressed', 'true')
+  await btn(p, 'See the OP-1 steps').click()
+  await btn(p, 'Enter the notes').click()
+  await expect(p.locator('.my-panel canvas').first()).toBeVisible()
+  await btn(p, 'Listen & edit').click()
+  await click(p, 'Edit notes')
+  await d.getByLabel('OP-1 key', { exact: true }).selectOption('62')
+  await click(p, 'Save revision')
+  await expect(d).toContainText('v2')
+  await click(p, 'Start lesson')
+  await p.reload()
+  await expect(p.locator('h1')).toContainText('Answer with a gap')
+  await btn(p, 'Find the keys').click()
+  await btn(p, 'Listen & edit').click()
+  await click(p, 'Edit notes')
+  await expect(d.getByLabel('OP-1 key', { exact: true })).toHaveValue('62')
+  await d.getByText('Rename, revise or copy', { exact: true }).click()
+  await d.getByLabel('Lesson name').fill('My first answer')
+  await click(p, 'Save revision')
+  await expect(d).toContainText('My first answer')
+  await expect(d).toContainText('v2')
+  await d.getByText('Rename, revise or copy', { exact: true }).click()
+  await click(p, 'Undo last edit')
+  await expect(d).toContainText(invented.outline.title)
+  expect(requests).toHaveLength(1)
+})
+test('@portable song search opens a ranked MIDI file, preserves the bar across roles, switches to drums and restores on another device', async ({
+  ready: p,
+}) => {
+  const d = sheet(p),
+    searches: unknown[] = []
+  await p.route('**/api/find-midi', (r) => {
+    searches.push(r.request().postDataJSON())
+    return r.fulfill({
+      json: { matches: [{ id: 23, name: 'X · Glass Train', page: 'glass-train', match: 'title' }] },
+    })
+  })
+  await p.route('**/api/midi-file', (r) =>
+    r.fulfill({ body: Buffer.from(scoreFile()), contentType: 'audio/midi' }),
+  )
+  await ask(p, 'I want to learn how to play Glass Train by Surprise')
+  await expect(d.getByLabel('Song title')).toHaveValue('Glass Train')
+  expect(searches).toHaveLength(0)
+  await click(p, 'Find arrangements')
+  await d.getByRole('button', { name: /X · Glass Train/ }).click()
+  expect(searches).toEqual([{ title: 'Glass Train', artist: 'Surprise' }])
+  const track = d.getByLabel('Instrument part')
+  await expect(track).toHaveValue('0')
+  await click(p, 'Hear score part')
+  await click(p, 'Hear OP-1 study')
+  await expect(choose(p, 'Hear score part')).toHaveAttribute('aria-pressed', 'false')
+  await expect(choose(p, 'Hear OP-1 study')).toHaveAttribute('aria-pressed', 'true')
+  await click(p, 'Hear OP-1 study')
+  await d.getByLabel('Bars to practice').selectOption('1')
+  await d.getByLabel('Start bar').fill('2')
+  await d.getByLabel('Start bar').blur()
+  await click(p, 'Sound')
+  await expect(track).toHaveValue('0')
+  await expect(d.getByLabel('Start bar')).toHaveValue('2')
+  await click(p, 'Drums')
+  await expect(track).toHaveValue('1')
+  await expect(d.getByLabel('Start bar')).toHaveValue('2')
+  await expect(d.getByRole('alert')).toContainText('No notes')
+  await click(p, 'First notes · bar 1')
+  await click(p, 'Save locally without AI')
+  await expect(d).toContainText('MIDI arrangement')
+  await click(p, 'Start lesson')
+  await expect(p.locator('h1')).toContainText('Drums')
+  await tab(p, 'My takes')
+  await p.getByText('Back up or restore', { exact: true }).click()
+  const [download] = await Promise.all([p.waitForEvent('download'), btn(p, 'Download backup').click()])
+  const other = await p.context().browser()!.newPage()
+  try {
+    const origin = new URL(p.url()).origin
+    await other.route('**/*', (r) =>
+      r
+        .request()
+        .url()
+        .startsWith(origin + '/') || r.request().url().startsWith('blob:')
+        ? r.continue()
+        : r.abort(),
+    )
+    await other.goto(origin)
+    await tab(other, 'My takes')
+    await other.getByText('Back up or restore', { exact: true }).click()
+    await other.getByLabel('Choose an OP1 Academy backup').setInputFiles(await download.path())
+    await expect(other.locator('.backup-panel')).toContainText('1 personal lesson')
+    await btn(other, 'Add to my library').click()
+    await expect(other.locator('.backup-panel')).toContainText('Restored')
+    await tab(other, 'Course')
+    await other.getByRole('button', { name: /My lessons · 1/ }).click()
+    await sheet(other)
+      .getByRole('button', { name: /Glass Train.*Drums/ })
+      .click()
+    await click(other, 'Start lesson')
+    await expect(other.locator('h1')).toContainText('bar 1')
+  } finally {
+    await other.context().close()
+  }
+})
+
+test('@portable time-linked video lesson reviews an excerpt locally before the explicit send and ear check', async ({
+  ready: p,
+}) => {
+  test.setTimeout(55000)
+  const calls = await teacher(p)
+  const d = sheet(p)
+  await ask(p, 'Teach me this melody https://youtu.be/abc12345678?t=1m20s')
+  await expect(d.getByLabel('YouTube time')).toHaveValue(/^(?:80|1:20)$/)
+  await d.getByLabel('Video or audio file').setInputFiles({
+    name: 'bell.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from(await wave([soloLine()], 24000).arrayBuffer()),
+  })
+  await expect(d).toContainText('Possible solo line')
+  await d.getByLabel('Keep this audio excerpt', { exact: false }).check()
+  expect(calls).toHaveLength(0)
+  await click(p, 'Create & save with Astra')
+  await expect(d).toContainText('Heard audio')
+  expect(calls).toHaveLength(1)
+  expect(calls[0].audio).toMatch(/^data:audio\/wav;base64,/)
+  expect(JSON.stringify(calls[0])).not.toContain('abc12345678')
+  expect((calls[0].target as typeof invented.phrase).hits.map((n) => n.note)).toEqual([
+    60, 64, 67, 72, 67, 64, 62, 60,
+  ])
+  await expect(choose(p, 'Sounds close')).toBeDisabled()
+  await click(p, 'Hear clip')
+  await expect(choose(p, 'Hear clip')).toHaveAttribute('aria-pressed', 'false', { timeout: 11000 })
+  await expect(choose(p, 'Sounds close')).toBeDisabled()
+  await click(p, 'Hear OP-1 study')
+  await expect(choose(p, 'Sounds close')).toBeEnabled({ timeout: 10000 })
+  await click(p, 'Sounds close')
+  await expect(d).toContainText('You marked this version')
+  await click(p, 'Start lesson')
+  await p.reload()
+  await expect(btn(p, 'Hear clip')).toBeVisible()
+  await btn(p, 'Find the keys').click()
+  await expect(btn(p, 'Check by ear')).toHaveCount(0)
+  expect(calls).toHaveLength(1)
+})
+test('@portable sound compares one control in place. Arrangement plays the same lesson loop in Jam', async ({
+  ready: p,
+}) => {
+  const calls = await teacher(p)
+  await ask(p, 'Create a lesson on designing a pluck')
+  await click(p, 'Sound')
+  await click(p, 'Create & save with Astra')
+  await click(p, 'Start lesson')
+  await stage(p, 1)
+  const attack = p.locator('.my-dial input')
+  await expect(p.locator('.lane')).toHaveCount(0)
+  const initial = await attack.inputValue()
+  await attack.fill('39')
+  await expect(attack).toHaveValue('39')
+  await btn(p, 'A · Original sound').click()
+  await btn(p, 'B · My sound').click()
+  await expect(btn(p, 'A · Original sound')).toBeVisible()
+  await btn(p, 'Practice the notes').click()
+  await btn(p, 'Start practice').click()
+  await p.locator('.practice-controls').getByRole('button', { name: 'Stop', exact: true }).first().click()
+  await btn(p, 'Back to Sound').click()
+  await expect(attack).toHaveValue('39')
+  await btn(p, 'Reset sound').click()
+  await expect(attack).toHaveValue(initial)
+  await stage(p, 2)
+  await ask(p, 'Create a lesson on arrangement')
+  await click(p, 'Arrangement')
+  await click(p, 'Create & save with Astra')
+  await click(p, 'Start lesson')
+  await stage(p, 1)
+  await expect(p.locator('.lane')).toHaveCount(0)
+  await btn(p, 'B · Leave and return').click()
+  await expect(p.locator('.study-sections [aria-current]')).toHaveText('Groove')
+  await btn(p, 'Shape this loop').click()
+  await expect(p).toHaveURL(/#jam$/)
+  await expect(p.getByText(/Part of Answer with a gap/)).toBeVisible()
+  expect(calls).toHaveLength(2)
+})
+test('narrow layout, tab-audio failure and an opt-in recording of the learner’s own played keys', async ({
+  ready: p,
+}) => {
+  test.setTimeout(65000)
+  await p.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    const stream = canvas.captureStream()
+    Object.assign(window, { fakeTab: stream })
+    Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {
+      configurable: true,
+      value: async () => stream,
+    })
+  })
+  await ask(p, 'Make a lesson on this video https://youtu.be/abcdefghijk')
+  await click(p, 'Record a tab')
+  await expect(sheet(p)).toContainText('no audio track')
+  expect(await p.evaluate(() => Reflect.get(window, 'fakeTab').getVideoTracks()[0].readyState)).toBe(
+    'ended',
+  )
+  await p.setViewportSize({ width: 390, height: 844 })
+  await noOverflow(p, 'Video picker')
+  await click(p, 'Song or MIDI')
+  await sheet(p)
+    .getByLabel('MIDI or score file')
+    .setInputFiles({ name: 'melody.mid', mimeType: 'audio/midi', buffer: Buffer.from(scoreFile()) })
+  await noOverflow(p, 'MIDI picker')
+  await click(p, 'Save locally without AI')
+  await expect(choose(p, 'Start lesson')).toBeVisible()
+  await noOverflow(p, 'Personal lesson')
+  await click(p, 'Start lesson')
+  await noOverflow(p, 'Ear warm-up')
+  await p.setViewportSize({ width: 1440, height: 960 })
+  await stage(p, 2)
+  await p
+    .locator('.practice-controls')
+    .getByRole('button', { name: /Record (A|take)/i })
+    .first()
+    .click()
+  await expect(p.locator('.recording-bar')).toContainText('Recording', { timeout: 11000 })
+  await instrumentKey(p, 'z')
+  await instrumentKey(p, 'x')
+  await btn(p, 'Stop').first().click()
+  await expect(p.locator('.take-preview')).toBeVisible()
+  await btn(p, 'Build a lesson from this take').click()
+  await expect(sheet(p)).toContainText('Your key presses')
+  await expect(sheet(p)).toContainText('2 notes')
+  await click(p, 'Save locally without AI')
+  await expect(sheet(p)).toContainText('Your key presses')
+})
+test('a captured music tab stops after review and only selected media goes to the request', async ({
+  ready: p,
+}) => {
+  test.setTimeout(48000)
+  const calls = await teacher(p)
+  const d = sheet(p)
+  await p.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 480
+    canvas.height = 240
+    const c = canvas.getContext('2d')!
+    const context = new AudioContext()
+    const dest = context.createMediaStreamDestination()
+    const osc = context.createOscillator()
+    osc.frequency.value = 440
+    osc.connect(dest)
+    const s = new MediaStream([...canvas.captureStream(15).getTracks(), ...dest.stream.getTracks()])
+    Object.assign(window, { testStream: s })
+    Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {
+      configurable: true,
+      value: async () => {
+        await context.resume()
+        osc.start()
+        const start = performance.now()
+        const update = setInterval(() => {
+          if (!s.active) {
+            clearInterval(update)
+            void context.close()
+            return
+          }
+          c.fillStyle = '#202124'
+          c.fillRect(0, 0, 480, 240)
+          c.fillStyle = '#fe772b'
+          c.fillRect(((performance.now() - start) / 15) % 430, 100, 50, 50)
+        }, 36)
+        return s
+      },
+    })
+  })
+  await ask(p, 'Teach me this sound https://youtu.be/abcd1234def?t=39')
+  await click(p, 'Record a tab')
+  await expect(choose(p, 'Stop & review')).toBeVisible()
+  await p.waitForTimeout(2100)
+  await click(p, 'Stop & review')
+  const frames = d.locator('.my-frames button')
+  await expect(frames.nth(2)).toBeVisible({ timeout: 11000 })
+  const length = await frames.count()
+  // The marker moves at 1 px per 15ms. Check the actual image contents
+  // against the intervals in the visible timestamp strip.
+  const points = await frames.evaluateAll(async (buttons) =>
+    Promise.all(
+      buttons.map(async (button) => {
+        const img = button.querySelector('img')!
+        await img.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = 480
+        canvas.height = 240
+        const ctx = canvas.getContext('2d')!
+        ctx.drawImage(img, 0, 0, 480, 240)
+        const pixels = ctx.getImageData(0, 125, 480, 1).data
+        let x = 0
+        while (x < 480 && pixels[x * 4] < 180) x++
+        return { x, time: parseFloat(button.textContent!) }
+      }),
+    ),
+  )
+  for (const [i, pt] of points.entries()) {
+    expect(pt.x).toBeLessThan(480)
+    if (i) expect(pt.x).toBeGreaterThan(points[i - 1].x)
+    expect(Math.abs((pt.x - points[0].x) * 0.015 - (pt.time - points[0].time))).toBeLessThan(0.26)
+  }
+  expect(await p.evaluate(() => Reflect.get(window, 'testStream').active)).toBe(false)
+  await frames.first().click()
+  const first = await frames.first().locator('img').getAttribute('src')
+  await d.getByLabel('YouTube time').fill('1:')
+  await expect(choose(p, 'Create & save with Astra')).toBeDisabled()
+  await d.getByLabel('YouTube time').fill('1:14')
+  await expect(frames.first()).toHaveAttribute('aria-pressed', 'false')
+  await expect(choose(p, 'Create & save with Astra')).toBeEnabled()
+  expect(calls).toHaveLength(0)
+  await click(p, 'Create & save with Astra')
+  await expect(choose(p, 'Start lesson')).toBeVisible()
+  expect(calls).toHaveLength(1)
+  const input = calls[0]
+  expect(input.audio).toMatch(/^data:audio\/wav;base64,/)
+  expect(input.frames).toHaveLength(length - 1)
+  expect(JSON.stringify(input)).not.toContain(first)
+  expect(JSON.stringify(input)).not.toContain('abcd1234def')
+  expect(JSON.stringify(input)).not.toContain('data:video')
+  await d.getByText('Rename, revise or copy', { exact: true }).click()
+  await d.getByLabel('Revise with Astra').fill('Ask me to tap on the last sound.')
+  await click(p, 'Preview new instructions')
+  await expect(choose(p, 'Save revision')).toBeVisible()
+  expect(calls).toHaveLength(2)
+  expect(calls[1]).toMatchObject({ action: 'revise', role: 'Sound' })
+  expect(calls[1].audio).toBeUndefined()
+  expect(calls[1].frames).toBeUndefined()
+  await click(p, 'Save revision')
+  await expect(d).toContainText('v1')
+  await click(p, 'Start lesson')
+  await expect(p.locator('.listen-first')).toContainText('Tap once at the end')
+  await p.reload()
+  await expect(btn(p, 'Hear full phrase')).toBeVisible()
+  await expect(btn(p, 'Hear clip')).toHaveCount(0)
+})
+test('@portable ChatGPT setup uses local note evidence without uploading audio', async ({ ready: p }) => {
+  const calls = await teacher(p, false)
+  await ask(p, 'Create a lesson from this video https://youtu.be/abc12345678')
+  const d = sheet(p)
+  await d.getByLabel('Video or audio file').setInputFiles({
+    name: 'notes.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from(await wave([soloLine()], 24000).arrayBuffer()),
+  })
+  await expect(d).toContainText('Possible solo line')
+  await expect(d).toContainText('This connection cannot send music')
+  await expect(d.getByLabel('Share the selected audio with Astra')).toHaveCount(0)
+  await click(p, 'Create & save with Astra')
+  await expect(d).toContainText('Local pitch estimate')
+  expect(calls).toHaveLength(1)
+  expect(calls[0].audio).toBeUndefined()
+  expect(calls[0].observations).toBeUndefined()
+  await click(p, 'Start lesson')
+  await btn(p, 'Tap along').click()
+  await p.waitForTimeout(275)
+  await btn(p, 'Tap along').click()
+  await btn(p, 'Hear my taps').click()
+  await expect(p.locator('.listen-first')).toContainText('Did the spaces sound', { timeout: 7500 })
+  await btn(p, 'Find the keys').click()
+  await expect(btn(p, 'Check by ear')).toBeVisible()
+  await stage(p, 1)
+  await expect(btn(p, 'Check by ear')).toBeVisible()
+  expect(calls).toHaveLength(1)
+})
+test('a completed visit can return by ear, keep a new take and name a reused detail', async ({
+  ready: p,
+}) => {
+  test.setTimeout(63000)
+  const calls = await teacher(p)
+  await ask(p, 'Make a lesson on playing a simple three-note melody')
+  await click(p, 'Create & save with Astra')
+  await click(p, 'Start lesson')
+  await stage(p, 3)
+  await btn(p, 'Finish session').click()
+  await p.locator('.finish-card').getByRole('button', { name: 'My lessons' }).click()
+  const saved = sheet(p).getByRole('button', { name: /Answer with a gap/ })
+  await expect(saved).toContainText('Visited')
+  await saved.click()
+  await click(p, 'Try it from memory')
+  await expect(p.locator('.lane')).toContainText('Follow by ear')
+  await btn(p, 'Use it in a new idea').click()
+  await expect(btn(p, 'Used it in new music')).toHaveCount(0)
+  await btn(p, 'Try a different sound').click()
+  await btn(p, 'Record eight bars').click()
+  await expect(p.getByRole('button', { name: /Stop · bar/ })).toBeVisible({ timeout: 10500 })
+  await instrumentKey(p, 'z')
+  await instrumentKey(p, 'x')
+  await p.waitForTimeout(280)
+  await p.getByRole('button', { name: /Stop · bar/ }).click()
+  await p.locator('.take-preview').getByLabel('Name this take').fill('Different ending')
+  await btn(p, 'Save take').click()
+  await expect(btn(p, 'Used it in new music')).toBeDisabled()
+  await p.getByPlaceholder(/I kept the rhythm/).fill('Kept the space between the last two sounds.')
+  await btn(p, 'Used it in new music').click()
+  await tab(p, 'Course')
+  await p.getByRole('button', { name: /My lessons · 1/ }).click()
+  await expect(saved).toContainText('Used in new music')
+  await saved.click()
+  await click(p, 'Start over')
+  await stage(p, 3)
+  await expect(p.locator('.expand-take')).toContainText('Different ending')
+  expect(calls).toHaveLength(1)
+})

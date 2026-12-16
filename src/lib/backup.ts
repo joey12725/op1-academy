@@ -1,16 +1,25 @@
 import { Zip, ZipPassThrough, Unzip } from 'fflate'
-import { z } from 'zod'
+import { z } from './schema'
+import { personalId, personalSchema } from '../lessons/types'
+import { mergeStudies, afterMerge, exportedStudies } from '../lessons/shelf'
 import { packClip, readClip } from './storage'
 import { commitTakes, getBook, setBook, type TakeMeta } from './progress'
 
 const MB = 1024 * 1024
 const sizeLimit = 1900 * MB
-const lesson = z.string().regex(/^p[1-6]-[1-9]$/)
+const lesson = z.union([z.string().regex(/^p[1-6]-[1-9]$/), personalId])
 const date = z.number().min(0).max(8640000000000000)
 const count = z.int().min(0).max(100_000_000)
 const mark = z.object({
   revisit: z
-    .object({ at: date, note: z.string().max(1500), reminder: z.boolean(), again: z.boolean() })
+    .object({
+      at: date,
+      note: z.string().max(1500),
+      reminder: z.boolean(),
+      again: z.boolean(),
+      evidence: z.enum(['recording', 'self']).optional(),
+      takeId: z.uuid().optional(),
+    })
     .optional(),
   transfer: date.optional(),
   guided: date.optional(),
@@ -60,6 +69,7 @@ const meta = z.object({
   bpm,
   lesson: z.union([lesson, z.enum(['jam', 'album'])]),
   kind: z.enum(['synth', 'drum']),
+  studyOctave: z.int().min(-4).max(4).optional(),
   notes: z.array(note).max(100000),
   source: z.enum(['input', 'studio', 'arrangement', 'file']),
   intent: z.string().max(12000),
@@ -86,6 +96,7 @@ const meta = z.object({
     .object({
       beats: z.array(z.number().min(0).max(2048)).max(5000),
       ghost: z.boolean(),
+      bar: z.number().positive().max(64).optional(),
       zero: z.number(),
       bpm,
     })
@@ -111,6 +122,11 @@ const plan = z.object({
 const schema = z.object({
   format: z.literal('OP1 Academy 1'),
   savedAt: date,
+  lessons: z
+    .array(personalSchema.omit({ audioRef: true }))
+    .max(10000)
+    .refine((items) => new Set(items.map((s) => s.id)).size === items.length)
+    .optional(),
   journal: z.object({
     piece: plan.optional(),
     pieces: z
@@ -146,6 +162,7 @@ export async function packageTakes(takes: TakeMeta[], report: Report = () => {},
   const manifest: Manifest = {
     format: 'OP1 Academy 1',
     savedAt: Date.now(),
+    lessons: exportedStudies(),
     journal: {
       history,
       drafts,
@@ -260,6 +277,7 @@ export async function restoreBackup({ book, audio }: Backup) {
   const encoded = new Map<string, Awaited<ReturnType<typeof packClip>>>()
   for (const [id, clip] of audio) encoded.set(id, await packClip(clip))
   await commitTakes((saved, store) => {
+    if (book.lessons?.length) mergeStudies(store, book.lessons)
     const ids = new Set(saved.map((v) => v.id))
     const keepers = new Set(saved.filter((v) => v.keeper).map((v) => v.lesson))
     const combined = [...saved]
@@ -276,6 +294,7 @@ export async function restoreBackup({ book, audio }: Backup) {
     }
     return combined.sort((a, b) => b.date - a.date)
   })
+  if (book.lessons?.length) await afterMerge()
   setBook((current) => ({
     piece: current.piece ?? journal.piece,
     pieces: [

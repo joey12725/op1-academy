@@ -67,6 +67,10 @@ export function ClipEditor({
       stop()
     }
   }, [audio, data, !!range])
+  useEffect(() => {
+    window.addEventListener('stop-players', stop)
+    return () => window.removeEventListener('stop-players', stop)
+  }, [])
   if (!range)
     return seconds > 0.3 ? (
       <button className="text-link" onClick={() => change({ start: 0, end: Math.min(limit, seconds) })}>
@@ -92,6 +96,7 @@ export function ClipEditor({
       fail('The selected part is empty. Move the start earlier.')
       return
     }
+    window.dispatchEvent(new Event('stop-players'))
     stopSpeech()
     transport.stop()
     stop()

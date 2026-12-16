@@ -623,7 +623,7 @@ export async function readResponse(r) {
   if (!completed) throw new PublicError(502, 'The stream ended early. Please try the question again.')
   return result
 }
-async function respond(c, body, signal, kind = 'a question') {
+export async function respond(c, body, signal, kind = 'a question') {
   const plan = c.mode === 'chatgpt'
   if (!plan && !c.apiKey) throw new PublicError(409, 'Set up your teacher in Settings.')
   const token = plan ? await access() : c.apiKey

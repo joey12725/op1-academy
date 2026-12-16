@@ -1,3 +1,4 @@
+import { findMidi, readMidi, youtubeTitle, findScores, readScore } from './catalog.mjs'
 import { emulatorAsset, emulatorStatus, installEmulator } from './emulator.mjs'
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
@@ -9,6 +10,7 @@ import { chapters, cachedChapter } from './guide.mjs'
 import { saveConfig, PublicError } from './local.mjs'
 import { authorization, callback, pickAccount, signOut, accountStatus } from './session.mjs'
 import { status, teach, speak, transcribe } from './teacher.mjs'
+import { authorLesson } from './lesson.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const build = join(root, 'dist')
@@ -232,6 +234,18 @@ export function createApp({ dev = false, providers = { teach, speak, transcribe 
     })
     activeRequests++
     try {
+      if (path === '/api/find-scores') return json(res, await findScores(await data(req), abort.signal))
+      if (path === '/api/score-file')
+        return end(res, 200, await readScore(await data(req), abort.signal), 'application/octet-stream')
+      if (path === '/api/find-midi') return json(res, await findMidi(await data(req), abort.signal))
+      if (path === '/api/midi-file')
+        return end(res, 200, await readMidi(await data(req), abort.signal), 'audio/midi')
+      if (path === '/api/video-title') return json(res, await youtubeTitle(await data(req), abort.signal))
+      if (path === '/api/lesson')
+        return json(
+          res,
+          await (providers.authorLesson ?? authorLesson)(await data(req, 20500000), abort.signal),
+        )
       if (path === '/api/teacher')
         return json(res, await providers.teach(await data(req, 20500000), abort.signal))
       if (path === '/api/speech')

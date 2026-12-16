@@ -1,3 +1,4 @@
+import { clickPositions, pulseGrid, silentBar } from './meter'
 import { useSyncExternalStore } from 'react'
 import { engine } from '../audio/engine'
 import { machine, type PerformanceEvent } from '../instrument/machine'
@@ -151,16 +152,17 @@ export class Transport {
     this.emit()
   }
   private buildQueue(o: SessionOptions) {
+    const meter = pulseGrid(o.phrase.meter)
     const result: Queued[] = [],
       duration = o.phrase.beats
     const grid = o.grid ?? makeGrid(o.genre ?? 0)
     if (o.mode === 'watch' || o.mode === 'replay')
       result.push(...o.phrase.hits.map((h) => ({ ...h, role: 'target' as const })))
-    for (let i = -(o.count ?? 0); i < duration; i++)
+    for (const i of clickPositions(duration, o.count ?? 0, o.phrase.meter))
       if (i < 0 || o.click) {
         result.push({ beat: i, note: 0, length: 0.03, role: 'click' })
       }
-    for (let bar = 0; bar < duration; bar += 4) {
+    for (let bar = 0; meter.common && bar < duration; bar += 4) {
       if (['drums', 'both'].includes(o.backing ?? '')) {
         for (const h of gridPhrase(grid).hits)
           if (bar + h.beat < duration) result.push({ ...h, beat: bar + h.beat, role: 'drums' })
@@ -200,7 +202,7 @@ export class Transport {
               h.beat < clip.beat + ((clip.to - clip.from) * o.bpm) / 60 - 0.00001,
           ),
       )
-      .filter((h) => !(o.ghost && h.beat >= 8 && h.beat < 12) && h.beat < duration)
+      .filter((h) => !(o.ghost && silentBar(h.beat, meter.bar)) && h.beat < duration)
       .sort((a, b) => a.beat - b.beat)
   }
   // Replace only events beyond the audio scheduling horizon. The beat never resets when a pad is edited.
@@ -248,7 +250,7 @@ export class Transport {
       this.index++
       if (at < engine.time - 0.075) continue
       if (n.role === 'click') {
-        engine.click(at, mod(Math.round(n.beat), 4) === 0)
+        engine.click(at, mod(n.beat, pulseGrid(o.phrase.meter).bar) === 0)
         continue
       }
       const voice: Voice = n.role === 'target' ? o.phrase.kind : n.role === 'drums' ? 'drum' : 'synth'
@@ -264,7 +266,15 @@ export class Transport {
           this.stop()
           return
         }
-      } else if (out) midi.sendNote(n.note, n.velocity ?? 0.8, at - engine.time, n.length * unit, voice)
+      } else if (out)
+        midi.sendNote(
+          n.note,
+          n.velocity ?? 0.8,
+          at - engine.time,
+          n.length * unit,
+          voice,
+          n.role === 'target' && voice === 'synth' ? machine.patch.studyOctave : 0,
+        )
       else
         engine.play(
           (n.role === 'target' ? 'demo:' : 'bg:') + this.sequence + '-' + this.index,

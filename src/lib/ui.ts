@@ -187,12 +187,13 @@ export function arrangeLoop(
     showArrangerKeys: false,
   })
 }
+import { studyTempo } from '../lessons/types'
 export function study(l: Lesson, step = studioFirst(l) || missions[l.id] !== undefined ? 1 : 0) {
   stopEverything()
   chooseLesson(l, step)
   setBook((b) => ({ workTime: { ...b.workTime, [l.id]: 0 } }))
   machine.mode(l.phrase.kind, true)
-  machine.setBpm(l.bpm)
+  machine.setBpm(l.personal ? studyTempo(l.personal) : l.bpm)
   navigate('practice', { recall: undefined, recipe: undefined, custom: undefined, step: 0 })
   window.scrollTo(0, 0)
 }

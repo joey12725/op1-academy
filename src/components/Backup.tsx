@@ -79,16 +79,22 @@ export function BackupPanel({ selection }: { selection: TakeMeta[] }) {
         <p className="small">
           Save the{' '}
           {selection.length === takes.length ? 'full take library' : selection.length + ' matching takes'}{' '}
-          and all lesson progress to a ZIP. It includes audio, key presses, practice goals, piece plans and
-          reflections. Tape, sampler patches, arrangement projects, video, chat history and settings stay
-          here.
+          and your lessons to a ZIP. This includes all personal lesson versions, selected score notes,
+          progress, recorded takes, key presses, piece plans and reflections. Reference clips, Tape, sampler
+          patches, arrangement projects, video, chat and settings stay here.
         </p>
         {pending ? (
           <>
             <p className="small">
               From {new Date(pending.book.savedAt).toLocaleDateString()} · {newCount} new,{' '}
               {entries.length - newCount} already here. Add missing recordings and lesson notes? Local edits
-              and keeper choices take priority.
+              and keeper choices take priority.{' '}
+              {pending.book.lessons?.length
+                ? pending.book.lessons.length +
+                  (pending.book.lessons.length === 1
+                    ? ' personal lesson version in this backup.'
+                    : ' personal lesson versions in this backup.')
+                : ''}
             </p>
             <div className="row wrap">
               <button className="btn small ink" disabled={!!busy} onClick={restore}>

@@ -1,6 +1,6 @@
 import { match, median } from './scoring'
 import { clamp } from './music'
-export type TimingGuide = { beats: number[]; ghost: boolean; zero: number; bpm: number }
+export type TimingGuide = { beats: number[]; ghost: boolean; bar?: number; zero: number; bpm: number }
 export type PulseTiming = {
   count: number
   spread: number
@@ -9,9 +9,11 @@ export type PulseTiming = {
   deviation: (number | null)[]
 }
 
-export function returnAfterSilence(beats: number[], offsets: (number | null)[]) {
-  const before = offsets.flatMap((x, i) => (x !== null && beats[i] >= 4 && beats[i] < 8 ? [x] : []))
-  const after = offsets.flatMap((x, i) => (x !== null && beats[i] >= 12 && beats[i] < 14 ? [x] : []))
+export function returnAfterSilence(beats: number[], offsets: (number | null)[], bar = 4) {
+  const before = offsets.flatMap((x, i) => (x !== null && beats[i] >= bar && beats[i] < 2 * bar ? [x] : []))
+  const after = offsets.flatMap((x, i) =>
+    x !== null && beats[i] >= 3 * bar && beats[i] < 3.5 * bar ? [x] : [],
+  )
   return before.length >= 2 && after.length ? Math.round(median(after) - median(before)) : undefined
 }
 
@@ -67,7 +69,7 @@ export function estimatePulse(g: TimingGuide, onsetMs: number[]): PulseTiming | 
     spread: Math.round(spread),
     drift: Math.round(median(found.slice(-half)) - median(found.slice(0, half))),
     deviation,
-    returnShift: g.ghost ? returnAfterSilence(beats, deviation) : undefined,
+    returnShift: g.ghost ? returnAfterSilence(beats, deviation, g.bar) : undefined,
   }
 }
 export function pulseAdvice(t: PulseTiming) {

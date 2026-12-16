@@ -1,0 +1,190 @@
+import { meterPattern } from '../lib/meter'
+import { z } from '../lib/schema'
+import { readVisual } from '../instrument/displayProtocol.mjs'
+import { partRoles } from './midi'
+import { recipes } from '../course/recipes'
+
+const line = (n = 450) => z.string().trim().min(1).max(n)
+export const personalId = z
+  .string()
+  .regex(/^my-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+export const isPersonalId = (id: string) => id.startsWith('my-') && personalId.safeParse(id).success
+const stamp = z.int().min(1).max(8640000000000000)
+const time = z.number().min(0).max(864000)
+const voice = z.enum(['drum', 'synth'])
+const note = z.object({
+  note: z.int().min(53).max(76),
+  beat: z.number().min(0).max(32),
+  length: z.number().min(0.015625).max(32),
+  velocity: z.number().min(0.01).max(1).optional(),
+  // Beats and MIDI numbers from a score, never guesses from a recording.
+  sourceBeat: z.number().min(0).max(32).optional(),
+  sourcePitch: z.int().min(0).max(127).optional(),
+})
+export const passage = z
+  .object({
+    kind: voice,
+    meter: z.string().regex(meterPattern).optional(),
+    beats: z.number().min(0.25).max(32),
+    hits: z.array(note).min(1).max(96),
+    bpm: z.int().min(35).max(220),
+    octave: z.int().min(-4).max(4),
+    transpose: z.int().min(-36).max(36).default(0),
+    patch: z.int().min(0).max(15),
+    alternate: z.int().min(0).max(15),
+  })
+  .refine(
+    (p) =>
+      p.hits.every(
+        (h, i) =>
+          h.beat < p.beats && h.beat + h.length <= p.beats + 1e-5 && (!i || p.hits[i - 1].beat <= h.beat),
+      ) &&
+      (p.kind === 'synth'
+        ? p.patch !== 10 && p.alternate !== 10
+        : p.octave === 0 && p.patch < 8 && p.alternate < 8),
+  )
+export type Passage = z.infer<typeof passage>
+export const sourceSchema = z.object({
+  kind: z.enum(['request', 'song', 'midi', 'score', 'clip', 'youtube']),
+  title: line(220),
+  artist: line(140).optional(),
+  video: z
+    .string()
+    .regex(/^[\w-]{11}$/)
+    .optional(),
+  // Public catalog IDs are resolved only against known music sites.
+  catalog: z
+    .object({
+      kind: z.enum(['bitmidi', 'score']),
+      id: z.int().positive().max(100000000),
+      page: z
+        .string()
+        .regex(/^[\w()-]{1,240}$/)
+        .optional(),
+      credit: line(160).optional(),
+    })
+    .optional(),
+  bpm: z.number().min(0.1).max(60000000).optional(),
+  meter: line(16).optional(),
+  part: line(200).optional(),
+  program: z.int().min(0).max(127).optional(),
+  bar: z.int().min(1).max(10000).optional(),
+  bars: z.int().min(1).max(32).optional(),
+  start: time.optional(),
+  end: time.optional(),
+  anchors: z.array(time).max(33).optional(),
+  reference: z
+    .object({
+      drum: z.boolean(),
+      seconds: z.number().positive().max(180),
+      notes: z
+        .array(
+          z.object({
+            note: z.int().min(0).max(127),
+            at: z.number().min(0).max(180),
+            gate: z.number().positive().max(180),
+            level: z.number().min(0).max(1),
+          }),
+        )
+        .min(1)
+        .max(192),
+    })
+    .optional(),
+  audio: z.boolean().optional(),
+  keyed: z.boolean().optional(),
+  region: z
+    .object({ from: z.number().min(0).max(30), to: z.number().positive().max(30) })
+    .refine((v) => v.from < v.to)
+    .optional(),
+  frames: z.array(time).max(16).optional(),
+  changes: z.array(line(260)).max(16).default([]),
+})
+export type LessonSource = z.infer<typeof sourceSchema>
+export const outlineSchema = z.object({
+  title: line(120),
+  idea: line(800),
+  listen: line(),
+  tryIt: line(650),
+  takeA: line(650),
+  takeB: line(650),
+  skill: line(120),
+  identity: line(),
+  patchWhy: line(),
+  transfer: line(),
+  adaptation: line(600),
+  recipe: z.enum(Object.keys(recipes) as [keyof typeof recipes, ...(keyof typeof recipes)[]]),
+  genre: z.int().min(0).max(11),
+})
+export type Outline = z.infer<typeof outlineSchema>
+const visual = z.unknown().transform((v, ctx) => {
+  const screen = readVisual(v, Object.keys(recipes))
+  if (screen) return screen
+  ctx.addIssue({ code: 'custom', message: 'Choose a supported OP-1 screen.' })
+  return z.NEVER
+})
+export const workSchema = z.object({
+  author: z.enum(['Astra', 'Local']),
+  role: z.enum(partRoles),
+  source: sourceSchema,
+  target: passage,
+  outline: outlineSchema,
+  screens: z.array(visual).max(5),
+})
+export type StudyWork = z.infer<typeof workSchema>
+export const personalSchema = workSchema.extend({
+  schema: z.literal(1),
+  id: personalId,
+  family: personalId,
+  prior: personalId.optional(),
+  version: z.int().min(1).max(10000),
+  savedAt: stamp,
+  archived: z.boolean().optional(),
+  matchedAt: stamp.optional(),
+  undo: z
+    .object({
+      author: z.enum(['Local', 'Astra']),
+      outline: outlineSchema,
+      screens: z.array(visual).max(5),
+      changes: z.array(line(260)).max(16),
+      patch: z.int().min(0).max(15),
+      alternate: z.int().min(0).max(15),
+      bpm: z.int().min(35).max(220),
+    })
+    .optional(),
+  // Reference clips are separate local media, excluded from backups.
+  audioRef: z.uuid().optional(),
+})
+export type PersonalStudy = z.infer<typeof personalSchema>
+export function evidence(s: StudyWork) {
+  const src = s.source
+  if (src.keyed) return 'Your key presses' + (src.audio ? ' · heard audio' : '')
+  if (src.kind === 'midi') return 'MIDI arrangement'
+  if (src.kind === 'score') return 'Community score'
+  if (src.audio && src.frames?.length) return 'Heard audio · ' + src.frames.length + ' video frames'
+  if (src.audio) return 'Heard audio'
+  if (src.frames?.length) return 'Frames only · no audio'
+  if (src.changes.some((c) => c.startsWith('Pitch estimate'))) return 'Local pitch estimate · no audio sent'
+  if (src.kind === 'youtube') return 'From your description · video unseen'
+  if (src.kind === 'song') return 'Title only · original exercise'
+  return 'Original exercise'
+}
+export const studyTempo = (s: StudyWork) =>
+  s.source.changes.includes('Practice tempo changed.')
+    ? s.target.bpm
+    : Math.min(s.target.bpm, Math.max(60, Math.round(s.target.bpm * 0.72)))
+export function needsEarCheck(s: StudyWork) {
+  return (
+    !s.source.keyed &&
+    (!!s.source.audio ||
+      !!s.source.frames?.length ||
+      s.source.changes.some((c) => c.startsWith('Pitch estimate')))
+  )
+}
+export function publicLink(src: LessonSource) {
+  if (src.video)
+    return 'https://www.youtube.com/watch?v=' + src.video + '&t=' + Math.floor(src.start ?? 0) + 's'
+  const c = src.catalog
+  if (c?.kind === 'score') return 'https://onlinesequencer.net/' + c.id
+  if (c?.kind === 'bitmidi')
+    return 'https://bitmidi.com/' + (c.page ?? 'search?q=' + encodeURIComponent(src.title))
+}

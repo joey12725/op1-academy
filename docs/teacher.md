@@ -17,6 +17,12 @@ The service expects the [Responses API](https://developers.openai.com/api/docs/g
 
 For **Sign in with ChatGPT**, choose **Continue with ChatGPT**. The flow opens OpenAI's own authorization page, uses a loopback return address and checks the account before saving it. Complete the flow in the same browser. No ChatGPT password belongs in Academy. Eligibility and model access depend on your account and the [sign-in preview limits](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). You can switch back to the API, renew access or sign out from Settings.
 
+## Create a lesson
+
+In chat, type a lesson request, paste a YouTube link or use **Create lesson**. [Personal lessons](personal-lessons.md) covers song search, the local alternative, excerpt review, revisions and resuming practice. The app opens a workshop before sending anything to the lesson writer. **Find arrangements** sends the search to public catalogs. The YouTube player and title lookup contact YouTube.
+
+Astra can build a study from text, a selected passage of notes, or a reviewed excerpt. Audio and frame support depend on your connection. When you request focus ideas and then create the lesson, each request sends the selected evidence separately. The saved lesson contains the playable part, annotated setup, exercises and source details. Keeping reference audio after a reload is optional. Earlier versions and finished takes remain available.
+
 ## Ask a musical question
 
 Try *“I like the first four bars. Where could I take something out so the next section hits harder?”* The coach can offer a playable phrase, practice round, tempo change, instrument walkthrough or a beat change you can audition. You choose whether to run it.

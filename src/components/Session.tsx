@@ -1,3 +1,4 @@
+import { pulseGrid, silentBar } from '../lib/meter'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   ChevronDown,
@@ -61,30 +62,68 @@ import { Coach, AskShortcut, recipeGuide } from './Coach'
 import { Revisit } from './Revisit'
 import { TakePreview, TakeList, RecordingBar } from './Takes'
 
+import { useShelf } from '../lessons/shelf'
+import { myLessons, reviewStudy } from '../lessons/launch'
+import { ListenFirst, PersonalCreative } from '../lessons/Creative'
+import { StudyLink } from '../lessons/StudyLink'
+import { schoolPatch } from '../lessons/passage'
+import { needsEarCheck, studyTempo } from '../lessons/types'
 export function Practice() {
+  useShelf((s) => s.studies)
   const id = useBook((s) => s.lessonId),
     lesson = lessonById(id)
   const stage = useBook((s) => s.stage),
     warm = useBook((s) => s.warm)
   const recall = useUI((s) => s.recall)
+  if (id.startsWith('my-') && !lesson.personal)
+    return (
+      <main className="page stack">
+        <h1>Saved lesson unavailable</h1>
+        <p>Restore your backup in My takes, or choose a different lesson.</p>
+        <div className="row">
+          <button className="btn" onClick={myLessons}>
+            My lessons
+          </button>
+          <button className="chip" onClick={() => navigate('course')}>
+            Course
+          </button>
+        </div>
+      </main>
+    )
   if (recall === id) return <Revisit lesson={lesson} />
-  return <Study key={lesson.id + '-' + stage + '-' + warm} lesson={lesson} stage={stage} warm={warm} />
+  return (
+    <Study
+      key={lesson.id + '-' + stage + '-' + warm + '-' + (lesson.personal?.savedAt ?? '')}
+      lesson={lesson}
+      stage={stage}
+      warm={warm}
+    />
+  )
 }
 
 function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm: number }) {
   const { recipe, step, custom, trade } = useUI()
+  const personal = l.personal
+  const unchecked = !!(personal && needsEarCheck(personal) && !personal.matchedAt)
+  const creative = personal?.role === 'Sound' || personal?.role === 'Arrangement'
+  const [found, showKeys] = useState(false)
+  const firstListen = !!personal && stage === 0 && warm === 0 && !found && !custom && !recipe
+  const preset = personal ? schoolPatch(personal.target) : undefined
   const recordButton = useRef<HTMLButtonElement>(null)
   const [hands, setHands] = useState(getBook().preferences.handHints)
   const [mistake, setMistake] = useState(false)
   const [metronome, setClick] = useState(true)
+  const grid = pulseGrid(l.phrase.meter)
   const [backing, setBacking] = useState<Backing>(
-    l.id === 'p3-8' && stage >= 1
-      ? 'chords'
-      : stage === 2
-        ? l.phrase.kind === 'drum'
-          ? 'bass'
-          : 'drums'
-        : 'off',
+    !grid.common
+      ? 'off'
+      : l.id === 'p3-8' && stage >= 1
+        ? 'chords'
+        : stage === 2
+          ? l.phrase.kind === 'drum'
+            ? 'bass'
+            : 'drums'
+          : 'off',
   )
   const [loop, setLoop] = useState(
     () => stage === 1 && getBook().preferences.autoFade && (!getBook().preferences.audioId || !!midi.input),
@@ -128,6 +167,16 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
   const book = useBook(),
     first = l.id === 'p1-1' && stage === 0 && warm === 0 && !custom
   const member = book.takes.filter((v) => v.lesson === l.id)
+  const formerIds =
+    personal && stage === 3
+      ? new Set(
+          useShelf
+            .getState()
+            .studies.filter((s) => s.family === personal.family && s.version < personal.version)
+            .map((s) => s.id),
+        )
+      : undefined
+  const former = formerIds ? book.takes.filter((t) => formerIds.has(t.lesson)) : []
   const prompt = takeMode === 0 ? l.takeA : l.takeB
   const maxSecs = l.project === 5 ? 120 : 90
   const base = useMemo(() => custom ?? (stage === 0 ? warmup(l, warm) : l.phrase), [l, warm, custom, stage])
@@ -137,12 +186,12 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
         ? base
         : {
             ...base,
-            beats: 4,
+            beats: grid.bar,
             hits: base.hits
-              .filter((h) => h.beat >= range && h.beat < range + 4)
+              .filter((h) => h.beat >= range && h.beat < range + grid.bar)
               .map((h) => ({ ...h, beat: h.beat - range })),
           },
-    [range, base],
+    [range, base, grid.bar],
   )
   const ghost = (stage === 0 && warm === 1) || l.id === 'p1-4'
   const isCreate = stage === 2,
@@ -157,12 +206,17 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
   const game = t.mode === 'play' || t.mode === 'wait'
   const faded = t.options?.maxPasses === 4 && t.mode === 'play'
   const hints = demo || t.mode === 'wait' ? 'full' : prompts(hidden, one, faded, t.passes)
-  const quiet = ghost && t.mode === 'play' && t.beat >= 8 && t.beat < 12
+  const quiet = ghost && t.mode === 'play' && silentBar(t.beat, grid.bar)
   const response = score ? feedback(score, phrase, tries - 1, lastEar) : undefined
   const noKeys = !!score && !score.matched && !score.extra
   const tryAudio = noKeys && !!book.preferences.audioId
   const firstHint = response?.action === 'ear' && !one && !lastEar && !loop
   const credit = (result: Score, ear: boolean, whole: boolean) => {
+    if (unchecked || creative) {
+      setPracticed(true)
+      tutor({ result: undefined, lastLesson: l.id })
+      return
+    }
     setScore(result)
     if (!result.matched && !result.extra) {
       setPracticed(true)
@@ -176,9 +230,12 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
     tutor({ result, lastLesson: l.id })
   }
   useEffect(() => {
-    if (stage < 2) machine.practiceMode(l.phrase.kind)
+    if (personal && preset && stage < 3)
+      machine.prepareStudy(personal.id + '-' + personal.savedAt, l.phrase.kind, preset)
+    else if (stage < 2) machine.practiceMode(l.phrase.kind, true)
     else if (!member.length && !machine.seq.on) machine.mode(l.phrase.kind, true)
-    if (!book.workTime[l.id] && stage === 0 && warm === 0) machine.setBpm(l.bpm)
+    if (!book.workTime[l.id] && stage === 0 && warm === 0)
+      machine.setBpm(personal ? studyTempo(personal) : l.bpm)
     return () => {
       transport.stop()
       stopSpeech()
@@ -203,6 +260,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
     options: { phrase?: Phrase; byEar?: boolean; role?: boolean; record?: boolean } = {},
   ) => {
     if (cap.busy || !phrase.hits.length) return
+    window.dispatchEvent(new Event('stop-players'))
     stopSpeech()
     engine.start()
     setOnlyAudio(false)
@@ -211,7 +269,9 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
     setMistake(wrong)
     const source = options.phrase ?? phrase
     const target = wrong ? contrast(source) : source
-    machine.practiceMode(source.kind, standard)
+    if (personal && preset && standard && source.kind === l.phrase.kind)
+      machine.prepareStudy(personal.id + '-' + personal.savedAt, l.phrase.kind, preset)
+    else machine.practiceMode(source.kind, standard)
     ui({ timer: true, recipe: undefined, step: 0 })
     if (options.byEar !== undefined) setHidden(options.byEar)
     const record = (options.record || recordPass) && mode === 'play'
@@ -237,7 +297,13 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
     }
     const act = (zero: number) => {
       if (record && cap.options) {
-        cap.options.practice = { beats: target.hits.map((h) => h.beat), ghost, bpm: machine.tempo, zero }
+        cap.options.practice = {
+          beats: target.hits.map((h) => h.beat),
+          ghost,
+          bar: grid.bar,
+          bpm: machine.tempo,
+          zero,
+        }
         cap.begin()
       }
     }
@@ -246,7 +312,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
       preRoll: record ? 0.21 : 0,
       phrase: target,
       bpm: machine.tempo,
-      count: mode === 'play' ? 4 : 0,
+      count: mode === 'play' ? pulseGrid(target.meter).bar : 0,
       click: metronome,
       loop: repeat,
       maxPasses: repeat && book.preferences.autoFade ? 4 : undefined,
@@ -281,6 +347,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
       panel('review')
       return
     }
+    window.dispatchEvent(new Event('stop-players'))
     stopSpeech()
     engine.start()
     ui({ timer: true })
@@ -302,9 +369,14 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
     t.start({
       mode: 'jam',
       bpm: machine.tempo,
-      phrase: { kind: machine.kind, beats: bars ? bars * 4 : (maxSecs * machine.tempo) / 60, hits: [] },
+      phrase: {
+        kind: machine.kind,
+        meter: l.phrase.meter,
+        beats: bars ? bars * grid.bar : (maxSecs * machine.tempo) / 60,
+        hits: [],
+      },
       click: metronome,
-      count: 4,
+      count: grid.bar,
       backing,
       genre,
       onStart: (zero) => {
@@ -320,7 +392,14 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
     const toggle = () => {
       if (doing || cap.busy) stop()
       else if (isCreate) void create()
-      else if (!isKeep && !practical && !arrangeStudy) void begin('play')
+      else if (
+        !firstListen &&
+        !isKeep &&
+        !practical &&
+        !arrangeStudy &&
+        !(creative && stage === 1 && !byHand && !custom)
+      )
+        void begin('play')
     }
     window.addEventListener('toggle-practice', toggle)
     return () => window.removeEventListener('toggle-practice', toggle)
@@ -360,7 +439,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
         break
       case 'role':
       case 'simplify': {
-        const role = response.action === 'role'
+        const role = response.action === 'role' && grid.common
         const next = role
           ? {
               ...phrase,
@@ -408,13 +487,19 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
     ? 'Try Z and X here. On your OP-1, find a low thud and a sharp crack in Drum mode. Match those keys in Connect. I’ll count you in.'
     : stage === 0
       ? warm === 1
-        ? 'Play the same key four times per bar. The click drops out in bar three and returns in bar four. Keep your hand moving.'
+        ? 'Play the same key ' +
+          grid.count +
+          ' times per bar. The click drops out in bar three and returns in bar four. Keep your hand moving.'
         : 'Try the example twice. Keep your wrist loose and listen to the difference between the sounds.'
       : stage === 1
         ? l.tryIt
         : isCreate
           ? 'I’ll stay quiet while you play. Try a second take with one change, then listen to both.'
-          : projects[l.project].probe
+          : (personal?.outline.transfer ?? projects[l.project].probe)
+  if (personal && stage === 0 && warm === 0) {
+    intro = personal.outline.listen
+    tip = 'Try the two starting keys below, then hum the sound you want to carry into your take.'
+  }
   if (demo) {
     intro = mistake ? 'Hear what changed.' : 'Listen first. I’ll play it once.'
     tip = mistake
@@ -432,7 +517,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
         ? 'You found the notes. Keep the pulse with just one clue per bar.'
         : response.text
     tip = tryAudio
-      ? 'Record one pass after four clicks. You can hear it back and check the rhythm here before deciding whether to share it.'
+      ? 'Record one pass after the count-in. You can hear it back and check the rhythm here before deciding whether to share it.'
       : ''
   }
   if (onlyAudio && !doing) {
@@ -443,6 +528,13 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
   if (custom && !response && !doing && !onlyAudio) {
     intro = 'Here’s a phrase to try.'
     tip = 'Listen once and then play it back. Go back to the lesson whenever you like.'
+  }
+  if (firstListen && personal) {
+    intro =
+      l.phrase.kind === 'drum'
+        ? 'Try to find the beat you’d move to. You can use one finger for all the sounds.'
+        : 'Let’s find the rhythm first. Listen once and hum along, even if you miss the pitches.'
+    tip = 'Tap along, then play your taps back. You can always hear the phrase again.'
   }
   const guided = t.phrase ?? phrase
   const sparse = useMemo(() => firstInBar(guided), [guided])
@@ -461,7 +553,8 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
     targets: t.mode === 'wait' ? t.expected : undefined,
     mistake: mistake || t.options?.mistake,
     onlyFirst: hints === 'one',
-    hide: hints === 'ear' || quiet || (hints === 'one' && t.mode === 'play' && t.beat % 4 >= 1),
+    hide:
+      hints === 'ear' || quiet || (hints === 'one' && t.mode === 'play' && t.beat % grid.bar >= grid.pulse),
     ...recipeGuide(recipe, step),
   }
   return (
@@ -470,14 +563,22 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
         <div className="lesson-head">
           <div className="eyebrow">
             <span className="accent-dot" />
-            Project {String(l.project + 1).padStart(2, '0')}
-            <span className="slash">/</span>
-            {l.advanced ? 'Deep dive' : 'Lesson'}{' '}
-            {String(l.advanced ? l.order - 3 : l.order).padStart(2, '0')}
+            {personal ? (
+              <>
+                My lessons <span className="slash">/</span> {personal.role} · v{personal.version}
+              </>
+            ) : (
+              <>
+                Project {String(l.project + 1).padStart(2, '0')}
+                <span className="slash">/</span>
+                {l.advanced ? 'Deep dive' : 'Lesson'}{' '}
+                {String(l.advanced ? l.order - 3 : l.order).padStart(2, '0')}
+              </>
+            )}
           </div>
           <div className="between title-row">
             <h1>
-              <button onClick={() => navigate('course')} title="Choose a lesson">
+              <button onClick={() => (personal ? myLessons() : navigate('course'))} title="Choose a lesson">
                 {l.title}
                 <ChevronDown />
               </button>
@@ -495,12 +596,13 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
               onClick={() => goStage(i)}
             >
               <span>{i < stage ? <Check /> : i + 1}</span>
-              {i === 1 && (inStudio || mission !== undefined) ? 'Try it' : s.name}
+              {i === 1 && (inStudio || creative || mission !== undefined) ? 'Try it' : s.name}
             </button>
           ))}
         </nav>
+        {personal && !firstListen && <StudyLink record={personal} stage={stage} />}
         {trade && <Trade key={trade.session} source={trade} />}
-        {!recipe && (
+        {!recipe && !firstListen && (
           <div className="mobile-idea">
             <p>{first ? 'Low sound on 1 and 3. Sharp sound on 2 and 4.' : stage === 1 ? l.tryIt : intro}</p>
             <AskShortcut />
@@ -516,7 +618,19 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
             </button>
           </div>
         )}
-        {practical ? (
+        {firstListen && personal ? (
+          <ListenFirst record={personal} ready={() => showKeys(true)} />
+        ) : creative && personal && stage === 1 && !custom && !byHand ? (
+          <div className="practice-board">
+            <Instrument
+              guide={{ ...guide, phrase: undefined, original: undefined, hide: true }}
+              hands={hands}
+              onHands={setHands}
+              onHelp={() => panel('controls')}
+            />
+            <PersonalCreative record={personal} notes={() => playByHand(true)} />
+          </div>
+        ) : practical ? (
           <section className="card stack section-brief practical">
             <div className="eyebrow">Try it · {lab.label}</div>
             <h2>{l.skill}</h2>
@@ -583,7 +697,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                       playByHand(false)
                     }}
                   >
-                    Back to {lab.label}
+                    Back to {creative ? personal?.role : lab.label}
                     <ArrowRight />
                   </button>
                 </div>
@@ -609,7 +723,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                         stop()
                         ui({ custom: undefined })
                         setScore(undefined)
-                        machine.practiceMode(l.phrase.kind, standard)
+                        machine.practiceMode(l.phrase.kind, standard, preset)
                       }}
                     >
                       <XIcon /> Lesson
@@ -665,23 +779,33 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                           recordButton.current?.scrollIntoView({ block: 'nearest' })
                         })
                       }}
-                      buildBeat={l.project === 0 ? () => buildLessonBeat(l, takeMode) : undefined}
+                      buildBeat={
+                        !personal && l.project === 0 ? () => buildLessonBeat(l, takeMode) : undefined
+                      }
                     />
                   )}
                   <div className="row wrap">
-                    <BackingPicker value={backing} set={setBacking} />
-                    <select
-                      className="select"
-                      aria-label="Genre"
-                      value={genre}
-                      onChange={(e) => setGenre(+e.target.value)}
-                    >
-                      {genres.map((g, i) => (
-                        <option key={g.name} value={i}>
-                          {g.name}
-                        </option>
-                      ))}
-                    </select>
+                    {grid.common ? (
+                      <BackingPicker value={backing} set={setBacking} />
+                    ) : (
+                      <span className="small">
+                        {l.phrase.meter} · {grid.count} pulses per bar
+                      </span>
+                    )}
+                    {grid.common && (
+                      <select
+                        className="select"
+                        aria-label="Genre"
+                        value={genre}
+                        onChange={(e) => setGenre(+e.target.value)}
+                      >
+                        {genres.map((g, i) => (
+                          <option key={g.name} value={i}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <select
                       className="select"
                       aria-label="Recording length"
@@ -723,7 +847,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                       hidden={false}
                       firstOnly={false}
                       ghost={false}
-                      score={t.score}
+                      score={unchecked || creative ? undefined : t.score}
                       offset={offset}
                       onOffset={setOffset}
                     />
@@ -736,7 +860,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                   hidden={hints === 'ear'}
                   firstOnly={hints === 'one'}
                   ghost={ghost}
-                  score={doing ? t.score : score}
+                  score={unchecked || creative ? undefined : doing ? t.score : score}
                   offset={offset}
                   onOffset={setOffset}
                 />
@@ -889,8 +1013,14 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                       <Timer />
                       Calibrate
                     </button>
-                    <BackingPicker value={backing} set={setBacking} />
-                    {base.beats > 4 && (
+                    {grid.common ? (
+                      <BackingPicker value={backing} set={setBacking} />
+                    ) : (
+                      <span className="small">
+                        {l.phrase.meter} · {grid.count} pulses per bar
+                      </span>
+                    )}
+                    {base.beats > grid.bar && (
                       <select
                         className="select"
                         aria-label="Practice section"
@@ -902,8 +1032,14 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                         }}
                       >
                         <option value={-1}>Whole phrase</option>
-                        {Array.from({ length: Math.ceil(base.beats / 4) }, (_, i) => (
-                          <option key={i} value={i * 4}>
+                        {Array.from({ length: Math.ceil(base.beats / grid.bar) }, (_, i) => (
+                          <option
+                            key={i}
+                            value={i * grid.bar}
+                            disabled={
+                              !base.hits.some((h) => h.beat >= i * grid.bar && h.beat < (i + 1) * grid.bar)
+                            }
+                          >
                             Bar {i + 1}
                           </option>
                         ))}
@@ -917,7 +1053,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                       disabled={doing}
                       onChange={(e) => {
                         setStandard(e.target.checked)
-                        machine.practiceMode(phrase.kind, e.target.checked)
+                        machine.practiceMode(phrase.kind, e.target.checked, preset)
                       }}
                     />
                     Use the lesson sound on the virtual OP-1
@@ -938,7 +1074,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                           hidden={false}
                           firstOnly={false}
                           ghost={false}
-                          score={t.score}
+                          score={unchecked || creative ? undefined : t.score}
                           offset={offset}
                           onOffset={setOffset}
                         />
@@ -976,6 +1112,14 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                 remember, or go back and record a take.
               </p>
             )}
+            {former.length > 0 && (
+              <details>
+                <summary>
+                  Earlier versions · {former.length} {former.length === 1 ? 'take' : 'takes'}
+                </summary>
+                <TakeList takes={former} compare />
+              </details>
+            )}
             {!final ? (
               <>
                 <label className="field">
@@ -1009,7 +1153,11 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
                     ? 'Next time, try this with one small change.'
                     : 'When you’re ready, use today’s idea in a new way.'}
                 </p>
-                {confidence !== 'again' && course.every((item) => book.history[item.id]?.finished) ? (
+                {personal && confidence !== 'again' ? (
+                  <button className="btn ink" onClick={myLessons}>
+                    My lessons <ArrowRight />
+                  </button>
+                ) : confidence !== 'again' && course.every((item) => book.history[item.id]?.finished) ? (
                   <button className="btn ink" onClick={() => openPiece()}>
                     Start a new musical challenge
                     <ArrowRight />
@@ -1044,9 +1192,9 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
               {recipes[l.recipe].title}
               <ChevronRight />
             </button>
-            <button onClick={() => watch(l.clip)}>
+            <button onClick={() => (personal ? reviewStudy(l.id) : watch(l.clip))}>
               <Clapperboard />
-              {clips[l.clip].by}
+              {personal ? 'Reference & notes' : clips[l.clip].by}
               <ChevronRight />
             </button>
             {l.technique && (
@@ -1096,7 +1244,7 @@ function Study({ lesson: l, stage, warm }: { lesson: Lesson; stage: number; warm
             Optional hand check
           </button>
         )}
-        {stage === 1 && practiced && !doing && (
+        {!personal && stage === 1 && practiced && !doing && (
           <button className="clip-link" onClick={() => watch(l.clip)}>
             <Clapperboard />
             Try a video workshop

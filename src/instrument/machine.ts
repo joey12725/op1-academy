@@ -385,6 +385,7 @@ class Machine {
     engine.onSample = () => this.emit()
     engine.setPatch(this.patch)
     engine.setMix(this.settings.mix)
+    midi.studyOctave = () => this.lessonSound?.studyOctave ?? 0
     midi.onNote = (note, v, id, down, at) => this.key(note, id, down, v, at, 'midi')
     midi.onRemote = (action) => this.remote(action)
     midi.onBend = (v) => engine.bend(v)
@@ -422,12 +423,23 @@ class Machine {
       }
   }
   private lessonSound?: Patch
+  private lessonSession?: string
+  prepareStudy(id: string, kind: Voice, patch: Patch, reset = false) {
+    if (!reset && this.lessonSession === id && this.kind === kind && this.lessonSound) {
+      if (this.seq.on) this.endSeq()
+      this.seq.on = false
+      return
+    }
+    this.practiceMode(kind, true, patch)
+    this.lessonSession = id
+  }
   get isLessonSound() {
     return !!this.lessonSound
   }
-  practiceMode(kind: Voice, lessonSound = true) {
+  practiceMode(kind: Voice, lessonSound = true, study?: Patch) {
     this.mode(kind, true)
-    this.lessonSound = lessonSound ? patchFor(kind, 0) : undefined
+    this.lessonSession = undefined
+    this.lessonSound = lessonSound ? (study ? structuredClone(study) : patchFor(kind, 0)) : undefined
     engine.setPatch(this.patch)
     this.emit()
   }
@@ -561,7 +573,9 @@ class Machine {
   }
   replacePatch(p: Patch) {
     this.lessonSound = undefined
-    this.settings.bank[this.kind][this.settings.slot[this.kind]] = structuredClone(p)
+    const stored = structuredClone(p)
+    delete stored.studyOctave
+    this.settings.bank[this.kind][this.settings.slot[this.kind]] = stored
     engine.setPatch(this.patch)
     this.changed()
   }
@@ -904,7 +918,9 @@ class Machine {
         engine.setTape({ position: adjacentBar(s.position, d, tapeBar(this.tempo, s.speed), s.duration) })
       else engine.setTape({ position: clamp(s.position + d, 0, s.duration) })
     } else if (this.shift) engine.bend(200 * d)
-    else {
+    else if (this.lessonSound?.studyOctave !== undefined) {
+      this.flash('Octave set for lesson', 850)
+    } else {
       this.settings.octave[this.kind] = clamp(this.octave + d, -4, 4)
       this.flash('Octave ' + (this.octave > 0 ? '+' : '') + this.octave, 900)
     }
@@ -1473,7 +1489,7 @@ class Machine {
           )
         this.beginSeq()
       } else {
-        if (!isMidi) midi.liveKey(id, actual, velocity, this.kind)
+        if (!isMidi) midi.liveKey(id, actual, velocity, this.kind, false, this.lessonSound?.studyOctave)
         if (!isMidi || midi.monitor) engine.pressKey(id, actual, velocity)
         this.events.forEach((fn) => fn(event))
       }

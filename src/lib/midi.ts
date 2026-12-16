@@ -44,6 +44,8 @@ export function hardwareNote(note: number, prefs: MidiPrefs, kind: Voice) {
 }
 export type MidiRoute = { output: MIDIOutput & { clear?: () => void }; prefs: MidiPrefs }
 export class MidiBridge {
+  middleKeys = false
+  studyOctave?: () => number
   // Live routes are deliberately session-only and reset with the ports.
   remote: RemoteStyle = 'off'
   live = false
@@ -284,7 +286,8 @@ export class MidiBridge {
         }
         return
       }
-      const note = mapMidi(n, this.prefs, this.kind)
+      const shift = this.kind === 'synth' && !this.middleKeys ? 12 * (this.studyOctave?.() ?? 0) : 0
+      const note = mapMidi(n - shift, this.prefs, this.kind)
       if (this.down.has(id) || this.sustained.has(id))
         this.onNote?.(this.down.get(id) ?? this.sustained.get(id)!, 0, id, false, t)
       this.sustained.delete(id)
@@ -327,10 +330,12 @@ export class MidiBridge {
   }
   // Virtual keys use unbounded note durations. Keep the exact pitch and
   // channel until release, even when the learner changes octave or patch.
-  liveKey(id: string, note: number, v: number, kind: Voice, raw = false) {
+  liveKey(id: string, note: number, v: number, kind: Voice, raw = false, octave = 0) {
     if (!this.output || !this.live) return false
     const channel = this.prefs.channel - 1
-    const pitch = raw ? clamp(note, 0, 127) : hardwareNote(note, this.prefs, kind)
+    const pitch = raw
+      ? clamp(note, 0, 127)
+      : clamp(hardwareNote(note, this.prefs, kind) + octave * 12, 0, 127)
     this.releaseLiveKey(id)
     const duplicate = [...this.heldNotes.values()].some((a) => a.channel === channel && a.note === pitch)
     if (!duplicate && !this.writeLive([144 + channel, pitch, clamp(Math.round(v * 127), 1, 127)]))
@@ -366,9 +371,9 @@ export class MidiBridge {
       return false
     }
   }
-  sendNote(note: number, v: number, delay: number, duration: number, kind: Voice) {
+  sendNote(note: number, v: number, delay: number, duration: number, kind: Voice, octave = 0) {
     if (!this.output) return false
-    const n = hardwareNote(note, this.prefs, kind),
+    const n = clamp(hardwareNote(note, this.prefs, kind) + 12 * octave, 0, 127),
       time = performance.now() + Math.max(0, delay * 1000),
       c = this.prefs.channel - 1
     try {

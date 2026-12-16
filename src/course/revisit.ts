@@ -73,7 +73,7 @@ const experiments = [
 ] as const
 
 export function revisit(l: Lesson) {
-  return experiments[l.project][l.order - 1]
+  return l.personal?.outline.transfer ?? experiments[l.project][l.order - 1]
 }
 export function recallsPhrase(l: Lesson, marks?: { guided?: number; ear?: number }) {
   return !!(marks?.guided || marks?.ear) && !studioFirst(l) && missions[l.id] === undefined

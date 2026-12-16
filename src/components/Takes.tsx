@@ -116,6 +116,30 @@ export function MediaPlayer({ take, replay }: { take: Take; replay?: RefObject<H
     </div>
   )
 }
+import { openWorkshop } from '../lessons/launch'
+function TakeLessonButton({ take, disabled }: { take?: Take; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      className="chip"
+      disabled={disabled || !take}
+      onClick={() =>
+        take &&
+        openWorkshop({
+          page: 'create',
+          seed: {
+            tab: 'video',
+            take,
+            role: take.meta.kind === 'drum' ? 'Drums' : 'Melody',
+            question: 'Teach me one idea from this take and help me develop it.',
+          },
+        })
+      }
+    >
+      Build a lesson from this take
+    </button>
+  )
+}
 function ReviewForm({
   take,
   replay,
@@ -245,6 +269,7 @@ function ReviewForm({
           'Set up audio review'
         )}
       </button>
+      <TakeLessonButton take={take} disabled={busy} />
     </div>
   )
 }
@@ -347,6 +372,7 @@ function PreviewContents({ take, review }: { take: Take; review: boolean }) {
             <AudioLines />
             Ask Astra to {take.video ? 'review my hands' : 'listen'}
           </button>
+          <TakeLessonButton take={take} disabled={saving} />
           {!take.video && (
             <button className="chip" onClick={() => startTrade({ take, name })}>
               <Repeat2 />
@@ -651,6 +677,7 @@ function SavedTake({ meta: t, compare, letter }: { meta: TakeMeta; compare?: boo
               <Repeat2 />
               Jam over it
             </button>
+            <TakeLessonButton take={take} />
             <button
               className="chip"
               disabled={!take}

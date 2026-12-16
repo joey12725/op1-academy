@@ -24,6 +24,8 @@ Browser tests launch with an isolated configuration, block external page request
 
 Unit tests cover curriculum consistency, pitch and timing, finger exchanges, gestures, state transitions, effects, sequencers, arrangement, backups, file conversion and provider boundaries. Provider tests use synthetic requests and tokens. Running the automated suites requires no provider secrets, real accounts or musical instrument.
 
+[Personal lesson tests](../e2e/personal.spec.ts) cover the journey from an idea or score to a saved lesson, listening before key hints, corrections, role-specific practice, recollection and reuse. The Chromium cases exercise browser media sharing and simulated provider responses. [MIDI and score tests](../tests/personal.test.ts) use original examples. [Lesson API tests](../tests/lesson-api.test.mjs) cover validation and source boundaries.
+
 ## Manual checks before a hardware session
 
 1. Follow [hardware setup](hardware.md). Confirm a single physical key produces one note in and that a sent note plays on the expected sound. Check for a stuck note after Stop or unplugging.

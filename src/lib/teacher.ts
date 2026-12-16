@@ -58,6 +58,7 @@ export type Suggestion = { label: string; band?: Accompaniment } & (
   | ({ type: 'groove'; offer?: BeatOffer } & GrooveRequest)
 )
 export type ChatMessage = {
+  studyId?: string
   panelLoop?: import('../instrument/screenFilm').PanelLoop
   references?: string[]
   role: 'student' | 'coach'
@@ -283,6 +284,26 @@ function setConversation(key: string, list: ChatMessage[]) {
     Object.fromEntries(Object.entries(messages).map(([key, list]) => [key, list.flatMap(withoutClip)])),
   )
 }
+export function postLesson(
+  key: string,
+  record: import('../lessons/types').PersonalStudy,
+  question: string,
+) {
+  const state = useTutor.getState()
+  const spec = record.screens[0]
+  setConversation(key, [
+    ...(state.messages[key] ?? []),
+    ...(question ? [{ role: 'student' as const, text: question }] : []),
+    {
+      role: 'coach',
+      source: 'Saved in My lessons · ' + record.role,
+      text: record.outline.title + ' — ' + record.outline.identity,
+      studyId: record.id,
+      visual: spec,
+      nextScreens: spec ? record.screens.slice(1) : undefined,
+    },
+  ])
+}
 export function postPanelLoop(loop: NonNullable<ChatMessage['panelLoop']>) {
   const key = threadKey(),
     state = useTutor.getState()
@@ -484,7 +505,22 @@ export async function ask(
             title: exercise.title,
             idea: exercise.idea,
             tryIt: exercise.tryIt,
-            phrase: exercise.phrase,
+            phrase: exercise.personal
+              ? {
+                  ...exercise.phrase,
+                  hits: exercise.phrase.hits.map(({ note, length, beat }) => ({ note, length, beat })),
+                }
+              : exercise.phrase,
+            personal: exercise.personal
+              ? {
+                  role: exercise.personal.role,
+                  register: exercise.personal.target.octave,
+                  version: exercise.personal.version,
+                  adaptation: exercise.personal.outline.adaptation,
+                  focus: exercise.personal.outline.identity,
+                  checkedByEar: !!exercise.personal.matchedAt,
+                }
+              : undefined,
             stage: stages[book.stage].name,
             a: exercise.takeA,
             b: exercise.takeB,

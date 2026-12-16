@@ -1,3 +1,4 @@
+import { pulseGrid, silentBar } from '../lib/meter'
 import { useMemo } from 'react'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { type Phrase, shortLabel, clamp, colorFor, label } from '../lib/music'
@@ -26,25 +27,29 @@ export function Lane({
   const t = useTransport()
   const playing = t.live && t.mode !== 'wait',
     wait = t.mode === 'wait'
-  const span = Math.min(8, phrase.beats)
+  const { bar, pulse, count } = pulseGrid(phrase.meter)
+  const span = Math.min((count > 7 ? 1 : 2) * bar, phrase.beats)
   const pos = t.beat
   const first =
     playing || wait
       ? Math.floor(Math.max(0, pos) / span) * span
-      : clamp(offset, 0, Math.max(0, phrase.beats - span))
-  const cols = useMemo(() => Array.from({ length: Math.ceil(span) }, (_, i) => i), [span])
+      : clamp(offset, 0, Math.max(0, Math.ceil(phrase.beats / span) - 1) * span)
+  const cols = useMemo(
+    () => Array.from({ length: Math.ceil(span / pulse) }, (_, i) => i * pulse),
+    [span, pulse],
+  )
   const positions = phrase.hits.map((h) => h.note)
   const unique = [...new Set(positions)].sort((a, b) => a - b)
   const dense = phrase.hits.some((h, i) => i > 0 && h.beat - phrase.hits[i - 1].beat < 1)
   const poly = phrase.hits.some((h, i) => i > 0 && h.beat === phrase.hits[i - 1].beat)
   const bounds = Math.max(1, unique.length - 1)
   const pointer = pos < 0 ? 0 : clamp((pos - first) / span, 0, 1) * 100
-  const quiet = ghost && t.mode === 'play' && pos >= 8 && pos < 12
+  const quiet = ghost && t.mode === 'play' && silentBar(pos, bar)
   const showLane = !quiet && !(hidden && t.mode !== 'watch')
   const firstHit = new Map<number, number>()
   if (firstOnly)
     for (const h of phrase.hits)
-      if (!firstHit.has(Math.floor(h.beat / 4))) firstHit.set(Math.floor(h.beat / 4), h.beat)
+      if (!firstHit.has(Math.floor(h.beat / bar))) firstHit.set(Math.floor(h.beat / bar), h.beat)
   return (
     <div
       className={
@@ -61,12 +66,12 @@ export function Lane({
             key={i}
             className={
               'column ' +
-              (i && i % 4 === 0 ? 'bar ' : '') +
-              (!quiet && (playing || wait) && Math.floor(pos) === first + i ? 'at' : '')
+              (i && i % bar === 0 ? 'bar ' : '') +
+              (!quiet && (playing || wait) && Math.floor(pos / pulse) * pulse === first + i ? 'at' : '')
             }
-            style={{ left: (i * 100) / span + '%', width: 100 / span + '%' }}
+            style={{ left: (i * 100) / span + '%', width: (Math.min(pulse, span - i) * 100) / span + '%' }}
           >
-            <span>{((i + first) % 4) + 1}</span>
+            <span>{((i + first) % bar) / pulse + 1}</span>
           </div>
         ))}
         {showLane &&
@@ -74,7 +79,7 @@ export function Lane({
             if (
               h.beat < first ||
               h.beat >= first + span ||
-              (firstOnly && h.beat !== firstHit.get(Math.floor(h.beat / 4)))
+              (firstOnly && h.beat !== firstHit.get(Math.floor(h.beat / bar)))
             )
               return null
             const mark = score?.marks[i]
@@ -151,7 +156,7 @@ export function Lane({
           </div>
         )}
         {playing && !quiet && <div className="playhead" style={{ left: pointer + '%' }} />}
-        {pos < 0 && playing && <span className="count-in">{Math.ceil(-pos)}</span>}
+        {pos < 0 && playing && <span className="count-in">{Math.ceil(-pos / pulse)}</span>}
       </div>
       {phrase.beats > span && !t.live && onOffset && (
         <div className="lane-paging">
@@ -163,7 +168,7 @@ export function Lane({
             <ChevronLeft />
           </button>
           <span>
-            Bars {first / 4 + 1}–{Math.ceil(Math.min(first + span, phrase.beats) / 4)}
+            Bars {first / bar + 1}–{Math.ceil(Math.min(first + span, phrase.beats) / bar)}
           </span>
           <button
             aria-label="Later bars"

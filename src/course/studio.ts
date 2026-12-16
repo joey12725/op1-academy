@@ -145,6 +145,7 @@ export function toolFor(l: Lesson): StudyTool {
   return overrides[l.id] ?? tools[l.recipe] ?? beats
 }
 export function studioFirst(l: Lesson) {
+  if (l.personal) return false
   return (
     missions[l.id] === undefined &&
     ([

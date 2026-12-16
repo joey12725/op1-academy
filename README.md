@@ -33,6 +33,14 @@ For a searchable personal copy of the [original instrument guide](https://teenag
 
 Have a loop on the original OP-1? In **Jam → Arrange**, choose **Open OP-1 folder**. [Find the good part of a Tape backup](docs/hardware.md#bring-a-loop-from-disk), solo its layers, then try a return with one track missing.
 
+## Bring a song or a video
+
+Type **“Teach me the drums from Take On Me by a-ha”** in Astra chat, paste a timestamped YouTube link, or choose **Course → Create a lesson**. Pick a part and a few bars from a community arrangement, describe an idea, or share a short clip you have permission to use. For a video, record the tab with audio or import a file so Astra can hear it and see the moments you choose. A URL alone opens a preview.
+
+Each lesson starts by ear. Hear the reference and the OP-1 version, edit notes, explore two suggested sounds, play slowly, then change one detail. **Course → My lessons** keeps your work in this browser. MIDI files and local score lessons also work without a teacher account. [Make and save a personal lesson](docs/personal-lessons.md).
+
+![A personal lesson opens with a listening question and a tape player for tapping the rhythm](docs/images/listen.webp)
+
 ## See what to press
 
 Open the **monitor** next to **Ask Astra**. Choose **Finger**, select **Fill in** and tap the speaker. Add the second white key while holding the first. Lift the second one to bring the first pattern back.

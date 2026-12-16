@@ -212,6 +212,9 @@ function SoundCard({ note }: { note: number }) {
     </button>
   )
 }
+import { lessonRequest } from '../lessons/request'
+import { newStudy, openWorkshop, reviewStudy } from '../lessons/launch'
+import { BookPlus } from 'lucide-react'
 export function Coach({
   intro,
   tip,
@@ -288,6 +291,11 @@ export function Coach({
   const send = async (q: string) => {
     setPrompt(false)
     setExtras(false)
+    const lesson = !keys && lessonRequest(q)
+    if (lesson && !busy && !cap.busy && !talking) {
+      openWorkshop({ page: 'create', seed: lesson, fromChat: true })
+      return
+    }
     await ask(q, undefined, { keys })
     if (!useTutor.getState().error && config?.teacher) chooseKeys(undefined)
   }
@@ -416,6 +424,12 @@ export function Coach({
           <div key={i} className={'chat message-' + v.role}>
             {v.source && <div className="source">{v.source}</div>}
             {v.text && <p>{v.text}</p>}
+            {v.studyId && (
+              <button className="chip action" onClick={() => reviewStudy(v.studyId!)}>
+                <BookOpen />
+                Open lesson
+              </button>
+            )}
             {v.panelLoop && <ChatFilm loop={v.panelLoop} />}
             {v.visual && <ScreenLoop owner={v} spec={v.visual} add={busy ? undefined : postScreen} />}
             {v.movement && cap.preview?.video && v.movement.take === cap.preview.meta.id && (
@@ -507,6 +521,14 @@ export function Coach({
         )}
         {!guide && (
           <div className="coach-shortcuts">
+            <button
+              className="chip"
+              disabled={talking || cap.busy || busy}
+              onClick={() => newStudy(draft, true)}
+            >
+              <BookPlus />
+              Create lesson
+            </button>
             {recipe && (
               <button className="chip" onClick={() => showRecipe(recipe)}>
                 <BookOpen />
@@ -614,7 +636,7 @@ export function Coach({
             <textarea
               ref={textarea}
               aria-label="Ask Astra"
-              placeholder="Ask Astra anything…"
+              placeholder="Ask Astra or paste a video…"
               rows={2}
               maxLength={3000}
               value={draft}

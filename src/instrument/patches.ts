@@ -21,6 +21,8 @@ export type Fx = (typeof effects)[number]
 export type Lfo = (typeof lfos)[number]
 export type Quad = [number, number, number, number]
 export type Patch = {
+  /** A teaching register for a two-octave physical fingering. */
+  studyOctave?: number
   name: string
   engine: Engine
   params: Quad

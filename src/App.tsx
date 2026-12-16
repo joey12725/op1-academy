@@ -27,6 +27,8 @@ import { recentKeys } from './lib/keyHistory'
 import { checkProviders, stopSpeech, useTutor } from './lib/teacher'
 import { useUI, ui, notify, panel, navigate, setupGlobalKeys } from './lib/ui'
 import { useBook } from './lib/progress'
+import { useWorkspace } from './lessons/launch'
+const Workspace = lazy(() => import('./lessons/Workspace'))
 const Dialogs = lazy(() => import('./components/Dialogs').then((m) => ({ default: m.Dialogs })))
 const Library = lazy(() => import('./components/Library').then((m) => ({ default: m.Library })))
 const VideoDialog = lazy(() => import('./components/Library').then((m) => ({ default: m.VideoDialog })))
@@ -89,6 +91,7 @@ function Header() {
   )
 }
 function Overlays() {
+  const lessonScreen = useWorkspace((s) => s.screen)
   const { modal, notice, teacherPrompt, page } = useUI()
   const c = useCapture()
   const tapeInput = useDevices((s) => s.tapeStream)
@@ -151,7 +154,9 @@ function Overlays() {
           </div>
         }
       >
-        {modal === 'record' || modal === 'film' || modal === 'import' ? (
+        {lessonScreen ? (
+          <Workspace screen={lessonScreen} />
+        ) : modal === 'record' || modal === 'film' || modal === 'import' ? (
           <AttachDialog key={modal} mode={modal} />
         ) : modal === 'review' ? (
           <ReviewDialog />

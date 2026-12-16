@@ -14,11 +14,21 @@ import { openLessonTool } from '../studio/state'
 import { Lane, TimingReport } from './Lane'
 import { Tempo } from './Controls'
 
+import { Reuse } from '../lessons/Reuse'
+import { pulseGrid } from '../lib/meter'
+import { studyTempo, needsEarCheck } from '../lessons/types'
+import { schoolPatch } from '../lessons/passage'
 export function Revisit({ lesson: l }: { lesson: Lesson }) {
   const after = useUI((s) => s.afterRecall)
   const next = lessonById(after ?? l.id)
   const t = useTransport()
-  const [byEar] = useState(() => recallsPhrase(l, useBook.getState().history[l.id]))
+  const grid = pulseGrid(l.phrase.meter)
+  const [byEar] = useState(() =>
+    l.personal
+      ? !['Arrangement', 'Sound'].includes(l.personal.role) &&
+        (!needsEarCheck(l.personal) || !!l.personal.matchedAt)
+      : recallsPhrase(l, useBook.getState().history[l.id]),
+  )
   const [earDone, move] = useState(!byEar)
   const [peeked, peek] = useState(false)
   const [note, write] = useState('')
@@ -32,7 +42,15 @@ export function Revisit({ lesson: l }: { lesson: Lesson }) {
   const task = revisit(l)
   const last = useBook((s) => s.history[l.id]?.revisit)
   useEffect(() => {
-    if (byEar) machine.practiceMode(l.phrase.kind)
+    if (l.personal) {
+      machine.prepareStudy(
+        l.id + '-' + l.personal.savedAt,
+        l.phrase.kind,
+        schoolPatch(l.personal.target),
+        true,
+      )
+      machine.setBpm(studyTempo(l.personal))
+    } else if (byEar) machine.practiceMode(l.phrase.kind, true)
     const tick = setInterval(() => {
       if (!document.hidden) time((v) => Math.max(0, v - 1))
     }, 1000)
@@ -54,7 +72,7 @@ export function Revisit({ lesson: l }: { lesson: Lesson }) {
       phrase: l.phrase,
       bpm: machine.tempo,
       click: true,
-      count: hint ? 0 : 4,
+      count: hint ? 0 : grid.bar,
       onEnd: (result) => {
         if (!result || hint) return
         const hidden = !peeked
@@ -105,9 +123,9 @@ export function Revisit({ lesson: l }: { lesson: Lesson }) {
         <p>
           {earDone
             ? 'Try this on your OP-1 or the keys below. Decide what you want to keep.'
-            : 'I’ll count four beats. Play ' +
-              l.phrase.beats +
-              ' beats without key lights. A reminder is always available.'}
+            : 'I’ll count ' +
+              grid.count +
+              ' pulses. Play the phrase without key lights. A reminder is always available.'}
         </p>
         {earDone && last?.note && <p className="micro">Your last note · {last.note}</p>}
         {peeked && earDone && <p className="aside-note">{l.tryIt}</p>}
@@ -159,6 +177,15 @@ export function Revisit({ lesson: l }: { lesson: Lesson }) {
                   </p>
                   <TimingReport score={result} />
                 </div>
+              )}
+            </>
+          ) : l.personal ? (
+            <>
+              <Reuse record={l.personal} next={next} peeked={peeked} />
+              {!peeked && (
+                <button className="text-link" onClick={() => peek(true)}>
+                  Give me a hint
+                </button>
               )}
             </>
           ) : (

@@ -1,0 +1,53 @@
+# Make a lesson out of music you like
+
+Choose **Create lesson** in Astra chat or **Course → Create a lesson**. You can also type a request into chat. The first step is always to pick a musical job you could play with your hands. A two-bar hook makes a good first target.
+
+Try one of these in chat.
+
+- “Make me a beginner lesson about a bass line that leaves a gap before the drop.”
+- “Teach me how to play the melody from Take On Me by a-ha.”
+- “Make a lesson about the rhythm in this jam.” Paste a YouTube link, including the time if you know it.
+- “Give me a lesson on turning a recording of a creaky door into a snare.”
+
+The studio proposes Melody, Bass, Drums, Chords, Sound or Arrangement. Change it if the part you care about is different. **Create & save with Astra** makes the lesson and saves it in this browser. You can close the conversation and return to **Course → My lessons**. If you were just asking a question, choose **Just answer in chat**.
+
+## Learn one part of a song
+
+1. Check the title and artist and press **Find arrangements**. The service searches [BitMidi](https://bitmidi.com/) and, when needed, [Online Sequencer](https://onlinesequencer.net/). **Also search Online Sequencer** finds alternatives. You can also import a Standard MIDI file or a public score exported as a `.sequence` file.
+2. Pick a version. These are community arrangements. A matching title can lead to the wrong performance or key. **Hear score part** plays the chosen part with a neutral Academy sound. Listen for the rhythm and the way the notes rise and fall.
+3. Pick the instrument, start bar and length. If the part is silent, **First notes** jumps to its entrance. Try one bar at a time. Switching between the bass and drums keeps the bar you chose.
+4. Choose a reduction for a busy passage. Try the top line of a chord part, its lowest line for bass, or the core drums. **Hear OP-1 study** plays the adaptation. You can keep the original event timing or put attacks on a regular grid.
+5. Choose **Create & save with Astra** or **Save locally without AI**. The local path teaches the selected notes with a role-specific exercise. With an API, Astra writes the explanation, examples and challenges around those same notes.
+6. In the saved lesson, compare the suggested sound with its alternate. Check **OP-1 sound & step entry** for an animated setup. Practice sound names like *Glass keys* belong to Academy. On the physical OP-1, use the named engine and listen for the proposed attack, tone and length. Your presets may differ.
+7. For catalog songs, choose **Learn another part of this song** to reopen that arrangement at the same bar. A good next move is to play the drums, record them on an empty Tape track, then learn the bass against them. [Back up Tape first](hardware.md).
+
+**No result?** Try a shorter title, another version, a local score, or a short clip you have permission to share. Choosing the title as inspiration creates an original exercise. It cannot establish the actual notes of the song.
+
+A lesson holds up to 32 quarter-note beats, 96 attacks, six simultaneous voices and a single register on the original 24-key keyboard. Academy shifts a pitched passage together to preserve its shape. If it cannot fit, try a shorter passage. Practice uses one steady tempo, even if the source speeds up. The lane and metronome follow the selected time signature. In 6/8, count two main pulses. The BPM display still measures quarter notes. Select whole bars on one side of a time-signature change.
+
+## Learn from a video or recording
+
+1. Paste a YouTube link or open a Library workshop and choose **Make a lesson from this**. Preview it and find one gesture. Stop before the part changes. A video from another instrument works too.
+2. Use **Open at** to play the video in another tab. In Academy on desktop Chrome, choose **Record a tab**, pick that tab, and enable **Share tab audio**. Stop after the phrase. Recording ends automatically after 25 seconds. [Screen sharing](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia) requires a permission choice each time. Available audio sources depend on the browser and operating system.
+3. Alternatively, import a local video or audio file, record the OP-1 or microphone, or choose an existing take. From the preview of your own recording choose **Build a lesson from this take**. If you played the keys or MIDI, you can use those events directly, with the backing excluded from the note list.
+4. Trim the excerpt. Start with four to eight seconds. Check **YouTube time** against the start of the selected music. Tab sharing does not read the remote playhead. Tap a still to exclude it. If the clip is a clear single line, audition the local pitch estimate, tap its tempo and choose where beat one lands. Switch off the estimate if it follows the wrong sound.
+5. Optionally press **Send excerpt to Astra for focus ideas**. Choose an observation you want to try. **Create & save with Astra** sends the reviewed selection for lesson writing. Both actions are separate requests. With an audio-capable connection, the model receives the selected sound and can inspect the chosen moments. A link alone is a bookmark. A description-only lesson is labeled accordingly.
+6. Listen to the selected source phrase and the study. Is the highest note in the same place? Did the silence survive? Use **One note is off** to repair a note or change its timing. Choose **Sounds close** when you recognize the part. Score feedback stays off for an unchecked estimate. This is your listening judgment, with no claim of exact transcription.
+
+## Your twenty minutes
+
+**Listen and warm up.** Listen before the lights come on. Tap what you remember, then choose **Hear my taps**. Start again after three seconds of silence. Find the keys, then try keeping the pulse through a quiet bar.
+
+**Try it.** The guided pass starts slowly. Try one bar, connect two bars and gradually return to song speed. Use **See the OP-1 steps** to compare the actual sound and a sixteenth-note sketch on Pattern or Endless. For a sound lesson, hear the same part before and after one knob change. For arrangement, hear it with and without a gap on the second pass, then take the loop into Jam.
+
+**Make and compare.** Record A, change just one musical decision and record B. Save the version you want to hear again. Finish with one sentence about what to try next.
+
+**Come back.** In My lessons, open the study and choose **Try it from memory**. Play it before peeking, then make a new take over another groove or with a different sound. Name what you kept. **I tried it on hardware** keeps a reflection even if you did not record.
+
+## Edits, storage and privacy
+
+- My lessons lives in IndexedDB on this browser and origin. Original and edited lesson versions are separate from the built-in course. Renaming or changing coaching, sound or speed preserves progress. Changes to notes, register or timing create a new version. Use **Show archived lessons and previous versions** to find an earlier one. **Save as copy** starts an independent lesson.
+- **Rename, revise or copy → Revise with Astra** sends the current notes, text and request. Preview the new instructions before saving. Audio and video stay out of revisions.
+- Reference audio stays available temporarily for comparison. Check **Keep this audio excerpt on this device** to play it after a reload. Remove saved audio from the lesson family in the edit menu. Video and stills are temporary. **My takes → Back up or restore** includes lesson versions, selected score data, progress and saved takes. It excludes separate reference excerpts, video, stills and credentials. Keep the ZIP private.
+- Searching sends the entered title and artist to the catalogs. Choosing a score retrieves that score by numeric ID. Opening a YouTube preview contacts YouTube. No raw video, complete score file, other score channels or viewing link goes to the lesson author. A normal lesson request includes the question, musical focus, source description and any selected notes, audio and stills. Learn about [connection modes, costs and data handling](teacher.md).
+- Previously saved lessons work without a provider or live media service. The local Academy service must still be running. Follow the source site's usage terms. The repository includes only original practice music.
