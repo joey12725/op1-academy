@@ -1,3 +1,4 @@
+import { hosted } from '../lib/storage'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
@@ -374,6 +375,16 @@ function Live({
 }
 
 export function OriginalLab(props: Props) {
+  if (hosted)
+    return (
+      <p>
+        The optional original OS emulator runs in the local installation. The simulated OP-1 and
+        demonstrations are available here.
+      </p>
+    )
+  return <LocalLab {...props} />
+}
+function LocalLab(props: Props) {
   const [step, stage] = useState<Step>('loading')
   const [error, show] = useState('')
   const [nand, setImage] = useState<File>()

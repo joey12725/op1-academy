@@ -24,7 +24,7 @@ import { chatFingering } from './handPlan'
 import { type Phrase } from './music'
 import { type RecipeId, recipes } from '../course/recipes'
 import type { Score } from './scoring'
-import { read, write } from './storage'
+import { accountHeaders, hosted, read, write } from './storage'
 import { pairMedia, type PairAudio } from '../audio/compare'
 import { motionWindow } from './motion.mjs'
 import {
@@ -186,7 +186,7 @@ export async function say(text: string, tone = 'warmly', automatic = false) {
   try {
     const r = await fetch('/api/speech', {
       method: 'POST',
-      headers: { 'X-Academy': '1', 'Content-Type': 'application/json' },
+      headers: { 'X-Academy': '1', ...accountHeaders(), 'Content-Type': 'application/json' },
       signal: controller.signal,
       body: JSON.stringify({ text, tone }),
     })
@@ -289,14 +289,15 @@ function withoutClip(entry: ChatMessage): ChatMessage[] {
   return [saved]
 }
 function setConversation(key: string, list: ChatMessage[]) {
-  const messages = { ...useTutor.getState().messages, [key]: list.slice(-24) }
+  const messages = { ...useTutor.getState().messages, [key]: list.slice(hosted ? -100 : -24) }
   tutor({ messages })
   // Only the local tab holds cropped recordings. Neither stored chat nor a
   // later question contains the frames, even after a subsequent chat write.
-  write(
+  const saved = write(
     'dialogue',
     Object.fromEntries(Object.entries(messages).map(([key, list]) => [key, list.flatMap(withoutClip)])),
   )
+  if (!saved) notify('Could not save the latest chat. Check browser storage before leaving.')
 }
 export function postLesson(
   key: string,

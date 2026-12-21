@@ -342,8 +342,7 @@ export function validateMedia(input) {
   return req
 }
 
-export function status(c = getConfig()) {
-  const auth = accountStatus()
+export function status(c = getConfig(), auth = accountStatus()) {
   const plan = c.mode === 'chatgpt'
   const hasKey = !!c.apiKey
   return {

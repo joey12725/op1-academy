@@ -121,8 +121,7 @@ function MyLessons() {
         </p>
       )}
       <p className="small">
-        Your lessons, notes and progress live in this browser. Include them in a backup from My takes.
-        Reference recordings stay on this device.
+        Back up lessons, notes and progress from My takes. Reference recordings stay on this device.
       </p>
     </div>
   )

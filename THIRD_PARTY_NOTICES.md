@@ -42,3 +42,5 @@ The build creates `dist/third-party.txt` with the licenses of installed runtime 
 ## Optional processor emulator
 
 The [op1emu](https://github.com/op1emu/op1emu) contributors publish a browser engine separately. The audio worklet, portions of the local worker, pin assignments and integration in [public/op1](public/op1) adapt [their MIT-licensed web implementation](https://github.com/op1emu/op1emu/tree/264957068266078e5da1d6d298a6e900375aab47/web), copyright (c) 2026 op1emu. See the included [license](public/op1/OP1EMU-LICENSE.txt). The optional installer fetches the upstream [browser build](https://op1emu.github.io/op1emu/) and the same [Blackfin simulator boot data](https://github.com/op1emu/bfin_sim/blob/08e915326ae7efbccd889a11021e6e216e80eca7/bf526-0.2.h) that the upstream browser emulator uses. Those downloads have their own terms and are kept in a local cache outside this distribution. The installer does not download OP-1 firmware or device snapshots.
+
+[Google sign-in icon](public/google-sign-in.svg) from [Google Identity's approved button assets](https://developers.google.com/identity/branding-guidelines). Google retains its trademark rights.

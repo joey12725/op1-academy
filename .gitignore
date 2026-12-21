@@ -39,3 +39,5 @@ registrations.json
 *.ldr
 *.op1
 op1emu-web.*
+
+.vercel/

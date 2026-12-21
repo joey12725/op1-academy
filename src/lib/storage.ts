@@ -1,6 +1,26 @@
+export const hosted = import.meta.env?.VITE_ACADEMY_HOSTED === '1'
+let namespace = ''
+let changed: ((key: string) => void) | undefined
+// Switch only before the instrument and its stores are created. Guest keys keep
+// their original names so local installs retain their existing media.
+export function selectStorage(uid: string, notify?: (key: string) => void) {
+  if (db) void db.then((connection) => connection.close()).catch(() => {})
+  db = undefined
+  namespace = uid
+  changed = notify
+}
+export function accountHeaders(): Record<string, string> {
+  return namespace ? { 'X-Academy-User': namespace } : {}
+}
+export function markChanged(name: string) {
+  changed?.(name)
+}
+export function scoped(name: string) {
+  return namespace ? name + '.' + namespace : name
+}
 export function read<T>(name: string, fallback: T): T {
   try {
-    const s = localStorage.getItem('op1.academy.' + name)
+    const s = localStorage.getItem(scoped('op1.academy') + '.' + name)
     return s === null ? fallback : JSON.parse(s)
   } catch {
     return fallback
@@ -8,7 +28,8 @@ export function read<T>(name: string, fallback: T): T {
 }
 export function write(name: string, data: unknown) {
   try {
-    localStorage.setItem('op1.academy.' + name, JSON.stringify(data))
+    localStorage.setItem(scoped('op1.academy') + '.' + name, JSON.stringify(data))
+    changed?.(name)
     return true
   } catch {
     return false
@@ -17,7 +38,7 @@ export function write(name: string, data: unknown) {
 let db: Promise<IDBDatabase> | undefined
 async function openDatabase() {
   db ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('op1-academy', 1)
+    const request = indexedDB.open(scoped('op1-academy'), 1)
     request.onupgradeneeded = () => request.result.createObjectStore('media')
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => {
@@ -69,7 +90,10 @@ export async function updateMediaIndex<T>(
         reject(error)
       }
     }
-    tx.oncomplete = () => resolve(next)
+    tx.oncomplete = () => {
+      resolve(next)
+      if (next !== request.result) changed?.(index)
+    }
     tx.onabort = () => reject(tx.error ?? new Error('Could not save your takes on this device.'))
   })
 }

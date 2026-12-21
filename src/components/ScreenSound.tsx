@@ -443,7 +443,7 @@ export function SoundReview({
       </label>
       <p className="small">
         Sending shares the preview above, timing and level measurements, screen settings and this question.
-        Your other messages and file name stay here.
+        The request excludes your other messages and the file name.
       </p>
       {error && <p role="alert">{error}</p>}
       <div className="between wrap">

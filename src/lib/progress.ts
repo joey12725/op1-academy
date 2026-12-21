@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { read, write, mediaStore, updateMediaIndex } from './storage'
+import { scoped, read, write, mediaStore, updateMediaIndex } from './storage'
 import { corePath, course, path, personalPath, type Lesson } from '../course/course'
 import type { Voice } from './music'
 import type { TimingGuide } from './audioTiming'
@@ -158,7 +158,7 @@ export async function restoreTakes() {
   ready = true
   useBook.setState({ takes })
   if (typeof BroadcastChannel !== 'undefined') {
-    updates = new BroadcastChannel('op1.academy.recordings')
+    updates = new BroadcastChannel(scoped('op1.academy.recordings'))
     updates.onmessage = async () => {
       const latest = await mediaStore<TakeMeta[]>(takeIndex).catch(() => undefined)
       if (latest) useBook.setState({ takes: latest })

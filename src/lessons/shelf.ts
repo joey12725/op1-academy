@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { CameraFrame } from '../audio/signal'
 import { personalPath, type Lesson } from '../course/course'
 import { playableHands } from '../lib/handPlan'
-import { mediaStore, updateMediaIndex, packClip } from '../lib/storage'
+import { markChanged, scoped, mediaStore, updateMediaIndex, packClip } from '../lib/storage'
 import { personalSchema, type PersonalStudy, type StudyWork } from './types'
 
 const index = 'lessons.index'
@@ -68,7 +68,7 @@ export async function restoreLessons() {
   }
   await refresh()
   if (typeof BroadcastChannel !== 'undefined' && !channel) {
-    channel = new BroadcastChannel('op1.academy.my-lessons')
+    channel = new BroadcastChannel(scoped('op1.academy.my-lessons'))
     channel.onmessage = () => void refresh().catch(() => {})
   }
 }
@@ -255,5 +255,6 @@ export function mergeStudies(store: IDBObjectStore, items: PersonalStudy[]) {
 }
 export async function afterMerge() {
   await restoreLessons()
+  markChanged(index)
   channel?.postMessage('changed')
 }

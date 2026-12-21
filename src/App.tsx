@@ -1,3 +1,5 @@
+import { AccountButton } from './components/Account'
+import { useAccount } from './lib/account'
 import { recordAlbum, playAlbum, stopAlbum } from './audio/album'
 import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react'
 import {
@@ -69,6 +71,7 @@ function Header() {
           ))}
         </nav>
         <div className="connections">
+          <AccountButton />
           <button className={'connect ' + (midi.input ? 'linked' : '')} onClick={() => panel('connect')}>
             <Cable />
             {midi.input || midi.live ? (
@@ -271,6 +274,7 @@ export function App() {
       else if (id === 'stopAlbum') stopAlbum()
       else panel(id)
     }
+    if (useAccount.getState().offerGuest || useAccount.getState().issue) panel('settings')
     void checkProviders().then(() => {
       const result = new URL(location.href).searchParams.get('signin')
       if (result) {

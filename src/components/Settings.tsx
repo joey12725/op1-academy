@@ -1,3 +1,5 @@
+import { AccountSettings } from './Account'
+import { useAccount } from '../lib/account'
 import { PlaceChoices } from '../instrument/PlaceControl'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
@@ -17,7 +19,7 @@ import {
 import { useTutor, tutor, checkProviders, api, say, stopSpeech, type ProviderStatus } from '../lib/teacher'
 import { panel } from '../lib/ui'
 import { useBook, prefs } from '../lib/progress'
-import { read, write } from '../lib/storage'
+import { read, write, hosted } from '../lib/storage'
 import { useCapture } from '../audio/record'
 import { DialogBox, Toggle } from './Controls'
 import { Astra } from './Icons'
@@ -65,6 +67,7 @@ function InstalledBuild() {
   ) : null
 }
 export function Settings({ section = 0 }: { section?: number }) {
+  const user = useAccount((s) => s.user)
   const [tab, setTab] = useState(section)
   const t = useTutor(),
     cfg = t.config
@@ -83,7 +86,8 @@ export function Settings({ section = 0 }: { section?: number }) {
           </button>
         ))}
       </div>
-      {tab === 3 ? (
+      {(tab === 0 || (tab === 1 && hosted && !user)) && <AccountSettings />}
+      {hosted && !user && tab < 2 ? null : tab === 3 ? (
         <RadioSettings />
       ) : tab === 4 ? (
         <SamplerSettings radio={() => setTab(3)} />
@@ -92,8 +96,14 @@ export function Settings({ section = 0 }: { section?: number }) {
       ) : (
         <>
           <p>
-            The local teacher service isn’t responding. Practice still works in the browser. Start Academy
-            with <code>npm start</code> after building.
+            {hosted ? (
+              'The teacher service is unavailable. Please retry.'
+            ) : (
+              <>
+                The local teacher service isn’t responding. Practice still works in the browser. Start
+                Academy with <code>npm start</code> after building.
+              </>
+            )}
           </p>
           <button className="btn outline" onClick={() => checkProviders()}>
             <RefreshCw />
@@ -101,7 +111,7 @@ export function Settings({ section = 0 }: { section?: number }) {
           </button>
         </>
       )}
-      <InstalledBuild />
+      {!hosted && <InstalledBuild />}
     </DialogBox>
   )
 }
@@ -141,7 +151,7 @@ function SettingsBody({ c, tab }: { c: ProviderStatus; tab: number }) {
       tutor({ config, error: '' })
       after?.()
       setConfirm('')
-      setSaved('Saved on this computer.')
+      setSaved(hosted ? 'Saved to your account.' : 'Saved on this computer.')
     })
   const signIn = (id?: string) =>
     perform(async () => {
@@ -225,7 +235,7 @@ function SettingsBody({ c, tab }: { c: ProviderStatus; tab: number }) {
           </div>
           <div className="stack">
             <div className="between wrap">
-              <h3>OpenAI-compatible API</h3>
+              <h3>{hosted ? 'OpenAI API' : 'OpenAI-compatible API'}</h3>
               {c.hasKey && (
                 <button className="chip" onClick={() => setEditing(!editing)}>
                   {editing ? 'Cancel' : 'Edit'}
@@ -256,6 +266,7 @@ function SettingsBody({ c, tab }: { c: ProviderStatus; tab: number }) {
                   <input
                     required
                     name="baseUrl"
+                    readOnly={hosted}
                     type="url"
                     defaultValue={c.endpoint}
                     placeholder="https://api.openai.com/v1"
@@ -278,9 +289,15 @@ function SettingsBody({ c, tab }: { c: ProviderStatus; tab: number }) {
                   <input required name="model" defaultValue={c.apiModel} maxLength={128} />
                 </label>
                 <p className="micro">
-                  Use a server you trust that supports the Responses API. Music feedback requires native
-                  audio input. Questions include related teaching notes and up to two relevant excerpts when
-                  the local guide is installed. Changing the endpoint requires entering a new key.
+                  {hosted ? (
+                    'Your key is encrypted on the server. Provider usage is billed to your OpenAI account. Music feedback requires native audio input.'
+                  ) : (
+                    <>
+                      Use a server you trust that supports the Responses API. Music feedback requires native
+                      audio input. Questions include related teaching notes and up to two relevant excerpts
+                      when the local guide is installed. Changing the endpoint requires entering a new key.
+                    </>
+                  )}
                 </p>
                 <label className="check">
                   <input type="checkbox" name="audioCapable" defaultChecked={c.audioCapable} />
@@ -306,8 +323,8 @@ function SettingsBody({ c, tab }: { c: ProviderStatus; tab: number }) {
                       <input name="cleanupModel" required defaultValue={c.cleanupModel} />
                     </label>
                     <p className="micro">
-                      The default Luna profile is a custom proxy alias. If the model is unavailable, you’ll
-                      get the original transcript.
+                      {!hosted && 'The default Luna profile is a custom proxy alias. '}If the model is
+                      unavailable, you’ll get the original transcript.
                     </p>
                   </div>
                 </details>
@@ -329,62 +346,73 @@ function SettingsBody({ c, tab }: { c: ProviderStatus; tab: number }) {
               </form>
             )}
           </div>
-          <hr />
-          <div className="stack">
-            <h3>Sign in with ChatGPT</h3>
-            <p className="small">
-              Use your plan for text coaching, screen comparisons and MIDI feedback. ChatGPT plan sign-in
-              currently excludes music audio, video and dictation. You can switch back to your API here.
-            </p>
-            {c.accounts.map((a) => (
-              <div className="between wrap" key={a.id}>
-                <span className="small">
-                  {a.label}
-                  {plan && c.active === a.id && a.connected ? ' · Active' : ''}
-                </span>
-                <div className="row wrap">
-                  {a.connected ? (
-                    <>
-                      {(!plan || a.id !== c.active) && (
-                        <button className="chip" onClick={() => account(a.id)}>
-                          Use account
+          {!hosted && (
+            <>
+              <hr />
+              <div className="stack">
+                <h3>Sign in with ChatGPT</h3>
+                <p className="small">
+                  Use your plan for text coaching, screen comparisons and MIDI feedback. ChatGPT plan
+                  sign-in currently excludes music audio, video and dictation. You can switch back to your
+                  API here.
+                </p>
+                {c.accounts.map((a) => (
+                  <div className="between wrap" key={a.id}>
+                    <span className="small">
+                      {a.label}
+                      {plan && c.active === a.id && a.connected ? ' · Active' : ''}
+                    </span>
+                    <div className="row wrap">
+                      {a.connected ? (
+                        <>
+                          {(!plan || a.id !== c.active) && (
+                            <button className="chip" onClick={() => account(a.id)}>
+                              Use account
+                            </button>
+                          )}
+                          <button className="chip" onClick={() => signIn(a.id)}>
+                            Renew
+                          </button>
+                          <button className="chip" onClick={() => logout(a.id)}>
+                            <LogOut />
+                            Sign out
+                          </button>
+                        </>
+                      ) : (
+                        <button className="chip" onClick={() => signIn(a.id)}>
+                          Sign in again
                         </button>
                       )}
-                      <button className="chip" onClick={() => signIn(a.id)}>
-                        Renew
-                      </button>
-                      <button className="chip" onClick={() => logout(a.id)}>
-                        <LogOut />
-                        Sign out
-                      </button>
-                    </>
-                  ) : (
-                    <button className="chip" onClick={() => signIn(a.id)}>
-                      Sign in again
-                    </button>
-                  )}
-                </div>
+                    </div>
+                  </div>
+                ))}
+                <button
+                  disabled={busy}
+                  className="btn chatgpt"
+                  data-oai-siwc-button=""
+                  onClick={() => signIn()}
+                >
+                  <img src="/chatgpt-logo-white.svg" alt="" />
+                  Continue with ChatGPT
+                </button>
+                <a href={usage} target="_blank" rel="noreferrer" className="text-link">
+                  Manage usage
+                  <ExternalLink />
+                </a>
               </div>
-            ))}
-            <button
-              disabled={busy}
-              className="btn chatgpt"
-              data-oai-siwc-button=""
-              onClick={() => signIn()}
-            >
-              <img src="/chatgpt-logo-white.svg" alt="" />
-              Continue with ChatGPT
-            </button>
-            <a href={usage} target="_blank" rel="noreferrer" className="text-link">
-              Manage usage
-              <ExternalLink />
-            </a>
-          </div>
+            </>
+          )}
           <div className="aside-note">
             <Shield />
             <p>
-              API keys and sign-in credentials are stored by the local server in your user profile, outside
-              this project. This computer’s browser holds takes, chats and progress.
+              {hosted ? (
+                'Academy encrypts your saved keys and decrypts them on the server to call your providers. Remove each key in Teacher or Voice.'
+              ) : (
+                <>
+                  API keys and sign-in credentials are stored by the local server in your user profile,
+                  outside this project. This computer’s browser holds takes, chats and progress.
+                </>
+              )}
             </p>
           </div>
         </>

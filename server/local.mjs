@@ -90,8 +90,7 @@ export const configInput = z
     sendSpeech: z.boolean().optional(),
   })
   .strict()
-export function getConfig() {
-  const cfg = readLocal('providers.json', {})
+export function defaults() {
   return {
     baseUrl: resource,
     model: astra,
@@ -102,8 +101,10 @@ export function getConfig() {
     audioCapable: true,
     cleanupEnabled: true,
     sendSpeech: true,
-    ...cfg,
   }
+}
+export function getConfig() {
+  return { ...defaults(), ...readLocal('providers.json', {}) }
 }
 export function changedConfig(current, input) {
   const { clearApi, clearEleven, ...valid } = configInput.parse(input)

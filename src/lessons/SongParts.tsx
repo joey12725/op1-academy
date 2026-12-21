@@ -86,8 +86,7 @@ export function ChooseBand({
           <ListMusic /> Choose other parts <small>{parts.length} of 3</small>
         </summary>
         <p className="small">
-          Save just these bars with the lesson. The other parts stay in this browser and your backups. Only
-          your part goes to Astra.
+          Save just these bars and their backing parts with the lesson. Only your part goes to Astra.
         </p>
         <div className="band-checklist">
           {available.map((p) => {

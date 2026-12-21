@@ -1,3 +1,4 @@
+import { accountHeaders } from '../lib/storage'
 import { type MidiSong, parseMidi, midiLimit } from './midi'
 import { parseScore } from './score'
 import type { ScorePlan } from './types'
@@ -29,7 +30,7 @@ export async function loadScore(id: number, score: boolean, signal: AbortSignal,
   const response = await fetch(score ? '/api/score-file' : '/api/midi-file', {
     method: 'POST',
     signal,
-    headers: { 'X-Academy': '1', 'Content-Type': 'application/json' },
+    headers: { 'X-Academy': '1', ...accountHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify({ number: id }),
   })
   if (!response.ok) {

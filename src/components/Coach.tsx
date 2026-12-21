@@ -1,3 +1,4 @@
+import { hosted } from '../lib/storage'
 import { HardwarePlayer } from './HardwarePlayer'
 import { handContent } from '../lib/handShow'
 import type { HardwareContent } from '../instrument/hardwareDemo'
@@ -591,7 +592,7 @@ export function Coach({
         )}
         {config && !config.teacher && (
           <button className="setup-teacher" onClick={() => panel('settings')}>
-            Set up Astra or sign in with ChatGPT
+            {hosted ? 'Set up Astra in Settings' : 'Set up Astra or sign in with ChatGPT'}
             <ChevronRight />
           </button>
         )}

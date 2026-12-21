@@ -105,7 +105,7 @@ export function BackupPanel({ selection }: { selection: TakeMeta[] }) {
           {selection.length === takes.length ? 'full take library' : selection.length + ' matching takes'}{' '}
           and your lessons to a ZIP. This includes all personal lesson versions, selected score notes,
           progress, recorded takes, key presses, piece plans and reflections. Reference clips, Tape, sampler
-          patches, video, chat and settings stay here.
+          patches, video, chat and settings are excluded.
         </p>
         {pending ? (
           <>

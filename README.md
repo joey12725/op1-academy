@@ -8,6 +8,10 @@ OP1 Academy is an open-source music teacher and playable studio that runs on you
 
 ![OP1 Academy practice view with an interactive OP-1, kick and snare lesson and teacher](docs/images/practice.webp)
 
+## Hosting and account sync
+
+See [Vercel setup](docs/vercel.md) for hosting with Google accounts, encrypted provider credentials and synced lesson progress and Astra conversations. Guest practice is available without an account. Local installs keep using browser storage and the local teacher service. Use **Settings → Teacher → Transfer progress and chats** to move your work between them.
+
 ## Get started
 
 Install [Node.js](https://nodejs.org/) 22.12 or later and Git. Run these commands in a terminal on Linux, macOS or Windows.

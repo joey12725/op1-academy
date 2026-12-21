@@ -1,3 +1,4 @@
+import { hosted } from '../lib/storage'
 import { api } from '../lib/api'
 import type { Broadcast, BroadcastState } from '../lib/radio'
 import { decodable, playBroadcast } from './radioDecoder'
@@ -98,7 +99,8 @@ export function worldRadio(c: AudioContext, mix: AudioNode, report: (s?: Broadca
           const data = await api<{ ticket: string }>('radio-tune', { code, id }, controller.signal)
           if (stopped()) return
           tuned = true
-          const url = '/radio/stream/' + encodeURIComponent(data.ticket)
+          const url =
+            (hosted ? '/api/radio-stream?ticket=' : '/radio/stream/') + encodeURIComponent(data.ticket)
           if (audio) {
             source = c.createMediaElementSource(audio)
             source.connect(meter)
