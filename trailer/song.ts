@@ -20,7 +20,7 @@ const source = { lead: track('lead'), voice: track('voice'), bass: track('bass')
 export const bpm = Math.round(bpmAt(midi.tempo, 0))
 export const beat = 60 / bpm
 export const bar = beat * 4
-export const bars = 75
+export const bars = 91
 export const length = bars * bar + 1.2
 export type Stem = 'drums' | 'bass' | 'arp' | 'pad' | 'lead' | 'keys' | 'air'
 export type Note = Hit & { stem: Stem; octave: number; velocity: number; patch: Patch }
@@ -77,13 +77,16 @@ export const at = {
   open: 0,
   reveal: 6,
   drop: 12,
-  ask: 20,
+  learn: 20,
   beat: 26,
-  bass: 32,
-  listen: 38,
-  build: 48,
-  final: 56,
-  end: 68,
+  bass: 31,
+  hook: 35,
+  song: 40,
+  show: 50,
+  listen: 58,
+  build: 68,
+  final: 76,
+  end: 84,
 }
 /** Notes of the file from bar `src`, moved to bar `from` of the film. */
 function* cut(list: SongNote[], from: number, src: number, count: number) {
@@ -181,20 +184,44 @@ bass(at.drop, 0, 8, [56, 62])
 drums(at.drop, 0, 8)
 crash(at.drop)
 crash(at.drop + 4, 0.35)
-// A question, over the verse.
-crash(at.ask, 0.4)
-melody(at.ask, 8, 6, 'keys', 0.4)
-pad(at.ask, 8, 6, 0.6)
-arp(at.ask, 8, 6, [30, 14], 0.35)
-// The beat, one drum at a time.
+// The first lesson, over the verse.
+crash(at.learn, 0.4)
+melody(at.learn, 8, 6, 'keys', 0.4)
+pad(at.learn, 8, 6, 0.6)
+arp(at.learn, 8, 6, [30, 14], 0.35)
+// Six projects. Each one adds its own part: the beat, one drum at a time,
 drums(at.beat, 16, 2, [36])
 drums(at.beat + 2, 18, 1, [36, 38])
-drums(at.beat + 3, 19, 3)
-// Bass, opening the filter as the blue encoder turns.
-drums(at.bass, 16, 6, undefined, 0.95)
-bass(at.bass, 16, 6, [20, 74])
-arp(at.bass + 3, 19, 3, [20, 48], 0.5)
-// Astra listens. The room gets quiet.
+drums(at.beat + 3, 19, 2)
+drums(at.bass, 16, 6)
+// a bass that opens as the blue encoder turns,
+bass(at.bass, 20, 4, [18, 66])
+arp(at.bass + 2, 22, 2, [16, 30], 0.4)
+// a hook,
+melody(at.hook, 0, 5, 'keys', 0.7)
+melody(at.hook + 3, 3, 2, 'lead', 0.85)
+bass(at.hook, 0, 2, [66, 40])
+arp(at.hook, 0, 5, [30, 70], 0.55)
+pad(at.hook, 0, 5, 0.55)
+// one bar with the floor taken away, and the drop.
+roll(at.hook + 2, 1, 0.8)
+air(at.hook + 1, 2, 0.6)
+drums(at.hook + 3, 3, 2)
+bass(at.hook + 3, 2, 1, [66, 68])
+bass(at.hook + 4, 4, 1, [68, 70])
+crash(at.hook + 3, 0.55)
+// Any song: back to the tune and the room it sits in.
+crash(at.song, 0.35)
+melody(at.song, 8, 10, 'keys', 0.5)
+pad(at.song, 8, 10, 0.65)
+arp(at.song + 4, 12, 6, [12, 34], 0.35)
+// Astra shows how. The beat comes back, but stays under the voice.
+drums(at.show, 16, 6, [36, 42], 0.75)
+drums(at.show + 6, 16, 2, [36, 42], 0.75)
+bass(at.show, 16, 8, [22, 34], 0.7)
+arp(at.show, 16, 8, [26, 46], 0.45)
+pad(at.show, 16, 8, 0.6)
+// Now you play. The room gets quiet.
 crash(at.listen, 0.4)
 pad(at.listen, 8, 10, 0.75)
 melody(at.listen, 8, 10, 'keys', 0.68)
@@ -205,19 +232,14 @@ bass(at.build, 16, 7, [28, 44], 0.75)
 drums(at.build, 16, 8, undefined, 0.85)
 roll(at.build + 6, 2, 0.8)
 air(at.build + 2, 6, 0.8)
-// Chorus, then the riff again.
-for (const [from, src, count] of [
-  [at.final, 24, 8],
-  [at.final + 8, 0, 4],
-]) {
-  melody(from, src, count, 'lead', 1)
-  melody(from, src, count, 'keys', 0.4)
-  arp(from, src, count, [56, 74], 0.55)
-  pad(from, src, count, 0.85)
-  bass(from, src, count, [58, 70], 1)
-  drums(from, src, count)
-  crash(from, 0.6)
-}
+// Chorus.
+melody(at.final, 24, 8, 'lead', 1)
+melody(at.final, 24, 8, 'keys', 0.4)
+arp(at.final, 24, 8, [56, 74], 0.55)
+pad(at.final, 24, 8, 0.85)
+bass(at.final, 24, 8, [58, 70], 1)
+drums(at.final, 24, 8)
+crash(at.final, 0.6)
 // Leave the riff hanging.
 crash(at.end, 0.5)
 add('drums', at.end * 4, 53, 0.3, 1)
