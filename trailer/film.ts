@@ -9,6 +9,8 @@ import {
   ease,
   out,
   move,
+  forget,
+  measured,
   player,
   example,
   clip,
@@ -38,7 +40,7 @@ import type { Place } from '../src/instrument/places'
 import type { ScreenSpec } from '../src/instrument/movie'
 import { displayCards } from '../src/instrument/displayIndex'
 import { blankScreen } from '../src/instrument/exampleScreen'
-import { at as part, length, notes } from './song'
+import { at as part, bpm, chord, length, notes, steps } from './song'
 
 type Shot = {
   from: number
@@ -51,13 +53,46 @@ const shots: Shot[] = []
 // and returns how far the letterbox is closed.
 const shot = (from: number, to: number, name: string, draw: Shot['draw']) =>
   shots.push({ from, to, name, draw })
-const sec = (b: number) => b * bar
+// Shots were first laid out in units of about two seconds. This table gives the
+// bar of the song on which each of those falls, so every cut stays on a beat.
+const layout = [
+  [0, 0],
+  [4, 6],
+  [8, 12],
+  [16, 20],
+  [20, 26],
+  [21, 28],
+  [23, 30],
+  [24, 32],
+  [26, 35],
+  [27, 36],
+  [28, 38],
+  [30, 41],
+  [32, 44],
+  [34, 48],
+  [35, 50],
+  [36, 51],
+  [37, 53],
+  [38, 56],
+  [42, 62],
+  [44, 65],
+  [45, 66],
+  [46, 68],
+  [50, 73],
+]
+const warp = (v: number, x: 0 | 1, y: 0 | 1) => {
+  const i = layout.findIndex((p) => p[x] > v)
+  const [a, b] = i > 0 ? [layout[i - 1], layout[i]] : layout.slice(-2)
+  return a[y] + ((v - a[x]) * (b[y] - a[y])) / (b[x] - a[x])
+}
+const sec = (b: number) => warp(b, 0, 1) * bar
+const unit = (t: number) => warp(t / bar + 1e-7, 1, 0)
 
 const lead = () => player('lead')
 const keys = () => player('keys')
 const wide: Lens = { eye: [9, 12.5, 17.5], look: [9, 0.2, 1.7], fov: 35 }
 const low: Lens = { eye: [2.2, 4.6, 12.2], look: [9.4, 0.2, 1.9], fov: 37 }
-const overKeys: Lens = { eye: [6.4, 5.6, 9.4], look: [12.6, 0, 3.6], fov: 34 }
+const overKeys: Lens = { eye: [1.6, 5.6, 9.8], look: [8, 0, 3.4], fov: 34 }
 const panel: Lens = { eye: [6.1, 4.9, 4.4], look: [6.2, 0, 1.15], fov: 34 }
 const right: Lens = { eye: [19.5, 7.2, 12.4], look: [9.6, 0, 1.6], fov: 36 }
 const high: Lens = { eye: [9, 17.5, 9.5], look: [9, 0, 2.5], fov: 34 }
@@ -101,10 +136,10 @@ shot(2, 4, 'the panel', async (t, p) => {
 // 4 ── The reveal ----------------------------------------------------------
 const arp: ScreenSpec = {
   screen: 'Arpeggio',
-  bpm: 128,
+  bpm,
   hold: true,
   rate: 2,
-  hits: [58, 62, 65, 69].map((note) => ({ step: 1, note })),
+  hits: chord.map((note) => ({ step: 1, note })),
 } as ScreenSpec
 shot(4, 6, 'reveal', async (t, p) => {
   const a: Lens = { ...panel, eye: [6.1, 3.7, 3.6] }
@@ -122,7 +157,7 @@ shot(6, 8, 'every', async (t) => {
   await scene(t, 'desk', move(from, to, k), keys(), { hands: false, screen: (t) => loopState(arp, t) })
   shade(0.5)
   const words = ['Every key.', 'Every knob.', 'Every screen.']
-  const i = Math.min(3, Math.floor((t - sec(6)) / (bar / 2)))
+  const i = Math.min(3, Math.floor((unit(t) - 6) * 2))
   if (i < 3) line(words[i], W / 2, 585, t, sec(6 + i / 2), { size: 168, align: 'center' })
   else line('Rebuilt from scratch.', W / 2, 585, t, sec(7.5), { size: 168, align: 'center' })
   if (t > sec(8) - beat * 0.5) shade(1)
@@ -177,13 +212,13 @@ tour.forEach(([place, label, a, b], i) =>
   }),
 )
 shot(14, 15, 'close hands', async (t, p) => {
-  await scene(t, 'garden', move(overKeys, { ...overKeys, eye: [7.6, 5, 9.2] }, p), lead(), {
+  await scene(t, 'garden', move(overKeys, { ...overKeys, eye: [2.6, 5, 9.6] }, p), lead(), {
     blur: [0.52, 0.26],
   })
   return 0
 })
 shot(15, 16, 'title', async (t) => {
-  await scene(t, 'flight', move(high, { ...high, eye: [9, 16, 10] }, (t - sec(15)) / bar), lead())
+  await scene(t, 'flight', move(high, { ...high, eye: [9, 16, 10] }, unit(t) - 15), lead())
   shade(0.46)
   line('OP1 Academy', W / 2, 610, t, sec(15), { size: 250, align: 'center', weight: 650 })
   return 0
@@ -191,7 +226,7 @@ shot(15, 16, 'title', async (t) => {
 // 16 ── A question -----------------------------------------------------------
 const ask = async (i: number) => 'ui/ask-' + String(i).padStart(3, '0') + '.jpg'
 shot(16, 20, 'ask', async (t, p) => {
-  const b = t / bar - 16
+  const b = unit(t) - 16
   await scene(
     t,
     'desk',
@@ -226,15 +261,14 @@ const kit = (rows: number[][]): ScreenSpec =>
   ({
     screen: 'Pattern',
     voice: 'drum',
-    bpm: 128,
+    bpm,
     length: 16,
     hold: true,
     hits: rows.flatMap(([note, ...steps]) => steps.map((step) => ({ step, note }))),
   }) as ScreenSpec
-const kick = [53, 1, 5, 9, 13],
-  snare = [55, 5, 13],
-  hats = [61, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16],
-  openHat = [63, 3, 7, 11, 15]
+const kick = steps(36),
+  snare = steps(38),
+  hats = steps(42)
 const drumLens: Lens = { eye: [-0.6, 5.4, 10.6], look: [5.6, 0, 3.1], fov: 34 }
 shot(20, 21, 'kick', async (t, p) => {
   const go = (t: number) => loopState(kit([kick]), t - sec(20))
@@ -270,11 +304,7 @@ shot(23, 24, 'sequencers', async (t) => {
     const at = sec(23) + (i * beat) / 3
     if (t < at) return
     const spec = (
-      screen === 'Pattern'
-        ? kit([kick, snare, hats, openHat])
-        : screen === 'Arpeggio'
-          ? arp
-          : { screen, bpm: 128 }
+      screen === 'Pattern' ? kit([kick, snare, hats]) : screen === 'Arpeggio' ? arp : { screen, bpm }
     ) as ScreenSpec
     oled(
       x + (i % 3) * (w + gap),
@@ -307,7 +337,7 @@ const bassScreen = (t: number) => {
   const now = notes.findLast((n) => n.stem === 'bass' && n.beat * beat <= t)!
   const m = blankScreen('synth', now.note, structuredClone(now.patch))
   m.activeDial = 0
-  m.tempo = 128
+  m.tempo = bpm
   if (t < (now.beat + now.length) * beat) m.keys = new Map([['x', now.note]])
   return m
 }
@@ -323,7 +353,7 @@ const dialPlan = () =>
       turn: 'blue',
       from: 20,
       values: [74, 80, 58, 26],
-      bpm: 128,
+      bpm,
     } as ScreenSpec)
     const actor = example(
       base.request ?? ({ screen: 'Pulse' } as ScreenSpec),
@@ -360,7 +390,7 @@ shot(26, 27, 'engines', async (t) => {
   const i = Math.min(7, Math.floor((t - sec(26)) / (beat / 2)))
   c.fillStyle = '#060609'
   c.fillRect(0, 0, W, H)
-  oled(0, 60, W, loopState({ screen: machines[i], bpm: 128 } as ScreenSpec, t - sec(26) + 0.4), t, { r: 0 })
+  oled(0, 60, W, loopState({ screen: machines[i], bpm } as ScreenSpec, t - sec(26) + 0.4), t, { r: 0 })
   return 0
 })
 shot(27, 28, 'engine wall', async (t, p) => {
@@ -378,7 +408,7 @@ shot(27, 28, 'engine wall', async (t, p) => {
       left + (i % cols) * (w + gap),
       150 + row * (w / 2 + gap),
       w,
-      loopState({ screen, bpm: 128 } as ScreenSpec, t - sec(26)),
+      loopState({ screen, bpm } as ScreenSpec, t - sec(26)),
       t,
       { r: 12 },
     )
@@ -394,8 +424,8 @@ shot(27, 28, 'engine wall', async (t, p) => {
 })
 // 28 ── Astra listens ---------------------------------------------------------
 shot(28, 30, 'play it back', async (t, p) => {
-  const a: Lens = { eye: [6.2, 6.4, 14.2], look: [10.6, 0.5, 1.4], fov: 36 }
-  await scene(t, 'cabin', move(a, { ...a, eye: [8.4, 6, 13.4] }, ease(p)), keys())
+  const a: Lens = { eye: [0.6, 6.4, 14.2], look: [5.6, 0.5, 1.4], fov: 36 }
+  await scene(t, 'cabin', move(a, { ...a, eye: [2.4, 6, 13.6] }, ease(p)), keys())
   side(0, 0.62, 0.72)
   line('Then you play.', 130, 520, t, sec(28.25), { size: 116 })
   line('Astra listens.', 130, 640, t, sec(29), { size: 116 })
@@ -414,8 +444,8 @@ async function peaks() {
   return (wave = wave.map((v) => v / top))
 }
 shot(30, 32, 'hears', async (t, p) => {
-  const b = t / bar - 30
-  await scene(t, 'cabin', { eye: [8.4, 6, 13.4], look: [10.6, 0.5, 1.4], fov: 36 }, keys())
+  const b = unit(t) - 30
+  await scene(t, 'cabin', { eye: [2.4, 6, 13.6], look: [5.6, 0.5, 1.4], fov: 36 }, keys())
   blurAll(0.94)
   shade(0.5)
   const data = await peaks()
@@ -439,8 +469,8 @@ shot(30, 32, 'hears', async (t, p) => {
   return 0
 })
 shot(32, 33, 'sees', async (t, p) => {
-  const a: Lens = { eye: [10.6, 12.4, 6.6], look: [10.7, 0, 4.1], fov: 36 }
-  await scene(t, 'cafe', move(a, { ...a, eye: [10.6, 11.4, 6.4] }, p), keys())
+  const a: Lens = { eye: [5.2, 12.8, 6.6], look: [5.3, 0, 4.1], fov: 38 }
+  await scene(t, 'cafe', move(a, { ...a, eye: [5.2, 11.8, 6.4] }, p), keys())
   side(0, 0.75, 0.95)
   // The framing guide of a camera clip.
   c.strokeStyle = 'rgba(255,255,255,.8)'
@@ -469,7 +499,7 @@ shot(32, 33, 'sees', async (t, p) => {
   return 0
 })
 const show = () =>
-  example({ screen: 'Tape', mode: 'record', track: 3, bars: 1, bpm: 128 } as ScreenSpec, sec(33) - 0.3)
+  example({ screen: 'Tape', mode: 'record', track: 3, bars: 1, bpm } as ScreenSpec, sec(33) - 0.3)
 shot(33, 34, 'shows', async (t, p) => {
   const a: Lens = { eye: [4.4, 13, 7.4], look: [6.9, 0, 2.7], fov: 36 }
   await scene(t, 'cafe', move(a, { ...a, eye: [5, 12.2, 7] }, p), show())
@@ -502,7 +532,7 @@ const flash = (
   })
 const tapeLens: Lens = { eye: [2.4, 4.2, 7], look: [5.6, 0, 1.5], fov: 38 }
 shot(34, 35, 'tape', async (t, p) => {
-  const spec = { screen: 'Tape', mode: 'overdub', track: 2, bars: 2, bpm: 128 } as ScreenSpec
+  const spec = { screen: 'Tape', mode: 'overdub', track: 2, bars: 2, bpm } as ScreenSpec
   await scene(
     t,
     'records',
@@ -513,21 +543,16 @@ shot(34, 35, 'tape', async (t, p) => {
   line('Four-track tape', W / 2, 985, t, sec(34), { size: 104, align: 'center' })
   return 0
 })
-flash(35, 0.5, { screen: 'Drum', bpm: 128 } as ScreenSpec, 'Sample anything')
-flash(35.5, 0.5, { screen: 'Radio', bpm: 128 } as ScreenSpec, 'Live world radio')
+flash(35, 0.5, { screen: 'Drum', bpm } as ScreenSpec, 'Sample anything')
+flash(35.5, 0.5, { screen: 'Radio', bpm } as ScreenSpec, 'Live world radio')
 const fx = ['Delay', 'Grid', 'Nitro', 'Phone', 'Punch', 'Spring', 'CWO']
 shot(36, 36.5, 'effects', async (t) => {
   c.fillStyle = '#060609'
   c.fillRect(0, 0, W, H)
   const i = Math.min(3, Math.floor((t - sec(36)) / (beat / 2)))
-  oled(
-    210,
-    70,
-    1500,
-    loopState({ screen: fx[[0, 1, 5, 6][i]], bpm: 128 } as ScreenSpec, t - sec(36) + 0.6),
-    t,
-    { r: 0 },
-  )
+  oled(210, 70, 1500, loopState({ screen: fx[[0, 1, 5, 6][i]], bpm } as ScreenSpec, t - sec(36) + 0.6), t, {
+    r: 0,
+  })
   type('Seven effects', W / 2, 985, { size: 104, align: 'center' })
   return 0
 })
@@ -536,7 +561,7 @@ shot(36.5, 37, 'lfos', async (t) => {
   c.fillStyle = '#060609'
   c.fillRect(0, 0, W, H)
   const i = Math.min(3, Math.floor((t - sec(36.5)) / (beat / 2)))
-  oled(210, 70, 1500, loopState({ screen: lfo[i], bpm: 128 } as ScreenSpec, t - sec(36.5) + 0.6), t, {
+  oled(210, 70, 1500, loopState({ screen: lfo[i], bpm } as ScreenSpec, t - sec(36.5) + 0.6), t, {
     r: 0,
   })
   type('Seven LFOs', W / 2, 985, { size: 104, align: 'center' })
@@ -562,7 +587,7 @@ shot(37, 38, 'wall', async (t, p) => {
     c.save()
     c.translate(x, y)
     c.scale(z, z)
-    oled(0, 0, 232, loopState({ ...spec, bpm: 128 }, t - sec(34)), t, { r: 5 })
+    oled(0, 0, 232, loopState({ ...spec, bpm }, t - sec(34)), t, { r: 5 })
     c.restore()
   })
   if (t > sec(38) - beat * 0.75) shade(1)
@@ -582,7 +607,7 @@ const finale: [Place, Lens, Lens, 'lead' | 'drums'][] = [
     { eye: [14.6, 7.8, 15.2], look: [6.8, 0.8, 0], fov: 41 },
     'lead',
   ],
-  ['cabin', overKeys, { ...overKeys, eye: [7.4, 5.2, 9.6] }, 'lead'],
+  ['cabin', overKeys, { ...overKeys, eye: [2.4, 5.2, 10] }, 'lead'],
   ['desk', right, { ...right, eye: [17.6, 7, 13] }, 'lead'],
   ['records', low, { ...low, eye: [3.6, 5, 12.2] }, 'lead'],
 ]
@@ -621,7 +646,7 @@ rush.forEach(([place, lens], i) =>
   }),
 )
 shot(45, 46, 'last phrase', async (t, p) => {
-  const a: Lens = { eye: [7.4, 5.4, 10.6], look: [11.4, 0, 3.2], fov: 36 }
+  const a: Lens = { eye: [2.2, 5.6, 11], look: [7, 0, 3], fov: 36 }
   await scene(t, 'desk', move(a, wide, ease(p)), lead())
   return 0
 })
@@ -661,7 +686,7 @@ shot(46, 99, 'end', async (t) => {
     { size: 23, align: 'center', weight: 450, alpha: 0.72 },
   )
   line(
-    'Music: “Ring Road,” written for this film and played by the Academy’s own engine.',
+    'Music: a cover of “Blinding Lights” by The Weeknd, played by the Academy’s own engine. MIDI by Carlo Prato, cprato.com.',
     W / 2,
     872,
     t,
@@ -682,7 +707,7 @@ async function frame(i: number) {
   c.globalCompositeOperation = 'source-over'
   c.fillStyle = '#000'
   c.fillRect(0, 0, W, H)
-  const bars = await s.draw(t, clamp((t - sec(s.from)) / (sec(Math.min(s.to, 51)) - sec(s.from))), t / bar)
+  const bars = await s.draw(t, clamp((t - sec(s.from)) / (sec(Math.min(s.to, 51)) - sec(s.from))), unit(t))
   finish(clamp(bars), /^(ask|hears|Learn|Play it|Make)/.test(s.name) ? 0 : 0.34)
   return s.name
 }
@@ -701,6 +726,14 @@ Object.assign(window, {
     const blob = await new Promise<Blob>((r) => page.toBlob((b) => r(b!), 'image/jpeg', quality))
     await fetch('/film/save?name=' + name, { method: 'POST', body: blob })
     return { shot, ms: Math.round(performance.now() - at) }
+  },
+  /** Pose one frame and measure the hands instead of drawing them. */
+  check: async (i: number) => {
+    await ready
+    ;(globalThis as Record<string, unknown>).filmDry = true
+    forget()
+    const shot = await frame(i)
+    return { i, shot, ...measured }
   },
   ready: true,
 })

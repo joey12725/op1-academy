@@ -5,16 +5,22 @@ import { createReadStream, createWriteStream, mkdirSync } from 'node:fs'
 
 const root = resolve(import.meta.dirname, '..')
 // The trailer films the app's own instrument. These small patches apply to the
-// film server only: a free camera, a chosen pixel ratio and an OLED redraw on
-// every frame. Nothing under src/ changes.
+// film server only: a free camera, a chosen pixel ratio, an OLED redraw on every
+// frame and hands that hold up in a close-up. Nothing under src/ changes.
 const film: Plugin = {
   name: 'film',
   enforce: 'pre',
   transform(code, id) {
-    if (!id.split('?')[0].endsWith('/src/instrument/model.ts')) return
+    const file = /\/src\/instrument\/(model|hands)\.ts$/.exec(id.split('?')[0])?.[1]
+    if (!file) return
     const swap = (from: string, to: string) => {
-      if (!code.includes(from)) throw new Error('model.ts changed, update the trailer patch: ' + from)
+      if (!code.includes(from)) throw new Error(file + '.ts changed, update the trailer patch: ' + from)
       code = code.replace(from, to)
+    }
+    if (file === 'hands') {
+      swap("import { handPose } from './handPose'", "import { handPose, soften } from '/trailer/hands'")
+      swap('  const geometry = skin.geometry\n', '  soften(skin)\n  const geometry = skin.geometry\n')
+      return code
     }
     swap("import { placeView } from './roomCamera'", "import { placeView } from '/trailer/camera'")
     swap(
@@ -26,8 +32,9 @@ const film: Plugin = {
     swap('t - displayAt > 54', 't !== displayAt')
     swap(
       'for (const ctrl of controls) ctrl.update',
-      ';(globalThis as any).filmScene?.({ scene, parent, keyLight, fill, ambient, renderer, printed, T })\n      for (const ctrl of controls) ctrl.update',
+      ';(globalThis as any).filmScene?.({ scene, parent, keyLight, fill, ambient, renderer, printed, T, cam })\n      for (const ctrl of controls) ctrl.update',
     )
+    swap('renderer.render(scene, cam)', 'if (!(globalThis as any).filmDry) renderer.render(scene, cam)')
     return code
   },
 }

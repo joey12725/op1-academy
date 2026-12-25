@@ -1,5 +1,6 @@
 import '@fontsource-variable/dm-sans'
 import '@fontsource/ibm-plex-mono/500.css'
+import type { Object3D, PerspectiveCamera } from 'three'
 import { createModel, type SceneState } from '../src/instrument/model'
 import { visual } from '../src/instrument/preferences'
 import { drawDisplay } from '../src/instrument/display'
@@ -12,7 +13,8 @@ import type { DisplayState } from '../src/instrument/machine'
 import { colorFor, keyIndex, LOW } from '../src/lib/music'
 import type { Place } from '../src/instrument/places'
 import { film, type Shot as Lens } from './camera'
-import { bar, beat, kindOf, notes, sounds, type Stem } from './song'
+import { clash, type Clash } from './clip'
+import { bar, beat, bpm, kindOf, notes, sounds, type Stem } from './song'
 
 export const W = 1920
 export const H = 1080
@@ -66,12 +68,15 @@ export function player(stem: Stem, extra: Contact[] = [], id = ''): Actor {
   })
   const contacts: Contact[] = [
     ...line
-      // Two hands cannot play a whole kit. Show the kick, snare and hats.
+      // One hand plays every part. Two do not fit side by side on these keys.
+      // Of the kit, show the kick, snare and hats under thumb, index and little finger.
       .filter(({ n }) => stem !== 'drums' || [53, 55, 61].includes(n.note))
       .map(({ n, from, until }) => ({
         key: 'n' + keyIndex(n.note),
         from,
         until: Math.max(until, from + 0.07),
+        hand: 'R' as const,
+        finger: stem === 'drums' ? { 53: 1, 55: 2, 61: 5 }[n.note] : undefined,
       })),
     ...extra,
   ]
@@ -83,7 +88,7 @@ export function player(stem: Stem, extra: Contact[] = [], id = ''): Actor {
       const last = line.findLast((l) => l.from <= t) ?? line[0]
       const m = blankScreen(kind, last.n.note + 12 * last.n.octave, last.n.patch)
       m.keys = new Map(held.map(({ n }) => ['n' + keyIndex(n.note), n.note]))
-      m.tempo = m.settings.tempo = 128
+      m.tempo = m.settings.tempo = bpm
       m.octave = last.n.octave
       return m
     },
@@ -129,13 +134,18 @@ model.resize(W, H)
 let dim = 1
 let place: Place | undefined
 type Lights = {
-  place?: Place
+  parent: Object3D
+  cam: PerspectiveCamera
   keyLight: { intensity: number }
   fill: { intensity: number }
   ambient: { intensity: number }
   printed: { color: { setScalar: (n: number) => void } }[]
 }
-g.filmScene = ({ keyLight, fill, ambient, printed }: Lights) => {
+let rig: Pick<Lights, 'parent' | 'cam'> | undefined
+/** What the last pose looked like to `check-hands.mjs`, without drawing it. */
+export let measured: Clash | undefined
+g.filmScene = ({ parent, cam, keyLight, fill, ambient, printed }: Lights) => {
+  rig = { parent, cam }
   if (place !== 'void') {
     fill.intensity = 0.52
     ambient.intensity = 1.33
@@ -158,6 +168,7 @@ export type Take = {
   glow?: string
   lit?: string[]
 }
+export const forget = () => (measured = undefined)
 export async function shoot(take: Take, t: number) {
   const { actor, hands = true } = take
   dim = take.dim ?? 1
@@ -202,6 +213,10 @@ export async function shoot(take: Take, t: number) {
     await pause(1500)
     handsReady = true
     draw()
+  }
+  if (g.filmDry) {
+    measured = rig && clash(rig.parent, rig.cam)
+    return el
   }
   for (let i = 0; i < 400 && place !== 'void' && el.dataset.room !== place; i++) {
     await pause(25)

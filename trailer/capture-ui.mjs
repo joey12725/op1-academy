@@ -92,14 +92,14 @@ const jobs = {
     const p = await open([
       {
         reply:
-          'Start with the road, not the scenery. Four even kicks, then a snare on two and four. Leave the space between them alone for now.\n\nWatch my hands once, then change one hit. Which one makes you want to keep driving?',
+          'Start with the road, not the scenery. Kick on one and three, snare on two and four. Leave the space between them alone for now.\n\nWatch my hands once, then change one hit. Which one makes you want to keep driving?',
         tone: 'warmly',
         visual: {
           screen: 'Pattern',
           voice: 'drum',
-          bpm: 128,
+          bpm: 171,
           length: 16,
-          hits: [1, 5, 9, 13]
+          hits: [1, 9]
             .map((step) => ({ step, note: 53 }))
             .concat([5, 13].map((step) => ({ step, note: 55 }))),
         },
@@ -112,7 +112,7 @@ const jobs = {
   },
   async hear() {
     const wav = resolve(work, 'take.wav')
-    // Eight bars of the bare tune, printed from the song's own keys part.
+    // Five bars of the bare tune, printed from the song's own keys part.
     execFileSync('ffmpeg', [
       '-y',
       '-loglevel',
@@ -124,7 +124,7 @@ const jobs = {
       '-ac',
       '2',
       '-ss',
-      String(28 * 1.875),
+      String((38 * 4 * 60) / 171),
       '-t',
       '7.5',
       '-i',
@@ -136,22 +136,8 @@ const jobs = {
     const p = await open([
       {
         reply:
-          'I heard it lift at the end of bar two, when you reach for the high E. That is your hook. Bar four hurries to fill the gap.\n\nTry it again and leave the last beat empty. Let the road noise answer you.',
+          'You wait until after beat two to come in. That is what gives it pull. Bar three fills every gap you left.\n\nTry it again and leave out the last note of bar three. Let the silence answer you.',
         tone: 'encouraging',
-        action: {
-          type: 'demo',
-          label: 'Hear the last bar with space',
-          bpm: 128,
-          phrase: {
-            kind: 'synth',
-            beats: 4,
-            hits: [
-              { note: 69, beat: 0, length: 1.4 },
-              { note: 67, beat: 1.5, length: 0.45 },
-              { note: 65, beat: 2, length: 1 },
-            ],
-          },
-        },
       },
     ])
     await tab(p, 'Jam')
