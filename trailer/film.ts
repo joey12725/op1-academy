@@ -525,7 +525,8 @@ const record = () =>
 shot(56, 58, 'shows tape', async (t, p) => {
   const a: Lens = { eye: [4.4, 13, 7.4], look: [6.9, 0, 2.7], fov: 36 }
   await scene(t, 'cafe', move(a, { ...a, eye: [5, 12.2, 7] }, p), record())
-  side(1, 0.42, 0.72)
+  side(1, 0.4, 0.9)
+  side(1, 0.5, 0.75)
   line('Every button.', 1790, 500, t, sec(56), { size: 104, align: 'right' })
   line('Every turn.', 1790, 616, t, sec(56.5), { size: 104, align: 'right' })
   line('On the instrument, not in a manual', 1786, 690, t, sec(57), {
@@ -541,8 +542,8 @@ shot(58, 60, 'play it back', async (t, p) => {
   const a: Lens = { eye: [0.6, 6.4, 14.2], look: [5.6, 0.5, 1.4], fov: 36 }
   await scene(t, 'cabin', move(a, { ...a, eye: [2.4, 6, 13.6] }, ease(p)), keys())
   side(0, 0.62, 0.72)
-  line('Now you play.', 130, 520, t, sec(58.25), { size: 116 })
-  line('On your own OP-1.', 130, 640, t, sec(59), { size: 116 })
+  line('Now you play.', 130, 330, t, sec(58.25), { size: 116 })
+  line('On your own OP-1.', 130, 450, t, sec(59), { size: 116 })
   return ease(p * 3)
 })
 shot(60, 62, 'Play midi', async (t, p) => {
@@ -801,7 +802,7 @@ pages.forEach(([name, word, sub], i) =>
     backdrop('#0a0810', ['#3a1c14', '#14283c', '#2c1a40'][i])
     await card(name, mix(900, 870, p), 170, 1300, { turn: -0.018, r: 18 })
     const at = sec(80 + (i * 2) / 3)
-    line(word, 110, 560, t, at, { size: 120 })
+    line(word, 110, 560, t, at, { size: 106 })
     line(sub, 114, 625, t, at + 0.12, { size: 34, weight: 450, alpha: 0.85 })
     return 0
   }),
