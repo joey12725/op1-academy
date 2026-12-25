@@ -42,7 +42,7 @@ execFileSync('ffmpeg', [
   'error',
   ...raw,
   '-af',
-  'highpass=f=28,volume=' + gain + 'dB,alimiter=limit=0.86:attack=4:release=90:level=0',
+  'highpass=f=28,volume=' + gain + 'dB,alimiter=limit=0.76:attack=4:release=90:level=0',
   '-ar',
   '48000',
   resolve(work, 'song.wav'),
